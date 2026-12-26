@@ -1,0 +1,5 @@
+node_modules/
+servidor-site/publico/
+.wrangler/
+.dev.vars
+zz-*

@@ -7,7 +7,7 @@ on:
       fazer:
         description: "O que fazer"
         type: choice
-        options: [conferir, instalar]
+        options: [conferir, instalar, site]
         default: conferir
 
 permissions:
@@ -38,3 +38,15 @@ jobs:
             LISTA_ENDERECO
             LISTA_USUARIO
             LISTA_SENHA
+      # O site fechado: só entrega o gerador a quem fez login (servidor-site). O segredo que assina o acesso nasce aqui, uma vez, e fica só na Cloudflare.
+      - name: Montar o site e instalar na Cloudflare
+        if: inputs.fazer == 'site'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          node servidor-site/montar.mjs
+          cd servidor-site
+          npx --yes wrangler@4.36.0 deploy
+          if ! npx --yes wrangler@4.36.0 secret list | grep -q SESSAO_SEGREDO; then openssl rand -base64 48 | tr -d '\n' | npx --yes wrangler@4.36.0 secret put SESSAO_SEGREDO; fi
