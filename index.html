@@ -87,7 +87,8 @@ input[type=range]{padding:0;accent-color:var(--g)}input[type=color]{padding:4px}
     <div class="fila formatos"><button data-f="story" aria-pressed="true">Story</button><button data-f="feed">Feed</button><button data-f="quadrado">Quadrado</button></div>
     <div id="palco"><canvas id="cv" width="1080" height="1920"></canvas></div>
     <p id="aviso" role="status"></p>
-    <div class="fila"><button id="fundo">Outro fundo</button><button id="modelo">Outro modelo</button><button id="efeito">Outro efeito</button><button class="cheio" id="baixar">Baixar imagem</button><button id="enviar" hidden>Compartilhar</button><button id="baixar3">Baixar os 3 formatos</button></div>
+    <div class="dois"><label>Fundo<select id="fundo"></select></label><label>Efeito<select id="efeito"></select></label></div>
+    <div class="fila"><button id="modelo">Outro modelo</button><button class="cheio" id="baixar">Baixar imagem</button><button id="enviar" hidden>Compartilhar</button><button id="baixar3">Baixar os 3 formatos</button></div>
     <label>Usar um fundo seu (de preferência em cinza e sem texto)<input type="file" accept="image/*" id="meuFundo"></label>
     <label>Usar um efeito seu (cinza sobre preto)<input type="file" accept="image/*" id="meuEfeito"></label>
     <details id="ajFotos"><summary>Trocar jogador ou foto</summary><div id="ladoCasa"></div><div id="ladoFora"></div></details>

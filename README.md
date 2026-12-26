@@ -10,6 +10,7 @@ Acesse: https://pedrinhoolindio-alt.github.io/gerador-banner/
 | `banner.js` | Desenho do banner, encaixe dos jogadores e fundos |
 | `modelo-classico.js` | Modelo com fumaça e placa VS |
 | `efeitos.js` | Efeitos na frente dos jogadores |
+| `fundos/` e `efeitos/` | Imagens em cinza, pintadas com a cor de cada time |
 | `fontes.js` | Busca jogos, destaques, fotos, escudos e notícias |
 | `recorte.js` | Tira o fundo da foto enviada |
 | `app.js` e `index.html` | A página |

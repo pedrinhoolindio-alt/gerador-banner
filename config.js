@@ -7,7 +7,8 @@ const SITES = {
   recortesPorMinuto: 27,                                              // o plano grátis aceita 30
   ponte:    'https://wsrv.nl/?output=png&url=',                       // só quando a imagem não abre direto
   estadio:  'https://images.unsplash.com/photo-1489944440615-453fc2b6a9a9?w=1900&q=80&fm=jpg', // foto de Mario Klassen
-  fundosExtras: [],                                                   // pack de fundos: { nome:'Gramado', url:'fundos/gramado.jpg' }
+  // fundos: imagens do Pedro, em cinza. forca (0 a 1) segura os mais carregados; sobe tira um pedaço do alto; luz abaixo de 1 clareia
+  fundos: [{nome:'Rede do gol',url:'fundos/rede.webp',luz:.95},{nome:'Faixas',url:'fundos/faixas.webp'},{nome:'Pinceladas',url:'fundos/pinceladas.webp',forca:.85},{nome:'Concreto',url:'fundos/concreto.webp',luz:.95},{nome:'Estádio à noite',url:'fundos/estadio-noite.webp',luz:.68,sobe:.06},{nome:'Torcida',url:'fundos/torcida.webp',luz:.62,sobe:.24},{nome:'Túnel',url:'fundos/tunel.webp',luz:.8},{nome:'Gramado',url:'fundos/gramado.webp',luz:.66,sobe:.16},{nome:'Estádio do alto',url:'fundos/estadio-alto.webp',luz:.72,sobe:.17},{nome:'Estádio com gol',url:'fundos/estadio-gol.webp',luz:.62,sobe:.2}],
   // efeitos: imagens do Pedro, cinza sobre preto. noLugar troca um efeito desenhado; topo prende em cima; claro puxa para o branco
   efeitos: [{nome:'Fumaça',url:'efeitos/fumaca.webp',claro:.1,forca:.25},{nome:'Faíscas',url:'efeitos/faiscas.webp',claro:.35},{nome:'Poeira',url:'efeitos/poeira.webp',claro:.2,forca:.8},{nome:'Papel picado',url:'efeitos/papel-picado.webp',claro:.45},{nome:'Refletores',url:'efeitos/refletores.webp',noLugar:'Reflexo de luz',topo:true,claro:.4},{nome:'Raios',url:'efeitos/raios.webp',claro:.5}],
   recorteIA:{ biblioteca:'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1', modelo:'Xenova/modnet' },

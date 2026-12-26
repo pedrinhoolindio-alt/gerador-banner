@@ -106,11 +106,11 @@ const Banner = (() => {
 
   // ---------- fundo ----------
   const cinzas=new Map();
-  function estadioCinza(img){
+  function estadioCinza(img,gama=1.25){
     if(cinzas.has(img)) return cinzas.get(img);
     const cv=tela(larg(img),alt(img)), c=ctxDe(cv); c.drawImage(img,0,0);
     try{ const im=c.getImageData(0,0,cv.width,cv.height), d=im.data;
-      for(let i=0;i<d.length;i+=4){ const v=.34*d[i]+.36*d[i+1]+.3*d[i+2], n=v/255; d[i]=d[i+1]=d[i+2]=255*Math.pow(n,1.25); }
+      for(let i=0;i<d.length;i+=4){ const v=.34*d[i]+.36*d[i+1]+.3*d[i+2], n=v/255; d[i]=d[i+1]=d[i+2]=255*Math.pow(n,gama); }
       c.putImageData(im,0,0); }catch(e){}
     cinzas.set(img,cv); return cv;
   }
@@ -127,14 +127,16 @@ const Banner = (() => {
   }
   // Seis fundos. Só o fundo muda: jogadores, escudos e textos ficam no mesmo lugar.
   const FUNDOS=['Estádio','Refletores','Diagonal','Raios','Pontos','Arquibancada'], EXTRAS=[];
-  // Fundo novo: acrescente uma foto em SITES.fundosExtras (config.js). Ela entra na fila do botão "Outro fundo".
-  const novoFundo=(nome,img)=>{ if(img){ FUNDOS.push(nome); EXTRAS.push(img); } };
+  // Fundos em imagem: SITES.fundos (config.js). Abrem só quando pedidos; até lá, ou se não abrirem, vale o Estádio.
+  // o = { forca: 0 a 1, corte: 0 mostra o alto da imagem e 1 mostra a base, sobe: parte do alto que sai, luz: menos de 1 clareia }
+  const novoFundo=(nome,img,o={})=>{ let i=FUNDOS.indexOf(nome); if(i<6){ i=FUNDOS.push(nome)-1; } EXTRAS[i-6]={img,o}; return i; };
+  const fundoExtra=n=>EXTRAS[n%FUNDOS.length-6];
   function feixe(ctx,x,y,ang,comp,abre,hex,a){ ctx.save(); ctx.translate(x,y); ctx.rotate(ang); const g=ctx.createLinearGradient(0,0,0,comp); g.addColorStop(0,cor(hex,a)); g.addColorStop(.5,cor(hex,a*.32)); g.addColorStop(1,cor(hex,0));
     ctx.fillStyle=g; for(const k of [1,.62,.3]){ ctx.globalAlpha=.42; ctx.beginPath(); ctx.moveTo(-5,0); ctx.lineTo(5,0); ctx.lineTo(abre*k,comp); ctx.lineTo(-abre*k,comp); ctx.fill(); } ctx.restore(); }
   function fumaca(ctx,W,H,y,alt_,a,semente){ const n=ctxDe(tela(18,10)), im=n.createImageData(18,10); let s=semente; for(let i=0;i<im.data.length;i+=4){ s=(s*16807)%2147483647; const v=90+s%150; im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=(s>>8)%256; } n.putImageData(im,0,0);
     const m=ctxDe(tela(144,80)); m.drawImage(n.canvas,0,0,144,80); pedaco(ctx,m.canvas,[.05,.05,.9,.9],[0,y,W,alt_],a,[.4,.45]); }
   function fundo(ctx,F,d){
-    const W=F.w,H=F.h,n=(d.fundo||0)%FUNDOS.length,E=corDeLuz(d.casa.cor),D=corDeLuz(d.fora.cor),cy=F.cabeca.topo+F.cabeca.alt*.8; let g;
+    const W=F.w,H=F.h,pedido=(d.fundo||0)%FUNDOS.length,n=pedido>5&&!EXTRAS[pedido-6].img?0:pedido,E=corDeLuz(d.casa.cor),D=corDeLuz(d.fora.cor),cy=F.cabeca.topo+F.cabeca.alt*.8; let g;
     ctx.fillStyle='#07090c'; ctx.fillRect(0,0,W,H);
     const e=d.estadio&&estadioCinza(d.estadio), lados=f=>{ [[E,0],[D,1]].forEach(([c,k])=>{ ctx.save(); ctx.beginPath(); ctx.rect(k?W/2:0,0,W/2,H); ctx.clip(); f(c,k); ctx.restore(); }); };
     if(n===0&&e){ pedaco(ctx,e,[.25,0,.5,.44],[0,0,W,H*F.teto],.62,[0,.5]); pedaco(ctx,e,[.02,.42,.5,.40],[0,F.arq[0],W,F.arq[1]],.62,[.25,.45]); }
@@ -148,9 +150,9 @@ const Banner = (() => {
     if(n===4) lados((c,k)=>{ g=ctx.createLinearGradient(k?W:0,0,W/2,0); g.addColorStop(0,cor(c,.62)); g.addColorStop(1,cor(c,.10)); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); ctx.fillStyle='rgba(4,5,8,.55)'; const q=W/38;
         for(let l=0;l*q*.87<H;l++) for(let x=(l%2)*q/2;x<W+q;x+=q){ const p=Math.abs(x-W/2)/(W/2); ctx.beginPath(); ctx.arc(x,l*q*.87,q*(.50-.34*p),0,7); ctx.fill(); } });
     if(n===5&&e){ pedaco(ctx,e,[.62,.50,.30,.42],[0,0,W,H*.8],.75,[0,.4]); lados((c)=>{ ctx.globalCompositeOperation='multiply'; ctx.fillStyle=cor(c,.75); ctx.fillRect(0,0,W,H); }); }
-    if(n>5){ const i=estadioCinza(EXTRAS[n-6]), k=Math.max(W/i.width,H*.86/i.height), w=W/k/i.width, h=H*.86/k/i.height; pedaco(ctx,i,[(1-w)/2,(1-h)*.22,w,h],[0,0,W,H*.86],.95,[0,.35]); // corta para caber, guardando a parte de cima
+    if(n>5){ const {img,o}=EXTRAS[n-6], i=estadioCinza(img,o.luz||1.1), s=o.sobe||0, k=Math.max(W/i.width,H*.86/i.height/(1-s)), w=W/k/i.width, h=H*.86/k/i.height; pedaco(ctx,i,[(1-w)/2,s+(1-s-h)*(o.corte??.22),w,h],[0,0,W,H*.86],o.forca||.95,[0,.35]); // corta para caber, guardando a parte de cima
       ctx.globalCompositeOperation='multiply'; const t=ctx.createLinearGradient(0,0,W,0); t.addColorStop(0,cor(E,1)); t.addColorStop(.40,'#d8d8d8'); t.addColorStop(.60,'#d8d8d8'); t.addColorStop(1,cor(D,1)); ctx.fillStyle=t; ctx.fillRect(0,0,W,H); ctx.globalCompositeOperation='source-over'; }
-    g=ctx.createLinearGradient(0,0,0,H*F.teto); g.addColorStop(0,`rgba(5,6,9,${n===1?0:.25})`); g.addColorStop(1,`rgba(5,6,9,${[.72,.25,.15,.35,.3,.4][n]??.5})`); ctx.fillStyle=g; ctx.fillRect(0,0,W,H*F.teto+1); ctx.fillStyle=`rgba(5,6,9,${[0,0,.15,.35,.3,.3][n]??.08})`; ctx.fillRect(0,H*F.teto,W,H);
+    g=ctx.createLinearGradient(0,0,0,H*F.teto); g.addColorStop(0,`rgba(5,6,9,${n===1?0:.25})`); g.addColorStop(1,`rgba(5,6,9,${[.72,.25,.15,.35,.3,.4][n]??.3})`); ctx.fillStyle=g; ctx.fillRect(0,0,W,H*F.teto+1); ctx.fillStyle=`rgba(5,6,9,${[0,0,.15,.35,.3,.3][n]??.08})`; ctx.fillRect(0,H*F.teto,W,H);
     ctx.globalCompositeOperation='screen';
     brilho(ctx,W*.5,cy,W*.46,'#aab4c0',n===2?.10:.20,W,H,1.25);
     [[F.xE,E],[F.xD,D]].forEach(([x,c])=>{ brilho(ctx,x,F.cabeca.topo+F.cabeca.alt*.35,F.cabeca.alt*1.05,'#c3ccd6',n===0||n===5?.30:.18,W,H); });
@@ -227,6 +229,6 @@ const Banner = (() => {
     let x=F.w/2-(w.reduce((a,b)=>a+b,0)+gap*(ls.length-1))/2; ctx.fillStyle='#e9eae9'; ctx.textAlign='left';
     ls.forEach((t,i)=>{ ctx.fillText(t,x,F.canais.y+s*.33); x+=w[i]+gap; });
   }
-  return { FORMATOS, FUNDOS, MODELOS, modelosPara, novoFundo, desenhar, medir,
+  return { FORMATOS, FUNDOS, MODELOS, modelosPara, novoFundo, fundoExtra, desenhar, medir,
     util:{ tela, ctxDe, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, brilho, caber, granulado, espacoCliente, linhaCanais, quebrar } };
 })();
