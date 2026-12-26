@@ -39,7 +39,16 @@ const Fontes = (() => {
     if(rs.every(r=>r.status==='rejected')) throw new Error('sem resposta');
     return rs.flatMap(r=>r.status==='fulfilled'?r.value:[]);
   }
-  async function times(slug){ let j,erro; for(const u of [`${ESPN}${slug}/teams`,`${ESPN}${slug}/teams?limit=100`,`${ESPN.replace('//site.api.','//site.web.api.')}${slug}/teams`]) try{ j=await json(u); break; }catch(e){ erro=e; } if(!j) throw erro; const l=j.sports[0].leagues[0]; return l.teams.map(t=>lerTime(t.team,slug)); }
+  // A lista de times da ESPN não abre dentro de outro site; a classificação e o cadastro de clubes abrem
+  const API2=ESPN.replace('/apis/site/v2/','/apis/v2/'), NUCLEO='https://sports.core.api.espn.com/v2/sports/soccer/leagues/';
+  const acharTimes=(o,l=[])=>{ if(!o||typeof o!=='object') return l; if(Array.isArray(o)) o.forEach(x=>acharTimes(x,l)); else { if(o.team&&o.team.id&&o.team.displayName) l.push(o.team); for(const k of ['children','standings','entries']) acharTimes(o[k],l); } return l; };
+  const unicos=l=>[...new Map(l.map(t=>[t.id,t])).values()].sort((a,b)=>a.completo.localeCompare(b.completo,'pt'));
+  async function times(slug){ let l=[]; try{ l=acharTimes(await json(`${API2}${slug}/standings`)); }catch(e){}
+    if(l.length<4){ const lista=async q=>{ try{ return (await json(`${NUCLEO}${slug}/${q}teams?limit=150`)).items||[]; }catch(e){ return []; } }, ano=+hoje().slice(0,4); let r=[]; for(const q of [`seasons/${ano}/`,`seasons/${ano-1}/`,'']) if((r=await lista(q)).length) break;
+      l=(await Promise.all(r.map(x=>json(x.$ref.replace(/^http:/,'https:')).catch(()=>null)))).filter(t=>t&&t.displayName); }
+    return unicos(l.map(t=>({...lerTime(t,slug),semCor:!t.color&&!CORES[limpa(t.displayName)]}))); }
+  // a classificação não traz a cor do clube: busca só a de quem foi escolhido
+  async function comCor(t){ if(!t.semCor) return t; try{ const j=await json(`${NUCLEO}${t.liga}/teams/${t.id}`); return {...t,semCor:false,cor:corTime(t.completo,j.color,j.alternateColor)}; }catch(e){ return t; } }
   async function logoLiga(slug){ try{ const j=await json(`${ESPN}${slug}/scoreboard`); const ls=(j.leagues[0].logos)||[]; return (ls.find(l=>(l.rel||[]).includes('dark'))||ls[0]||{}).href||''; }catch(e){ return ''; } }
 
   // Destaques: quem mais fez gols na temporada, segundo a ESPN
@@ -82,5 +91,5 @@ const Fontes = (() => {
     const u=t=>t.replace('.','').toUpperCase(); return `${u(p.weekday)} ${p.day}.${u(p.month)} ${+p.hour}H${p.minute==='00'?'':p.minute}`; }
   async function noticias(){ if(PRONTO) return PRONTO.noticias; const j=await json(SITES.noticias);
     return (j.articles||[]).map(a=>({titulo:a.headline,quando:a.published,link:((a.links||{}).web||{}).href||'',fonte:'ESPN Brasil'})).filter(n=>n.titulo&&/^https:\/\//.test(n.link)); }
-  return { pronto:!!PRONTO, noticias, LIGAS, hoje, jogos, times, logoLiga, destaques, recorte, imagem, quando, limpa, mesmoClube };
+  return { pronto:!!PRONTO, noticias, LIGAS, hoje, jogos, times, comCor, logoLiga, destaques, recorte, imagem, quando, limpa, mesmoClube };
 })();
