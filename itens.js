@@ -1,5 +1,8 @@
 // O que aparece nas filas: os jogos do dia, a lista Jogos do dia e os filmes. Cada item guarda em "d" tudo o que o banner precisa.
-const guarda={ ler(k,p){ for(const pre of ['gb2m_','qs_']) try{ const v=localStorage.getItem(pre+k); if(v!=null) return JSON.parse(v)??p; }catch(e){} return p; }, gravar(k,v){ try{ v==null?['gb2m_','qs_'].forEach(p=>localStorage.removeItem(p+k)):localStorage.setItem('gb2m_'+k,JSON.stringify(v)); return true; }catch(e){ return false; } } };
+// Minha marca, preferências e Meus banners ficam separados por login neste aparelho. O dono segue com os nomes de sempre, então nada do que ele já salvou se perde;
+// cada cliente tem os seus, com o número do cadastro no nome.
+const DE_QUEM=(c=>c&&c.id&&c.papel!=='dono'?c.id+'_':'')(self.quasarCliente), LUGARES_DE_GUARDAR=DE_QUEM?['gb2m_'+DE_QUEM]:['gb2m_','qs_'];
+const guarda={ ler(k,p){ for(const pre of LUGARES_DE_GUARDAR) try{ const v=localStorage.getItem(pre+k); if(v!=null) return JSON.parse(v)??p; }catch(e){} return p; }, gravar(k,v){ try{ v==null?LUGARES_DE_GUARDAR.forEach(p=>localStorage.removeItem(p+k)):localStorage.setItem(LUGARES_DE_GUARDAR[0]+k,JSON.stringify(v)); return true; }catch(e){ return false; } } };
 const CENARIO={nba:'Quadra',luta:'Octógono'};
 const EM_CORES=['Noite de decisão','Mosaico','Chuva','Gramado de perto','Torcida em festa','Pôr do sol','Fogos no estádio','Túnel em cores'];
 const dia={iso:'',estado:'buscando',itens:[],lista:null,vez:0}, extras=[], nba={esporte:'nba',iso:'',estado:'',itens:[],lista:null,vez:0}, luta={esporte:'luta',eventos:[],evento:null,estado:'',itens:[],lista:null,vez:0}; // extras: confrontos montados à mão

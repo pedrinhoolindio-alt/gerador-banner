@@ -1,5 +1,6 @@
 // Tela nova. O nome do sistema fica só aqui: troque nesta linha e muda em todo lugar. Ele nunca entra no banner do cliente.
 const NOME_DO_SISTEMA='Quasar Studio';
+const SELO=document.documentElement.dataset.v?'?v='+document.documentElement.dataset.v:'';
 const $=id=>document.getElementById(id), B=document.body, el=(t,p={},...f)=>{ const e=document.createElement(t); for(const [k,v] of Object.entries(p)) k==='style'?Object.assign(e.style,v):k in e?e[k]=v:e.setAttribute(k,v); e.append(...f.filter(x=>x!=null)); return e; };
 const calmo=matchMedia('(prefers-reduced-motion:reduce)').matches, TEMPO=calmo?0:360, dorme=ms=>new Promise(r=>setTimeout(r,ms)), quadro=()=>new Promise(r=>requestAnimationFrame(()=>r()));
 document.title=$('sistema').textContent=NOME_DO_SISTEMA;
@@ -26,7 +27,7 @@ const abrir=src=>new Promise(r=>{ const i=new Image; i.onload=()=>r(i); i.onerro
 // o desenho acontece fora da tela principal, em até dois ajudantes; se o navegador recusar, acontece aqui mesmo.
 // O prazo é longo porque, em rede lenta, o ajudante ainda está baixando as letras: desenhar na tela principal travaria tudo
 const ajudantes=[], esperas={}; let numPedido=0;
-const novoAjudante=()=>new Promise(r=>{ try{ const w=new Worker('desenhista.js'); w.fila=0; w.ultimo=''; const t=setTimeout(()=>r(null),30000); w.onerror=()=>{ clearTimeout(t); r(null); }; w.onmessage=e=>{ if(e.data.pronto){ clearTimeout(t); ajudantes.push(w); mandarMarca(w); girar(); return r(w); } const f=esperas[e.data.n]; delete esperas[e.data.n]; f&&f(e.data.r); }; }catch(e){ r(null); } });
+const novoAjudante=()=>new Promise(r=>{ try{ const w=new Worker('desenhista.js'+SELO); w.fila=0; w.ultimo=''; const t=setTimeout(()=>r(null),30000); w.onerror=()=>{ clearTimeout(t); r(null); }; w.onmessage=e=>{ if(e.data.pronto){ clearTimeout(t); ajudantes.push(w); mandarMarca(w); girar(); return r(w); } const f=esperas[e.data.n]; delete esperas[e.data.n]; f&&f(e.data.r); }; }catch(e){ r(null); } });
 const ajudanteOk=novoAjudante(); ajudanteOk.then(w=>{ if(w&&(navigator.hardwareConcurrency||2)>=4&&(navigator.deviceMemory||4)>=4) novoAjudante(); });
 // quem desenhou o jogo por último ainda tem a base dele pronta
 const escolher=p=>{ const livre=ajudantes.reduce((a,b)=>b.fila<a.fila?b:a), dele=ajudantes.find(w=>w.ultimo===p.chave); return dele&&dele.fila<=livre.fila?dele:livre; };

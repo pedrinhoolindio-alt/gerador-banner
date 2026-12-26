@@ -1,13 +1,13 @@
 // Quasar Studio: sessão do cliente. Só a chave pública fica aqui; quem manda no que cada um pode ver são as regras do banco.
 window.QuasarAcesso=(()=>{
-  const BASE='https://hwstdgykminhggfrkwhn.supabase.co', CHAVE='sb_publishable_uS_gYshRI2hjRAgMetdw3A_5vjgBnvi', LUGAR='quasar-acesso';
+  const BASE='https://hwstdgykminhggfrkwhn.supabase.co', CHAVE='sb_publishable_uS_gYshRI2hjRAgMetdw3A_5vjgBnvi', LUGAR='quasar-acesso', QUEM='quasar-quem';
   // No GitHub os arquivos são abertos e quem barra é o porteiro.js. Nos outros endereços o servidor só entrega o gerador com o cookie de acesso (servidor-site)
   const FECHADO=location.port==='8787'||!/(^|\.)(github\.io|githack\.com|localhost|127\.0\.0\.1)$/.test(location.hostname);
   const falha=(tipo,texto)=>Object.assign(new Error(texto||tipo),{tipo});
   const ler=()=>{ for(const l of ['localStorage','sessionStorage']) try{ const v=JSON.parse(window[l].getItem(LUGAR)); if(v?.renova) return {...v,manter:l==='localStorage'}; }catch{ /* sem espaço guardado */ } return memoria; };
   let memoria=null;
   function gravar(d,manter){ memoria={passe:d.access_token,renova:d.refresh_token,ate:Date.now()+d.expires_in*1000,manter}; try{ window[manter?'sessionStorage':'localStorage'].removeItem(LUGAR); window[manter?'localStorage':'sessionStorage'].setItem(LUGAR,JSON.stringify(memoria)); }catch{ /* fica só na memória */ } return memoria; }
-  function apagar(){ memoria=null; for(const l of ['localStorage','sessionStorage']) try{ window[l].removeItem(LUGAR); }catch{ /* nada a apagar */ } }
+  function apagar(){ memoria=null; try{ localStorage.removeItem(QUEM); }catch{ /* nada a apagar */ } for(const l of ['localStorage','sessionStorage']) try{ window[l].removeItem(LUGAR); }catch{ /* nada a apagar */ } }
   async function pedir(caminho,{metodo='POST',corpo,passe}={}){ let r, d;
     try{ r=await fetch(BASE+caminho,{method:metodo,headers:{apikey:CHAVE,...(corpo&&{'Content-Type':'application/json'}),...(passe&&{Authorization:'Bearer '+passe})},body:corpo&&JSON.stringify(corpo),signal:AbortSignal.timeout?.(20000)}); d=await r.json().catch(()=>({})); }catch{ throw falha('rede'); }
     if(r.ok) return d; const c=d.error_code||'';
@@ -20,11 +20,14 @@ window.QuasarAcesso=(()=>{
   async function abrirSite(p){ const ir=(method,headers)=>fetch('/sessao',{method,headers,cache:'no-store',signal:AbortSignal.timeout?.(20000)}).catch(()=>{ throw falha('rede'); });
     const r=await ir('POST',{Authorization:'Bearer '+p}); if(!r.ok) throw falha(r.status===401?'sessao':r.status===403?'bloqueado':r.status===429?'limite':'servidor');
     if(/\/entrar\//.test(location.pathname)&&!(await ir('GET')).ok) throw falha('recado','Este navegador não guardou o seu acesso. Libere os cookies deste site e tente de novo.'); }
+  const idDe=p=>JSON.parse(decodeURIComponent(escape(atob(p.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))))).sub;
   // quem está dentro: nome, papel e se continua liberado
-  async function quem(){ const p=await passe(), id=JSON.parse(decodeURIComponent(escape(atob(p.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))))).sub, [c]=await pedir('/rest/v1/clientes?select=nome,papel,ativo&id=eq.'+id,{metodo:'GET',passe:p}); if(!c?.ativo){ apagar(); throw falha('bloqueado'); } if(FECHADO) await abrirSite(p); return c; }
+  async function quem(){ const p=await passe(), id=idDe(p), [c]=await pedir('/rest/v1/clientes?select=nome,papel,ativo&id=eq.'+id,{metodo:'GET',passe:p}); if(!c?.ativo){ apagar(); throw falha('bloqueado'); } if(FECHADO) await abrirSite(p); const r={...c,id}; try{ localStorage.setItem(QUEM,JSON.stringify({...r,em:Date.now()})); }catch{ /* sem espaço guardado */ } return r; }
+  // quem passou pela conferência neste aparelho nos últimos 7 dias, com a mesma sessão: serve só para a tela abrir na hora, enquanto o servidor confere de novo
+  const lembrado=()=>{ try{ const q=JSON.parse(localStorage.getItem(QUEM)), s=ler(); return q&&s&&idDe(s.passe)===q.id&&Date.now()-q.em<6048e5?q:null; }catch{ return null; } };
   const convidado={};
   return {
-    temSessao:()=>!!ler(), quem,
+    temSessao:()=>!!ler(), quem, lembrado,
     passe, // passe de curta duração, só para mandar a um servidor nosso que confira o dono (veja CONFERIR-DONO.md)
     async entrar(email,senha,manter){ gravar(await pedir('/auth/v1/token?grant_type=password',{corpo:{email:email.trim().toLowerCase(),password:senha}}),manter); return quem(); },
     // link de convite: troca o código por uma sessão e grava a senha que a pessoa escolheu

@@ -110,7 +110,7 @@ const Banner = (() => {
   // Nada é esticado nem inventado: a foto só aumenta por igual e a beira de baixo se apaga no fundo.
   const corpoDe=i=>{ const m=medir(i); return (alt(i)-m.topo)/m.alt; }; // quantos rostos cabem do cabelo até o fim da foto
   function descer(F,d){ const fs=['casa','fora'].map(k=>d[k].foto).filter(Boolean); if(!fs.length) return F; const {topo,alt:a}=F.cabeca, base=F.some[1], r=Math.min(...fs.map(corpoDe)); if(topo+a*r>=base-a*.12) return F;
-    const n=Math.max(a,Math.min((base-topo)/r,F.rostoMax||F.w*.46)), t=Math.max(topo,base-n*r); return {...F,cabeca:{topo:t,alt:n},some:[base-n*.62,base],curta:true}; }
+    const n=Math.max(a,Math.min((base-topo)/r,F.rostoMax||F.w*.46,2.45*Math.min(...fs.map(i=>medir(i).alt)))), t=Math.max(topo,base-n*r); return {...F,cabeca:{topo:t,alt:n},some:[base-n*.62,base],curta:true}; }
   function semEsticar(F0,d){ const F=descer(F0,d); if(F.curta) return F; let k=0; for(const l of [d.casa,d.fora]) if(l.foto) k=Math.max(k,F.cabeca.alt/medir(l.foto).alt); const f=k>2.3?Math.max(.84,2.3/k):1; return f===1?F:{...F,cabeca:{topo:F.cabeca.topo+F.cabeca.alt*(1-f)*.6,alt:F.cabeca.alt*f}}; }
   function jogador(ctx,F,lado,L){
     const img=lado.foto; if(!img){ if(lado.escudo){ ctx.save(); ctx.globalAlpha=.16; caber(ctx,lado.escudo,L==='E'?F.xE-40:F.xD+40,F.cabeca.topo+F.cabeca.alt*.85,F.cabeca.alt*1.7,F.cabeca.alt*1.7,false); ctx.restore(); } return; }

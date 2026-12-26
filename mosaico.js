@@ -22,7 +22,7 @@ function matriz(de,para){ const m=vezes(doQuadrado(para),inversa(doQuadrado(de))
 
 window.QuasarMosaico=function(raiz,op){
   const S=op.secoes, calmo=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let W=1,H=1,pe=false,C=2,R=3,D=1000,A=20,P=[],flat=[],aberto=-1,ocupado=false,volta=null,mouse=null,onda=0,quadro=0,base=0;
+  let adiar=!!op.adiar,W=1,H=1,pe=false,C=2,R=3,D=1000,A=20,P=[],flat=[],aberto=-1,ocupado=false,volta=null,mouse=null,onda=0,quadro=0,base=0;
   raiz.classList.add('mosaico'); raiz.innerHTML='';
   const vincos=document.createElementNS(SVG,'svg'); vincos.setAttribute('class','mz-vincos'); vincos.setAttribute('aria-hidden','true');
   const vinco=document.createElementNS(SVG,'path'), contorno=document.createElementNS(SVG,'path'); vinco.setAttribute('class','mz-vinco'); contorno.setAttribute('class','mz-contorno'); vincos.append(vinco);
@@ -35,7 +35,8 @@ window.QuasarMosaico=function(raiz,op){
     const acende=v=>()=>{ P[i].alvo=v; mover(); };
     b.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse') acende(1)(); }); b.addEventListener('pointerdown',acende(1)); ['pointerleave','pointercancel','blur'].forEach(e=>b.addEventListener(e,acende(0)));
     b.addEventListener('focus',()=>{ if(b.matches(':focus-visible')) acende(1)(); });
-    b.addEventListener('click',()=>abrir(s.id)); });
+    b.addEventListener('click',async()=>{ if(op.espera) await op.espera(); abrir(s.id); });
+    b.firstChild.addEventListener('error',e=>{ const i=e.target; if(/\.avif$/.test(i.src)) i.src=i.src.replace(/avif$/,'webp'); }); }); // navegador que não abre AVIF fica com o WebP
   raiz.append(vincos,frente);
 
   // ---------- a folha: malha de vincos, em pé 2 x 3 e deitada 3 x 2 ----------
@@ -43,7 +44,7 @@ window.QuasarMosaico=function(raiz,op){
     const ix=pe?W*.052:W*.021, iy=pe?H*.017:H*.026, mx=ix+A*.5+8, my=iy+A*.6+8, xs=pe?[0,.5,1]:[0,.335,.665,1], ys=pe?[0,.352,.672,1]:[0,.51,1]; flat=[];
     for(let j=0;j<=R;j++) for(let i=0;i<=C;i++){ const x=i===0?-mx:i===C?W+mx:W*xs[i], y=j===0?-my:j===R?H+my:H*ys[j]; flat.push([x+(j%2?ix:-ix),y+(i%2?-iy:iy)]); }
     for(const p of P){ const i=p.i%C, j=(p.i/C)|0, v=(a,b)=>b*(C+1)+a; p.v=[v(i,j),v(i+1,j),v(i+1,j+1),v(i,j+1)]; p.par=(i+j)%2; p.col=i; p.lin=j;
-      const f=(pe&&p.s.imgPe)?p.s.imgPe:p.s.img; if(p.src!==f){ p.src=f; p.img.src=f; } p.pos=(pe?p.s.posPe:p.s.pos)||'50% 30%'; recorte(p); }
+      const f=(pe&&p.s.imgPe)?p.s.imgPe:p.s.img; if(p.src!==f){ p.src=f; const q=pe?p.s.miniPe||p.s.mini:p.s.mini; if(q){ p.img.style.background=`#060b14 url(${q}) 0 0/100% 100%`; } if(!q||!adiar) p.img.src=f; } p.pos=(pe?p.s.posPe:p.s.pos)||'50% 30%'; recorte(p); }
     if(aberto<0) descanso(); else cheio(P[aberto]); if(antes!==pe&&op.aoMudar) op.aoMudar(pe); }
   // que pedaço da foto (na escala da tela cheia) aparece dentro do painel
   function recorte(p){ const q=p.v.map(k=>flat[k]), x0=Math.min(...q.map(a=>a[0])), x1=Math.max(...q.map(a=>a[0])), y0=Math.min(...q.map(a=>a[1])), y1=Math.max(...q.map(a=>a[1])), bw=x1-x0, bh=y1-y0;
@@ -83,13 +84,13 @@ window.QuasarMosaico=function(raiz,op){
   function mover(){ if(quadro||ocupado||aberto>=0) return; const passo=()=>{ quadro=0; if(ocupado||aberto>=0) return; let vivo=false; for(const p of P){ const d=p.alvo-p.realce; if(Math.abs(d)>.004){ p.realce+=d*.26; vivo=true; } else p.realce=p.alvo; } const o=(mouse?1:0)-onda; if(Math.abs(o)>.01){ onda+=o*.14; vivo=true; } else onda=mouse?1:0; folha(base); if(vivo) quadro=requestAnimationFrame(passo); }; quadro=requestAnimationFrame(passo); }
   raiz.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return; mouse=[e.clientX,e.clientY]; mover(); }); raiz.addEventListener('pointerleave',()=>{ mouse=null; mover(); });
 
-  function rodar(ms,f){ ocupado=true; cancelAnimationFrame(quadro); quadro=0; P.forEach(p=>p.b.style.willChange='transform'); return new Promise(ok=>{ let t0=0; const g=t=>{ if(!t0) t0=t; const k=Math.min(1,(t-t0)/ms); f(k); if(k<1) requestAnimationFrame(g); else { ocupado=false; ok(); } }; requestAnimationFrame(g); }); }
+  function rodar(ms,f){ ocupado=true; cancelAnimationFrame(quadro); quadro=0; P.forEach(p=>p.b.style.willChange='transform'); return new Promise(ok=>{ let t0=0, ant=0, lentas=0; const g=t=>{ if(!t0) t0=t; if(ant&&t-ant>220) lentas++; ant=t; const k=lentas>1?1:Math.min(1,(t-t0)/ms); /* aparelho que não acompanha o movimento vai direto para o fim */ f(k); if(k<1) requestAnimationFrame(g); else { ocupado=false; ok(); } }; requestAnimationFrame(g); }); }
 
   // chegada: a sanfona fechada se abre do meio para os lados
   async function desdobrar(){ medir(); aberto=-1; if(calmo()){ descanso(); raiz.animate([{opacity:0},{opacity:1}],{duration:200}); return; }
     const atraso=flat.map((a,k)=>{ const i=k%(C+1), j=(k/(C+1))|0; return Math.abs(i-C/2)/(C/2)*.16+j/R*.14; });
     raiz.animate([{opacity:0},{opacity:1}],{duration:160});
-    await rodar(980,t=>folha(k=>{ const u=lim((t-atraso[k])/.7,0,1), e=sai(u); return (1-e)-Math.sin(Math.PI*lim((u-.55)/.45,0,1))*.012; })); descanso(); }
+    await rodar(pe?820:980,t=>folha(k=>{ const u=lim((t-atraso[k])/.7,0,1), e=sai(u); return (1-e)-Math.sin(Math.PI*lim((u-.55)/.45,0,1))*.012; })); descanso(); }
 
   // o painel sai da folha. e=0 no lugar, e=1 tela cheia; os outros se dobram para trás
   function saida(p,t,ida){ const V=flat.map((_,k)=>vertice(k,base)), alvo=tela(), dist=p.q0.map((a,k)=>Math.hypot(a[0]-alvo[k][0],a[1]-alvo[k][1])), maior=Math.max(...dist)||1;
@@ -115,9 +116,11 @@ window.QuasarMosaico=function(raiz,op){
   let espera; addEventListener('resize',()=>{ clearTimeout(espera); espera=setTimeout(()=>{ if(!ocupado) medir(); },90); });
   P.forEach(p=>p.img.addEventListener('load',()=>{ if(!ocupado) { recorte(p); if(aberto<0) folha(base); } }));
   medir(); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ if(!ocupado) medir(); });
+  // enquanto a folha se abre fica a cópia minúscula; a foto grande entra depois, para o aparelho não desenhar tudo duas vezes no meio do movimento
+  const nitidas=()=>{ if(!adiar) return; adiar=false; P.forEach(p=>{ if(p.src) p.img.src=p.src; }); };
   const prontas=()=>Promise.all(P.map(p=>p.img.decode().catch(()=>{})));
   // quanto a folha está dobrada enquanto outra coisa cobre o mosaico (0 aberta, 1 fechada)
   const dobrar=f=>{ if(aberto>=0) return; base=lim(f,0,1); if(!ocupado) mover(); };
-  return {por:abertoEm,notar,dobrar,desdobrar,abrir,voltar,medir,prontas,get aberta(){ return aberto<0?null:P[aberto].s.id; },get ocupada(){ return ocupado; },_ver(t,id){ const p=P.find(x=>x.s.id===id); p.q0=p.v.map(k=>proj(vertice(k,0))); p.t0=p.t; ocupado=true; saida(p,t); },_folha(f){ ocupado=true; folha(f); }};
+  return {nitidas,por:abertoEm,notar,dobrar,desdobrar,abrir,voltar,medir,prontas,get aberta(){ return aberto<0?null:P[aberto].s.id; },get ocupada(){ return ocupado; },_ver(t,id){ const p=P.find(x=>x.s.id===id); p.q0=p.v.map(k=>proj(vertice(k,0))); p.t0=p.t; ocupado=true; saida(p,t); },_folha(f){ ocupado=true; folha(f); }};
 };
 })();

@@ -1,0 +1,9 @@
+// Guarda no aparelho os arquivos do site (programas, letras e fotos das seções), para a segunda visita abrir sem baixar de novo.
+// A página em si é sempre conferida na internet primeiro: versão nova publicada aparece na hora, porque os arquivos dela mudam de endereço (?v=).
+const V=new URL(location.href).searchParams.get('v')||'0', CAIXA='quasar-site-'+V, RAIZ=new URL('./',location.href);
+self.addEventListener('install',()=>self.skipWaiting());
+self.addEventListener('activate',e=>e.waitUntil((async()=>{ for(const k of await caches.keys()) if(k.startsWith('quasar-site-')&&k!==CAIXA) await caches.delete(k); await self.clients.claim(); })()));
+self.addEventListener('fetch',e=>{ const q=e.request, u=new URL(q.url); if(q.method!=='GET'||u.origin!==RAIZ.origin||!u.pathname.startsWith(RAIZ.pathname)||q.headers.has('range')) return;
+  if(q.mode==='navigate') return e.respondWith((async()=>{ const c=await caches.open(CAIXA), chave=u.origin+u.pathname, rede=fetch(q.url,{cache:'no-cache',credentials:'same-origin',redirect:'manual'}).then(r=>{ if(r.ok) c.put(chave,r.clone()); return r; }); let t; const velha=new Promise(r=>t=setTimeout(async()=>r(await c.match(chave)),2500)); try{ return (await Promise.race([rede,velha]))||await rede; }catch(x){ return (await c.match(chave))||Response.error(); } finally{ clearTimeout(t); } })());
+  // com ?v= o endereço muda a cada versão; fotos e letras valem enquanto a versão for a mesma
+  if((/\.(js|css)$/.test(u.pathname)&&u.searchParams.get('v')===V)||/\/(secoes|letras|amostras|fundos|efeitos|img)\/.*\.(avif|webp|woff2)$/.test(u.pathname)) e.respondWith((async()=>{ const c=await caches.open(CAIXA), g=await c.match(q.url); if(g) return g; const r=await fetch(q); if(r.ok&&r.type==='basic') c.put(q.url,r.clone()).catch(()=>0); return r; })()); });
