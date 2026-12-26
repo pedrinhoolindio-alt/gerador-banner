@@ -1,7 +1,7 @@
 // TODOS os sites que o gerador usa ficam aqui. Para trocar uma fonte, mude só este arquivo.
 // A lista comentada (preço, limite e direitos) está em fontes.md
 // Estilo dos nomes que já vem escolhido: 0 Do modelo, 1 Inclinada, 2 Faixas, 3 Metálica, 4 Gigante, 5 Desgastada, 6 Dourada
-const NOME_PADRAO = 0;
+const NOME_PADRAO = 1;
 const SITES = {
   jogos:    'https://site.api.espn.com/apis/site/v2/sports/soccer/',   // jogos, escudos, artilheiros
   noticias: 'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/news?lang=pt&region=br&limit=15',

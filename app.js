@@ -21,7 +21,8 @@ async function abrirDia(iso){
   try{ const js=await Fontes.jogos(iso); if(v!==vez) return;
     $('avisoJogos').textContent=js.length?`${js.length} ${js.length===1?'jogo':'jogos'}`:'Nenhum jogo nos campeonatos acompanhados nesta data. Escolha outro dia ou monte o confronto abaixo.';
     $('lista').append(...js.map(j=>novoCard(j).no));
-    const c=[...cards]; await Promise.all([0,1,2,3].map(async()=>{ while(c.length&&v===vez) await montar(proximo(c),v); }));
+    if(js.length) abrirLista(js,iso,v);
+    const c=cards.filter(c=>!c.lista); await Promise.all([0,1,2,3].map(async()=>{ while(c.length&&v===vez) await montar(proximo(c),v); }));
   }catch(e){ if(v===vez) $('avisoJogos').textContent='Não consegui buscar os jogos agora. Confira a internet e toque no dia de novo.'; }
 }
 // espaço escuro, já no tamanho do formato, enquanto o banner não fica pronto
@@ -38,8 +39,31 @@ function novoCard(j){
 const trocarModelo=e=>{ const l=Banner.modelosPara(e), i=l.findIndex(m=>m.id===e.modelo); e.modelo=l[(i+1)%l.length].id; return Banner.MODELOS.find(m=>m.id===e.modelo).nome; };
 let tmp=document.createElement('canvas');
 async function mostrar(c){ if(c.d) try{ await pintarCard(c); }catch(e){ tmp=document.createElement('canvas'); if(c.d.efeito){ c.d.efeito=0; return mostrar(c); } c.st.textContent='Não consegui desenhar este banner. Toque em Ajustar e troque a foto.'; } }
-async function pintarCard(c){ Banner.desenhar(tmp,c.d,formato); const p=document.createElement('canvas'), k=720/tmp.width; p.width=720; p.height=Math.round(tmp.height*k); const x=p.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(tmp,0,0,p.width,p.height);
+const desenho=(cv,e,f,p=0)=>e.grupos?Banner.lista.desenhar(cv,e,f,p):Banner.desenhar(cv,e,f);
+async function pintarCard(c){ if(c.lista) c.pag=Math.min(c.pag,Math.max(0,Banner.lista.paginas(c.d.grupos,formato).length-1)); desenho(tmp,c.d,formato,c.pag); const p=document.createElement('canvas'), k=720/tmp.width; p.width=720; p.height=Math.round(tmp.height*k); const x=p.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(tmp,0,0,p.width,p.height);
   const u=URL.createObjectURL(await new Promise(r=>p.toBlob(r,'image/jpeg',.9))), a=c.url; c.img.width=p.width; c.img.height=p.height; c.img.src=u; c.url=u; if(a) setTimeout(()=>URL.revokeObjectURL(a),3e3); }
+// ---------- Jogos do dia: um banner só com a lista, por campeonato ----------
+const miniatura=i=>{ if(!i) return null; const k=Math.min(1,240/Math.max(i.naturalWidth,i.naturalHeight)), c=el('canvas',{width:Math.round(i.naturalWidth*k),height:Math.round(i.naturalHeight*k)}), x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(i,0,0,c.width,c.height); return c; }; // são muitos escudos: guarda só o tamanho usado
+async function abrirLista(js,iso,v){
+  const fora=new Set(ler('campFora',[])), itens=[...js].sort((a,b)=>new Date(a.data)-new Date(b.data)).map(j=>{ const t=x=>({nome:x.nome,cor:x.cor,img:null}); return {id:j.id,comp:j.comp,logoUrl:j.compLogo,urls:[j.casa.escudo,j.fora.escudo],casa:t(j.casa),fora:t(j.fora),hora:Fontes.quando(j.data).split(' ').pop(),sim:!fora.has(j.comp)}; });
+  const comps=[...new Set(js.map(j=>j.comp))], logos={}, c={lista:true,pag:0,d:{grupos:[],data:new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(new Date(iso+'T12:00:00Z')),cor:ler('corLista','#0b7a3c'),fundo:0,efeito:0,nomes:NOME_PADRAO,cliente}};
+  const agrupar=()=>{ c.d.grupos=comps.map(k=>({comp:k,logo:logos[k]||null,itens:itens.filter(i=>i.comp===k&&i.sim)})).filter(g=>g.itens.length); }, ver=async()=>{ agrupar(); vazio(); await mostrar(c); situacao(c); };
+  const vazio=()=>{ const n=c.d.grupos.length>0; c.bts.forEach(b=>b.disabled=!n); };
+  const b=(t,f,cl='')=>{ const x=el('button',{textContent:t,className:cl,disabled:true}); x.onclick=f; return x; }, av=t=>{ if(t) c.st.textContent=t; else situacao(c); };
+  c.img=el('img',{alt:'Jogos do dia'}); vaga(c); c.st=el('p',{className:'st',textContent:'Montando a lista'});
+  const passar=n=>()=>{ const t=Banner.lista.paginas(c.d.grupos,formato).length; c.pag=(c.pag+n+t)%t; mostrar(c); situacao(c); };
+  c.vira=el('div',{className:'fila vira',hidden:true},b('Imagem anterior',passar(-1)),b('Próxima imagem',passar(1)));
+  c.bts=[...c.vira.children,b('Outro fundo',async()=>{ await porFundo(c.d,c.d.fundo+1); mostrar(c); }),b('Outro efeito',async()=>{ await porEfeito(c.d,c.d.efeito+1); mostrar(c); }),b('Estilo da letra',()=>{ c.d.nomes=(c.d.nomes+1)%Banner.NOMES.length; mostrar(c); }),b('Baixar',()=>baixar(c.d,[formato],av),'cheio'),b('Os 3 formatos',()=>baixar(c.d,Object.keys(Banner.FORMATOS),av))];
+  const cor=el('input',{type:'color',value:c.d.cor}); let q=0; cor.oninput=()=>{ c.d.cor=cor.value; gravar('corLista',cor.value); clearTimeout(q); q=setTimeout(()=>mostrar(c),200); };
+  const escolha=el('details',{className:'escolha'},el('summary',{textContent:'Escolher os jogos'}),el('label',{textContent:'Cor do banner'},cor),...comps.map(k=>{ const seus=itens.filter(i=>i.comp===k), cx=el('input',{type:'checkbox'}), filhos=seus.map(i=>{ const f=el('input',{type:'checkbox',checked:i.sim}); f.onchange=()=>{ i.sim=f.checked; marca(); ver(); }; return {i,f,no:el('label',{className:'marca'},f,`${i.hora}  ${i.casa.nome} x ${i.fora.nome}`)}; });
+    const marca=()=>{ const n=seus.filter(i=>i.sim).length; cx.checked=n===seus.length; cx.indeterminate=n>0&&n<seus.length; }; marca();
+    cx.onchange=()=>{ filhos.forEach(({i,f})=>{ i.sim=f.checked=cx.checked; }); cx.checked?fora.delete(k):fora.add(k); gravar('campFora',[...fora]); ver(); };
+    return el('div',{},el('label',{className:'marca forte'},cx,k),...filhos.map(x=>x.no)); }));
+  c.no=el('article',{className:'card'},el('h3',{textContent:'Jogos do dia'}),c.img,c.st,c.vira,el('div',{className:'fila'},...c.bts.slice(2)),escolha); $('lista').prepend(c.no); cards.unshift(c);
+  const [[,est]]=await Promise.all([preparar(),porFundo(c.d,Banner.FUNDOS.indexOf('Faixas'))]); if(v!==vez) return; c.d.estadio=est; await ver();
+  const f=[...comps.map(k=>async()=>{ logos[k]=miniatura(await Fontes.imagem(js.find(j=>j.comp===k).compLogo)); }),...itens.flatMap(i=>[['casa',0],['fora',1]].map(([k,n])=>async()=>{ i[k].img=miniatura(await Fontes.imagem(i.urls[n])); }))], tot=f.length;
+  await Promise.all([0,1,2,3,4,5].map(async()=>{ while(f.length&&v===vez) await f.shift()().catch(()=>0); if(v===vez&&f.length===0) return; })); if(v===vez) await ver();
+}
 async function montar(c,v){
   const j=c.jogo; c.st.textContent='Buscando as fotos';
   const lado=t=>({time:t,nome:t.nome,cor:t.cor,escudo:null,foto:null,jogador:'',opcoes:[],ajuste:{zoom:1,x:0,y:0}});
@@ -50,7 +74,7 @@ async function montar(c,v){
   await Promise.all(['casa','fora'].map(k=>destaque(n[k],true))); if(v!==vez) return;
   c.d=n; await respiro(); await mostrar(c); c.bts.forEach(b=>b.disabled=false); situacao(c);
 }
-function situacao(c){ const f=['casa','fora'].filter(k=>!c.d[k].foto).map(k=>c.d[k].nome); c.st.textContent=f.length?`Sem foto recortada: ${f.join(' e ')}. Toque em Ajustar para enviar uma.`:`${c.d.casa.jogador} e ${c.d.fora.jogador}`; }
+function situacao(c){ if(c.lista){ const g=c.d.grupos, n=g.reduce((s,x)=>s+x.itens.length,0), t=Banner.lista.paginas(g,formato).length; c.vira.hidden=t<2; c.st.textContent=n?`${n} ${n===1?'jogo':'jogos'} em ${g.length} ${g.length===1?'campeonato':'campeonatos'}${t>1?`. Imagem ${c.pag+1} de ${t}`:''}`:'Marque pelo menos um jogo.'; return; } const f=['casa','fora'].filter(k=>!c.d[k].foto).map(k=>c.d[k].nome); c.st.textContent=f.length?`Sem foto recortada: ${f.join(' e ')}. Toque em Ajustar para enviar uma.`:`${c.d.casa.jogador} e ${c.d.fora.jogador}`; }
 // rapido: para no primeiro destaque com recorte. Senão, junta até 5 opções para trocar.
 async function destaque(L,rapido){
   const tentar=async ds=>{ for(const p of ds){ if(rapido?L.foto:L.opcoes.length>=5) return; if(L.opcoes.some(o=>o.nome===p.nome)) continue;
@@ -108,17 +132,17 @@ $('cv').addEventListener('pointermove',e=>{ if(!movendo||!dedos.has(e.pointerId)
 ['pointerup','pointercancel'].forEach(t=>$('cv').addEventListener(t,e=>dedos.delete(e.pointerId)));
 
 // ---------- salvar ----------
-const png=(e,f)=>new Promise(ok=>{ const c=document.createElement('canvas'); Banner.desenhar(c,e,f); c.toBlob(b=>ok(new File([b],`${Fontes.limpa(e.casa.nome+' x '+e.fora.nome).replace(/ /g,'-')}-${f}.png`,{type:'image/png'})),'image/png'); });
+const png=(e,f,p=0)=>new Promise(ok=>{ const c=document.createElement('canvas'); desenho(c,e,f,p); c.toBlob(b=>ok(new File([b],`${Fontes.limpa(e.grupos?'jogos do dia '+e.data:e.casa.nome+' x '+e.fora.nome).replace(/ /g,'-')}-${f}${e.grupos&&Banner.lista.paginas(e.grupos,f).length>1?'-'+(p+1):''}.png`,{type:'image/png'})),'image/png'); });
 // No site normal o arquivo desce direto; dentro do Claude, quem salva é o próprio aplicativo
 const guardarNoClaude=window.claude&&window.claude.use?window.claude.use('downloads').catch(()=>null):null;
 async function salvar(f){ const g=guardarNoClaude&&await guardarNoClaude; if(g) return g.save({filename:f.name,data:f});
   const a=el('a',{href:URL.createObjectURL(f),download:f.name}); document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),6e4); }
-async function baixar(e,fs,av=()=>{}){ for(const f of fs){ av('Preparando a imagem'); try{ await salvar(await png(e,f)); av(''); }catch(x){ av(x&&x.code==='declined'?'':'A imagem não foi salva. Tente de novo.'); return; } if(fs.length>1) await new Promise(r=>setTimeout(r,700)); } }
+async function baixar(e,fs,av=()=>{}){ const todas=fs.flatMap(f=>e.grupos?Banner.lista.paginas(e.grupos,f).map((_,p)=>[f,p]):[[f,0]]); for(const [f,p] of todas){ av('Preparando a imagem'); try{ await salvar(await png(e,f,p)); av(''); }catch(x){ av(x&&x.code==='declined'?'':'A imagem não foi salva. Tente de novo.'); return; } if(todas.length>1) await new Promise(r=>setTimeout(r,700)); } }
 const avisoAjuste=t=>$('aviso').textContent=t; $('baixar').onclick=()=>baixar(d,[formato],avisoAjuste); $('baixar3').onclick=()=>baixar(d,Object.keys(Banner.FORMATOS),avisoAjuste);
 if(navigator.canShare&&navigator.canShare({files:[new File(['a'],'a.png',{type:'image/png'})]})){ $('enviar').hidden=false; $('enviar').onclick=async()=>{ try{ await navigator.share({files:[await png(d,formato)]}); }catch(e){} }; }
 
 document.querySelectorAll('.formatos').forEach(n=>n.onclick=async e=>{ const f=e.target.dataset.f; if(!f) return; formato=f; document.querySelectorAll('.formatos button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.f===f)));
-  if(atual) pintar(); cards.filter(c=>!c.d).forEach(vaga); for(const c of cards.filter(c=>c.d)){ if(formato!==f) return; await mostrar(c); await respiro(); } });
+  if(atual) pintar(); cards.filter(c=>!c.d).forEach(vaga); for(const c of cards.filter(c=>c.d)){ if(formato!==f) return; await mostrar(c); if(c.lista) situacao(c); await respiro(); } });
 const somar=n=>{ const t=new Date(Fontes.hoje()+'T12:00:00Z'); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0,10); };
 const marcar=n=>document.querySelectorAll('#dias button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.d===String(n))));
 document.querySelectorAll('#dias button').forEach(b=>b.onclick=()=>{ marcar(b.dataset.d); abrirDia(somar(+b.dataset.d)); });

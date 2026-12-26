@@ -12,6 +12,7 @@ Acesse: https://pedrinhoolindio-alt.github.io/gerador-banner/
 | `efeitos.js` | Efeitos na frente dos jogadores |
 | `fundos/` e `efeitos/` | Imagens em cinza, pintadas com a cor de cada time |
 | `estilos-nome.js` e `letras/` | Estilos dos nomes dos times e as letras de licença aberta |
+| `modelo-lista.js` | Banner Jogos do dia: a lista por campeonato, sem jogadores |
 | `fontes.js` | Busca jogos, destaques, fotos, escudos e notícias |
 | `recorte.js` | Tira o fundo da foto enviada |
 | `app.js` e `index.html` | A página |

@@ -79,5 +79,5 @@
   function nomes(ctx,F,d,y0,y1){ const W=F.w, H=y1-y0, p=(d.quando||'').trim().split(/\s+/), hora=p.length>1?p.pop():'', dia=p.join(' ');
     let g=ctx.createLinearGradient(0,y0-H*.22,0,y1); g.addColorStop(0,'rgba(5,6,9,0)'); g.addColorStop(.3,'rgba(5,6,9,.48)'); g.addColorStop(1,'rgba(5,6,9,.60)'); ctx.fillStyle=g; ctx.fillRect(0,y0-H*.22,W,F.h);
     ctx.save(); NOMES[d.nomes].f(ctx,{W,y0,H,n1:(d.casa.nome||'').toUpperCase(),n2:(d.fora.nome||'').toUpperCase(),dia,hora,quando:d.quando||' ',local:(d.canais||[]).filter(Boolean).join('   ·   '),E:d.casa.cor,D:d.fora.cor,dest:d.destaque}); ctx.restore(); }
-  Object.assign(Banner,{ NOMES, nomes, LETRAS:['italic 900 60px "Barlow Condensed"','italic 800 40px "Barlow Condensed"','700 40px "Barlow Condensed"','900 60px "Saira Extra Condensed"','400 60px Anton','800 expanded 60px Archivo'] });
+  Object.assign(Banner,{ NOMES, nomes, letra:{L,por,cabe,largura,altura,solto,faixa,pincel,vertical,mistura,firme,letraSobre,OURO,BRANCO}, LETRAS:['italic 900 60px "Barlow Condensed"','italic 800 40px "Barlow Condensed"','700 40px "Barlow Condensed"','900 60px "Saira Extra Condensed"','400 60px Anton','800 expanded 60px Archivo'] });
 })();

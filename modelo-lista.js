@@ -1,0 +1,60 @@
+// Modelo "Jogos do dia": só a lista dos jogos, separados por campeonato, sem jogadores.
+(() => {
+  const U=Banner.util, T=Banner.letra, {L,por,cabe,largura,solto,faixa,pincel,vertical,mistura,firme,OURO,BRANCO}=T;
+  const base=f=>Banner.FORMATOS[f], METAL=[[0,'#ffffff'],[.30,'#d9dfe6'],[.49,'#8f99a5'],[.52,'#5f6974'],[.70,'#c3cbd4'],[1,'#f4f7fa']], DOURADO=[[0,'#fff6d2'],[.38,'#ecc766'],[.52,'#b9862a'],[.62,'#d8a843'],[1,'#ffeab0']];
+  const FS={ story:{topo:118,tit:104,ini:372,fim:1592,min:88}, feed:{topo:62,tit:80,ini:254,fim:1172,min:78}, quadrado:{topo:46,tit:64,ini:206,fim:928,min:70} }; // min: altura mínima da linha, para a letra não encolher
+  const negra=s=>`900 expanded ${s}px Archivo, Arial, sans-serif`, media=s=>`700 ${s}px Archivo, Arial, sans-serif`;
+  // letra do título, dos nomes e do apoio, e a cor do horário, em cada estilo
+  const ESTILO=[ {t:negra,n:negra,a:media,k:.92}, {t:L.inclinada,n:L.inclinada,a:L.apoioI,k:1.1}, {t:L.inclinada,n:L.inclinada,a:L.apoioI,k:1.1}, {t:L.saira,n:L.saira,a:L.apoio,k:1.1}, {t:L.anton,n:L.anton,a:L.apoio,k:1}, {t:L.anton,n:L.anton,a:L.apoio,k:1}, {t:L.larga,n:L.larga,a:L.fina,k:.86} ];
+  const CAB=.86, VAO=.34; // altura do nome do campeonato e do espaço depois dele, em linhas
+
+  // Divide em imagens: nunca encolhe a letra, e o campeonato que continua repete o nome
+  function paginas(grupos,formato){
+    const P=FS[formato], cap=(P.fim-P.ini)/P.min;
+    const dividir=alvo=>{ const ps=[]; let p=[], u=0; for(const g of grupos){ let i=0; while(i<g.itens.length){ const falta=g.itens.length-i; let cabem=Math.floor(alvo-u-CAB-VAO+.001);
+        if(cabem<Math.min(2,falta)&&p.length){ ps.push(p); p=[]; u=0; continue; }
+        cabem=Math.max(1,cabem); if(falta-cabem===1&&cabem>2) cabem--; // não deixa um jogo sozinho na imagem seguinte
+        const it=g.itens.slice(i,i+cabem); p.push({...g,itens:it}); u+=CAB+VAO+it.length; i+=it.length; } } if(p.length) ps.push(p); return ps; };
+    let bom=dividir(cap); if(bom.length>1) for(let a=cap-.5;a>4;a-=.5){ const x=dividir(a); if(x.length>bom.length) break; bom=x; } // mesma quantidade de imagens, com os jogos bem repartidos
+    return bom; }
+
+  function titulo(ctx,W,y,s,q,e){ const t='JOGOS DO DIA', c=cabe(ctx,e.t,[t],W*.86,s), a=T.altura(ctx,e.t)*c;
+    if(q===2){ const w=largura(ctx,e.t,c*.86,t)+s*1.1; faixa(ctx,W/2-w/2,W/2+w/2,y,s*1.22,s*.2,OURO); por(ctx,e.t,c*.86,t,W/2,y,{fill:'#0b0d11'}); return; }
+    if(q===5){ const cv=U.tela(W,s*2.4), x=U.ctxDe(cv), w=largura(ctx,e.t,c*.86,t); pincel(x,W/2-w/2-s*.7,W/2+w/2+s*.7,s*1.2,s*1.5,'#c9141c',29); ctx.drawImage(cv,0,y-s*1.2); por(ctx,e.t,c*.86,t,W/2,y); return; }
+    solto(ctx,26,8,.75,z=>por(z,e.t,c,t,W/2,y,{fill:q===3?vertical(z,y,a,METAL):q===6?vertical(z,y,a,DOURADO):BRANCO,e:q===6?.03:0})); }
+
+  function linha(ctx,W,x0,x1,y,h,j,q,e){ // escudo, nome, horário, nome, escudo
+    const m=W/2, bx=W*.085*Math.min(1.25,h/92), r=h*.80, alto=h*.86, inc=q===1||q===2?alto*.16:0, corpo=(a,b)=>{ ctx.beginPath(); ctx.moveTo(a+inc,y-alto/2); ctx.lineTo(b+inc,y-alto/2); ctx.lineTo(b-inc,y+alto/2); ctx.lineTo(a-inc,y+alto/2); ctx.closePath(); };
+    const E=U.corDeLuz(j.casa.cor), D=U.corDeLuz(j.fora.cor), g=ctx.createLinearGradient(x0,0,x1,0); g.addColorStop(0,U.cor(E,.80)); g.addColorStop(.34,U.cor(E,.10)); g.addColorStop(.66,U.cor(D,.10)); g.addColorStop(1,U.cor(D,.80));
+    corpo(x0,x1); ctx.fillStyle='rgba(8,10,14,.72)'; ctx.fill(); ctx.fillStyle=g; ctx.fill(); if(q===6){ ctx.strokeStyle='rgba(236,199,102,.55)'; ctx.lineWidth=2; ctx.stroke(); }
+    const th=cabe(ctx,e.n,[j.hora],bx*1.62,alto*.44); corpo(m-bx,m+bx); ctx.fillStyle=q===3?vertical(ctx,y,alto,METAL):q===6?vertical(ctx,y,alto,DOURADO):q===0?BRANCO:OURO; ctx.fill(); por(ctx,e.n,th,j.hora,m,y,{fill:'#0b0d11'});
+    const n1=j.casa.nome.toUpperCase(), n2=j.fora.nome.toUpperCase(), esc=r*.5+h*.16, folga=h*.16, larg=m-bx-x0-esc-r*.5-folga*2.1;
+    [[n1,x0+esc,-1,j.casa],[n2,x1-esc,1,j.fora]].forEach(([n,cx,l,t])=>{ if(t.img) U.caber(ctx,t.img,cx,y,r,r,false); const ini=t.img?cx-l*(r*.5+folga):cx-l*0, mx=t.img?larg:larg+r*.5, s0=alto*.40*e.k/T.altura(ctx,e.n)*.9; // o nome fica encostado no horário
+      let ls=[n], s=Math.min(s0,cabe(ctx,e.n,ls,mx,1e4)); if(s<s0*.82){ const p=U.quebrar(n); const p2=p.length>1?p:n.includes(' ')?[n.slice(0,n.lastIndexOf(' ')),n.slice(n.lastIndexOf(' ')+1)]:[n]; if(p2.length>1){ ls=p2; s=Math.min(s0*.78,cabe(ctx,e.n,ls,mx,1e4)); } }
+      const meio=ini-l*mx/2, lh=T.altura(ctx,e.n)*s*1.28; ls.forEach((t2,i)=>por(ctx,e.n,s,t2,meio,y+(i-(ls.length-1)/2)*lh)); }); }
+
+  // Poucos jogos: cada um vira um cartão alto, com escudo grande e nome embaixo
+  function cartao(ctx,W,x0,x1,y,h,j,q,e){ const m=W/2, a=h*.93, bx=W*.115, by=Math.min(a*.44,W*.13), inc=q===1||q===2?a*.07:0, forma=(l,r,t,k)=>{ ctx.beginPath(); ctx.moveTo(l+k,y-t/2); ctx.lineTo(r+k,y-t/2); ctx.lineTo(r-k,y+t/2); ctx.lineTo(l-k,y+t/2); ctx.closePath(); };
+    const E=U.corDeLuz(j.casa.cor), D=U.corDeLuz(j.fora.cor), g=ctx.createLinearGradient(x0,0,x1,0); g.addColorStop(0,U.cor(E,.82)); g.addColorStop(.42,U.cor(E,.14)); g.addColorStop(.58,U.cor(D,.14)); g.addColorStop(1,U.cor(D,.82));
+    forma(x0+inc,x1-inc,a,inc); ctx.fillStyle='rgba(8,10,14,.70)'; ctx.fill(); ctx.fillStyle=g; ctx.fill(); if(q===6){ ctx.strokeStyle='rgba(236,199,102,.6)'; ctx.lineWidth=3; ctx.stroke(); }
+    const nomes=[j.casa,j.fora].map(t=>t.nome.toUpperCase()), mx=(x1-x0)/2-bx-W*.05, s=cabe(ctx,e.n,nomes,mx+bx*.28,a*.15);
+    [[j.casa,-1],[j.fora,1]].forEach(([t,l],i)=>{ const cx=m+l*((x1-x0)/4+bx*.22), z=Math.min(a*.56,mx); if(t.img) U.caber(ctx,t.img,cx,y-a*.11,z,z); por(ctx,e.n,s,nomes[i],cx,y+a*.36); });
+    forma(m-bx,m+bx,by,q===1||q===2?by*.12:0); ctx.fillStyle=q===3?vertical(ctx,y,by,METAL):q===6?vertical(ctx,y,by,DOURADO):q===0?BRANCO:OURO; ctx.fill(); por(ctx,e.n,cabe(ctx,e.n,[j.hora],bx*1.6,by*.46),j.hora,m,y,{fill:'#0b0d11'}); }
+
+  function cabecalho(ctx,W,x0,x1,y,h,g,q,e){ const t=g.comp.toUpperCase(), lo=g.logo?h*.92:0, vao=lo?h*.26:0, s=cabe(ctx,e.t,[t],W*.60,h*.40), w=largura(ctx,e.t,s,t), x=W/2-(lo+vao+w)/2, k=q===3?'#d9dfe6':OURO;
+    if(lo) U.caber(ctx,g.logo,x+lo/2,y,lo,lo,false); por(ctx,e.t,s,t,x+lo+vao,y,{ax:0,fill:q===6?vertical(ctx,y,s,DOURADO):BRANCO});
+    const b=(lo+vao+w)/2+h*.35, f=Math.max(3,h*.045); [[x0,W/2-b],[W/2+b,x1]].forEach(([a,c],i)=>{ if(c-a<20) return; const gr=ctx.createLinearGradient(a,0,c,0); gr.addColorStop(i?0:1,k); gr.addColorStop(i?1:0,U.cor('#ffffff',.12)); ctx.fillStyle=gr; ctx.fillRect(a,y-f/2,c-a,f); }); }
+
+  // d: { grupos:[{comp,logo,itens:[{casa,fora,hora}]}], data, cor, estadio, fundo, efeito, nomes, cliente }
+  function desenhar(cv,d,formato,pag=0){
+    const F=base(formato), P=FS[formato], W=F.w, H=F.h, q=d.nomes||0, e=ESTILO[q], ps=paginas(d.grupos,formato), p=ps[Math.min(pag,ps.length-1)]||[]; cv.width=W; cv.height=H; const ctx=U.ctxDe(cv);
+    const f={...d,casa:{cor:d.cor},fora:{cor:d.cor2||d.cor}}; U.fundo(ctx,F,f); Banner.aplicarEfeito(ctx,F,f);
+    let g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'rgba(5,6,9,.38)'); g.addColorStop(.25,'rgba(5,6,9,.50)'); g.addColorStop(.75,'rgba(5,6,9,.62)'); g.addColorStop(1,'rgba(5,6,9,.94)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    titulo(ctx,W,P.topo+P.tit*.5,P.tit,q,e); const dt=d.data.toUpperCase(); por(ctx,e.a,cabe(ctx,e.a,[dt],W*.7,P.tit*.30,q===6?.10:.02),dt,W/2,P.topo+P.tit*1.52,{fill:'#e3e5e4',e:q===6?.10:.02});
+    if(ps.length>1){ const s=P.tit*.27, t=`${pag+1}/${ps.length}`, c=cabe(ctx,e.a,[t],W,s); por(ctx,e.a,c,t,W-W*.055,P.topo+P.tit*1.52,{ax:1,fill:OURO}); }
+    const n=p.reduce((s,x)=>s+x.itens.length,0), ch=P.min*CAB*1.08, vao=P.min*VAO, livre=P.fim-P.ini-p.length*ch-(p.length-1)*vao, h=Math.min(livre/n,P.min*([0,4.6,3.6,2.5][n]||1.62)), alto=n*h+p.length*ch+(p.length-1)*vao, x0=W*.055, x1=W-x0; let y=P.ini+(P.fim-P.ini-alto)*.40;
+    for(const gr of p){ cabecalho(ctx,W,x0,x1,y+ch*.46,ch,gr,q,e); y+=ch; for(const j of gr.itens){ (h>P.min*1.9?cartao:linha)(ctx,W,x0,x1,y+h/2,h,j,q,e); y+=h; } y+=vao; }
+    const av='HORÁRIO DE BRASÍLIA'; por(ctx,e.a,cabe(ctx,e.a,[av],W*.5,P.tit*.17,.06),av,W/2,(P.fim+F.cliente.y-F.cliente.h/2)/2,{fill:'rgba(255,255,255,.72)',e:.06});
+    U.granulado(ctx,W,H); U.espacoCliente(ctx,F,d.cliente||{}); return cv; }
+  Banner.lista={ desenhar, paginas };
+})();
