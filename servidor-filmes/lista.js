@@ -18,8 +18,10 @@ export function abrirLista(env, buscarWeb = fetch) {
   const pronta = bases.length > 0 && segredos.every(Boolean), hosts = bases.map(b => { try { return new URL(b).hostname; } catch (e) { return ''; } }), vaza = s => segredos.some(x => x && (s.includes(x) || s.includes(encodeURIComponent(x))));
   const daLista = h => hosts.some(x => x && raiz(x) === raiz(h)), motivo = { ultimo: '' }; // o servidor da lista, ou outro nome do mesmo dono
   // um pedido por vez, com respiro, para não cansar o servidor da lista. Se ele mandar esperar pouco, tentamos mais uma vez
-  const dorme = ms => new Promise(f => setTimeout(f, ms)), respiro = env.RESPIRO == null ? 250 : +env.RESPIRO; let fila = Promise.resolve();
-  const pedir = (acao, extra) => { const p = fila.then(() => pedirAgora(acao, extra)); fila = p.catch(() => 0).then(() => dorme(respiro)); return p; };
+  const dorme = ms => new Promise(f => setTimeout(f, ms)), respiro = env.RESPIRO == null ? 250 : +env.RESPIRO; const fila = []; let ocupado = false;
+  // quem abriu um título não espera a busca terminar: os detalhes passam na frente
+  const pedir = (acao, extra) => new Promise((ok, no) => { fila[/_info$/.test(acao) ? 'unshift' : 'push']({ acao, extra, ok, no }); andar(); });
+  async function andar() { if (ocupado) return; ocupado = true; while (fila.length) { const q = fila.shift(); try { q.ok(await pedirAgora(q.acao, q.extra)); } catch (e) { q.no(e); } await dorme(respiro); } ocupado = false; }
   async function pedirAgora(acao, extra = {}, vez = 0) { motivo.ultimo = ''; motivo.espera = 0; const p = new URLSearchParams({ username: segredos[0], password: segredos[1], action: acao, ...extra });
     for (const b of bases) { try { const r = await buscarWeb(`${b}/player_api.php?${p}`, { headers: { Accept: 'application/json', 'User-Agent': 'QuasarStudio/1.0' }, signal: AbortSignal.timeout(12000) }); if (!r.ok) { motivo.ultimo = 'resposta ' + r.status; motivo.espera = Math.min(600, parseInt(r.headers.get('retry-after')) || 0); motivo.porta = /cloudflare/i.test(r.headers.get('server') || '') ? 'Cloudflare' : 'servidor da lista'; continue; } const j = await r.json(); if (j && j.user_info && j.user_info.auth === 0) { motivo.ultimo = 'acesso recusado'; continue; } return j; } catch (e) { motivo.ultimo = e && e.name === 'TimeoutError' ? 'demorou demais' : e instanceof SyntaxError ? 'resposta que não é da lista' : 'sem conexão'; } }
     if (!vez && motivo.ultimo === 'resposta 429' && motivo.espera <= 5) { await dorme((motivo.espera || 2) * 1000); return pedirAgora(acao, extra, 1); }

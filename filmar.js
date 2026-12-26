@@ -16,8 +16,8 @@ const Filmagem=(()=>{ const FPS=30, ALVO=40000, espera=ms=>new Promise(r=>setTim
   // a trilha já vem pronta em AAC, uma para cada ritmo de cortes: assim o som sai igual em qualquer aparelho, até nos que não comprimem som
   const guardados={}, sons=nome=>guardados[nome]||(guardados[nome]=fetch(`sons/${nome}.aac`).then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&Mp4.lerAac(new Uint8Array(b))).catch(()=>{ delete guardados[nome]; return null; }));
   // p: o mesmo pedido do banner parado. Devolve {blob,w,h,ms} ou {semSuporte} ou null se a pessoa saiu antes
-  async function fazer(p,{aviso=()=>0,parou=()=>false,largura=1080,semPressa=false}={}){ const t0=performance.now(), d=await montar({...p,video:true}); d.cliente=visao(p); if(parou()) return null; const L=Chegada.preparar(d,p.formato), total=Math.round(Chegada.TOTAL*FPS), trilha=sons(Chegada.trilha(L)); aviso(.04);
-    const todos=Array.from({length:total},(_,i)=>i===total-1?Chegada.TOTAL:i/FPS); let falha=null;
+  async function fazer(p,{aviso=()=>0,parou=()=>false,largura=1080,semPressa=false}={}){ const t0=performance.now(), d=await montar({...p,video:true}); d.cliente=visao(p); if(parou()) return null; const L=Chegada.preparar(d,p.formato), total=Math.round(L.total*FPS), trilha=sons(Chegada.trilha(L)); aviso(.04);
+    const todos=Array.from({length:total},(_,i)=>i===total-1?L.total:i/FPS); let falha=null;
     for(const l of largura>800?[1080,720]:[720]){ const cfg=await aceita(...medidas(p.formato,l)); if(!cfg) continue; if(parou()) return null; Chegada.reduzir(L,l/1080);
       try{ if(l>800&&!semPressa){ const t=performance.now(); if(!await gravar(L,cfg,{tempos:[.1,1,1.6,2.7,3.4,4.3],parou})) return null; const previsto=(performance.now()-t)/6*total; if(previsto>ALVO&&await aceita(...medidas(p.formato,720))) continue; }
         const r=await gravar(L,cfg,{tempos:todos,parou,aviso:x=>aviso(.06+.92*x)}); if(!r) return null; const base={w:cfg.width,h:cfg.height,fps:FPS,...r}, som=await trilha; return {blob:Mp4.montar({...base,som}),mudo:som?Mp4.montar(base):null,som:!!som,w:cfg.width,h:cfg.height,ms:Math.round(performance.now()-t0),falta:d.falta}; }

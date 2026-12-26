@@ -1,8 +1,15 @@
 # Trilha da Chegada, feita só com contas (nenhuma gravação, nenhuma música). Uma trilha para cada combinação de cortes e taça.
-# Uso: python3 ferramentas/sons.py pasta_de_saida  (precisa de numpy e ffmpeg). Os tempos são os mesmos de tempos() em chegada.js.
-import sys, os, subprocess, wave, numpy as np
-SR=48000; ABRE=.90; DUR=6.0+ABRE; N=int(SR*DUR); saida=sys.argv[1]; os.makedirs(saida,exist_ok=True); VOO=.26; CORTES=[.21,.23,.17]
+# Uso: python3 ferramentas/sons.py pasta_de_saida [--grito arquivo] [--voz arquivo segundo]  (precisa de numpy e ffmpeg).
+# --grito: gravação ou som com licença que explode junto com o VS; o vídeo ganha 2 s de quadro final e as trilhas saem com "g" no nome (ligue GRITO em config.js).
+# --voz: narração numa faixa separada; os outros sons abaixam enquanto ela fala. Com --fala '{"casa":..}' os cortes seguem a voz, como narrado() em chegada.js. Os tempos são os mesmos de tempos() em chegada.js.
+import sys, os, json, subprocess, wave, numpy as np
+SR=48000; ABRE=.90; opcao=lambda n,k=1: sys.argv[sys.argv.index(n)+k] if n in sys.argv else None; GRITO=opcao('--grito'); VOZ=opcao('--voz'); VOZ_EM=float(opcao('--voz',2) or 0); FALA=json.loads(opcao('--fala') or 'null'); SEGURA=2.0 if GRITO else 0; DUR=ABRE+FALA['fim']-.07+3.34+1.6 if FALA else 6.0+ABRE+SEGURA; N=int(round(SR*DUR)); saida=sys.argv[1]; os.makedirs(saida,exist_ok=True); VOO=.26; CORTES=[.21,.23,.17]
+def narrado(f):
+    z=lambda k:f[k]-.05; E=z('jogCasa')+.50; D=z('jogFora')+.50; corte=z('fim')-.02
+    T=dict((k,v+ABRE) for k,v in dict(iE=0,E=E,iD=z('jogFora')-.03,D=D,taca=z('data')-.24,corte=corte,vs=corte+.12,pE=corte+.24,pD=corte+.34,data=z('data')+.03,comp=z('comp')).items())
+    T['cenas']=[(a+ABRE,s,l) for a,s,l in ((0,z('fora'),-1),(z('fora'),z('fora2')-z('fora'),1),(z('fora2'),z('jogCasa')-.03-z('fora2'),1),(z('jogCasa')-.03,.29,-1),(z('jogCasa')+.26,.24,-1),(z('jogFora')-.03,.29,1),(z('jogFora')+.26,.24,1))]; return T
 def tempos(e,d,tc):
+    if FALA: return narrado(FALA)
     s=sum(CORTES); E=s if e else .10; D=E+VOO+.26+(s if d else 0); corte=D+VOO+(.66 if tc else .34)
     return dict((k,v+ABRE) for k,v in dict(iE=0,E=E,iD=E+VOO+.26,D=D,taca=D+VOO+.14,corte=corte,vs=corte+.12,pE=corte+.24,pD=corte+.34,data=corte+.54,comp=corte+.60).items())
 rng=np.random.default_rng(26)
@@ -69,10 +76,13 @@ def trilha(e,d,tc):
     # abertura: grave que sobe, um brilho leve da taça ou da logo e o ar que puxa para o primeiro corte
     n0=int(ABRE*SR); u0=np.arange(n0)/n0; g0=np.sin(2*np.pi*np.cumsum(41+46*u0**2)/SR)*(.30+.70*u0**1.6)+.35*np.sin(2*np.pi*np.cumsum(82+92*u0**2)/SR)*u0**2; g0*=np.clip(u0/.05,0,1)*np.clip((1-u0)/.03,0,1); por(fx,.62*np.tanh(1.4*g0),0); eco[:n0]+=.12*g0
     som('brilhoA',lambda:metal(1.6,[(1318.5,.5),(1975.5,.45),(2637,.5),(3951,.25),(5274,.12)],3.2),.10,.20,0,.6); sA=seco('subidaA',lambda:subida(.62)); por(fx,sA,ABRE-.62,.46)
-    for on,ini,lado in ((e,T['iE'],-1),(d,T['iD'],1)):
-        if on:
-            a=ini
-            for k,s in enumerate(CORTES): som('camera',corte_de_camera,a,.42+.08*k,lado*(.35-.3*k),.25); som('ar%d'%k,lambda s=s:vush(s+.10,900,2600,.35),a,.26,lado*(-.4+.4*k),.15); a+=s
+    if FALA:
+        for a,sg,lado in T['cenas']: k=min(2,int(sg/.25)); som('camera',corte_de_camera,a,.55,lado*.3,.25); som(f'ar{sg:.2f}',lambda sg=sg:vush(min(.7,sg)+.10,900,2600,.35),a,.24,-lado*.3,.15)
+    else:
+        for on,ini,lado in ((e,T['iE'],-1),(d,T['iD'],1)):
+            if on:
+                a=ini
+                for k,s in enumerate(CORTES): som('camera',corte_de_camera,a,.42+.08*k,lado*(.35-.3*k),.25); som('ar%d'%k,lambda s=s:vush(s+.10,900,2600,.35),a,.26,lado*(-.4+.4*k),.15); a+=s
     for P,pouso,lado in ((T['E'],pousaE,-1),(T['D'],pousaD,1)):  # vush de um lado para o outro e o peso da chegada
         v=seco('vush',lambda:vush(.62,320,3400,.60,.6)); ini=pouso-.62*.60; por(fx,v,ini,.80,lado*np.linspace(1,.15,len(v))); i=int(max(0,ini)*SR); a=max(0,int(-ini*SR)); q=v[a:]; q=q[:N-i]; eco[i:i+len(q)]+=.20*q; som('peso',lambda:pancada(.8),pouso,.66,lado*.28,.30)
     if tc: sb=seco('subidaT',lambda:subida(.42)); som('subidaT',lambda:sb,T['taca']-.42,.30,0,.3); som('brilho',brilho,T['taca'],.34,0,.6); som('gongo',lambda:norm(grave(1.3,110,65,3.2)+.4*metal(1.3,[(196,1),(294,.7),(392,.5),(587,.35)],3.4)),T['taca'],.42,0,.4)
@@ -87,9 +97,28 @@ def trilha(e,d,tc):
     baixa=np.ones(N)
     for q in (pousaE,pousaD,T['vs']+.13): dt=m-q; baixa*=1-np.where(dt>0,.45*np.exp(-np.clip(dt,0,9)*9),0)  # abre espaço para a pancada
     x=.62*fx+T_*env*baixa*.62; x*=np.clip(m/.03,0,1)*np.clip((DUR-m)/.55,0,1)**1.3
-    x=np.tanh(x*.95)/np.tanh(.95); return x*.74/np.abs(x).max(),T
+    x=np.tanh(x*.95)/np.tanh(.95); x=x*.74/np.abs(x).max()
+    if GRITO: x=com_grito(x,round((T['vs']+.13)*30)/30)  # no quadro em que o VS pousa
+    if VOZ: v=ler(VOZ); x=sob(x,v,VOZ_EM); por(x,v,VOZ_EM,.9*min(1,.9/np.abs(v).max()))
+    return (limitar(x) if GRITO or VOZ else x),T
+# ---- som de fora: o grito de gol e a narração
+def ler(f): return np.frombuffer(subprocess.run(['ffmpeg','-v','error','-i',f,'-f','f32le','-ac','2','-ar',str(SR),'-'],capture_output=True,check=True).stdout,np.float32).reshape(-1,2).T.astype(float)
+def nivel(x,s=.02): n=int(s*SR); e=np.convolve((x**2).mean(0),np.ones(n)/n,'same'); return np.sqrt(e+1e-12)
+def explosao(x):  # o instante em que o grito abre de vez: a maior subida de força em 30 ms, já perto do máximo
+    e=20*np.log10(nivel(x,.02)); d=int(.03*SR); alto=np.percentile(e,97); k=np.arange(d,len(e)-d); sobe=e[k+d//2]-e[k-d//2]; ok=(e[k+d//2]>alto-3); return int(k[ok][np.argmax(sobe[ok])])
+def com_grito(x,quando):
+    g=ler(GRITO); i=explosao(g); t=(np.arange(g.shape[1])-i)/SR; print('grito: abre em',round(i/SR,3),'s do arquivo; no vídeo, em',round(quando,3))
+    env=np.convolve(20*np.log10(nivel(g,.12)),np.ones(4801)/4801,'same'); topo=env[i:i+int(.6*SR)].max()
+    sustenta=np.where(t>0,np.clip((topo-2.2*np.clip(t,0,9)-env)*.75,0,9),0)  # o grito fica forte por mais tempo, sem mudar o começo
+    antes=np.where(t<0,-11*np.clip(-t/.012,0,1),0); g=g*10**((sustenta+antes)/20)*np.clip((t+.42)/.16,0,1)  # a subida entra baixa, por trás, e abre no quadro do VS
+    fim=DUR-quando; g*=np.where(t<fim-1.5,1,np.cos(np.clip((t-(fim-1.5))/1.44,0,1)*np.pi/2)**1.4); g*=10**(-11.0/20)/np.sqrt((g[:,i:i+int(.5*SR)]**2).mean())
+    m=np.arange(N)/SR-quando; x=x*np.where(m<.10,1,10**(-15*np.clip((m-.10)/.12,0,1)/20)); por(x,g,quando-i/SR,1.0); return x
+def sob(x,v,t0): m=np.arange(N)/SR-t0; f=v.shape[1]/SR; return x*10**(-13*np.clip((m+.18)/.18,0,1)*np.clip((f+.35-m)/.35,0,1)/20)
+def limitar(x,teto=.80):  # segura os picos sem estourar, olhando 4 ms à frente
+    n=int(.004*SR); p=np.abs(x).max(0); q=np.lib.stride_tricks.sliding_window_view(np.pad(p,(n,n)),2*n+1).max(1); g=np.minimum(1,teto/np.maximum(q,1e-9)); k=np.hanning(2*n+1); g=np.convolve(np.pad(g,(n,n),'edge'),k/k.sum(),'valid'); return np.clip(x*g,-teto,teto)
 if __name__=='__main__':
     for e in (0,1):
         for d in (0,1):
             for tc in (0,1):
-                x,T=trilha(e,d,tc); nome=f'chegada-{e}{d}{tc}'; w=wave.open(f'{saida}/{nome}.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(x.T,-1,1)*32767).astype('<i2').tobytes()); w.close(); subprocess.run(['ffmpeg','-y','-v','error','-i',f'{saida}/{nome}.wav','-c:a','aac','-b:a','128k','-f','adts',f'{saida}/{nome}.aac'],check=True); print(nome,{k:round(v,2) for k,v in T.items()})
+                if opcao('--so') and opcao('--so')!=f'{e}{d}{tc}': continue
+                x,T=trilha(e,d,tc); nome='narrado' if FALA else f'chegada-{e}{d}{tc}'+('g' if GRITO else ''); w=wave.open(f'{saida}/{nome}.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(x.T,-1,1)*32767).astype('<i2').tobytes()); w.close(); subprocess.run(['ffmpeg','-y','-v','error','-i',f'{saida}/{nome}.wav','-c:a','aac','-b:a','160k' if GRITO else '128k','-f','adts',f'{saida}/{nome}.aac'],check=True); print(nome,{k:round(v,2) for k,v in T.items() if k!='cenas'})
