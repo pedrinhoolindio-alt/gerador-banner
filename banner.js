@@ -218,24 +218,24 @@ const Banner = (() => {
   const modelosPara=d=>MODELOS.filter(m=>temFotos(m,d));
   const desenhar=(cv,d,formato)=>{ const l=modelosPara(d); return (l.find(m=>m.id===d.modelo)||l[0]).desenhar(cv,d,formato); };
   function confronto(cv,d,formato){
-    const F=FORMATOS[formato], W=F.w, H=F.h, dest=d.destaque||'#d3121a'; cv.width=W; cv.height=H;
-    const ctx=ctxDe(cv); comecar(); rostos(F,d); fundo(ctx,F,d);
+    const F=folga(FORMATOS[formato],d.cliente), W=F.w, H=F.h, dest=d.destaque||'#d3121a', X=Banner.texto, q=d.nomes||0; cv.width=W; cv.height=H;
+    const ctx=ctxDe(cv); comecar(); rostos(F,d); fundo(ctx,F,d); if(Banner.energia) Banner.energia.atras(ctx,F,d);
     jogador(ctx,F,d.casa,'E'); jogador(ctx,F,d.fora,'D'); frente(ctx,F,d); Banner.aplicarEfeito(ctx,F,d);
     if(d.compLogo) caber(ctx,d.compLogo,W/2,F.comp.y+F.comp.h/2,W*.24,F.comp.h);
-    else if(d.comp){ const p=quebrar(d.comp.toUpperCase()), s=Math.round(F.comp.h*.235); p.forEach((t,i)=>linha(ctx,t,W/2,F.comp.y+F.comp.h*.45+(i-(p.length-1)/2)*s*1.05,{peso:800,s,esp:-.02,max:W*.5})); }
+    else X.campeonato(ctx,d.comp,W/2,F.comp.y+F.comp.h*.48,W*.44,F.comp.h*.66,{q});
     const outro=d.nomes>0, k0=outro?.74:1, h0=F.escudo.h*k0, y0=F.escudo.y-F.escudo.h/2; // com outro estilo de nome, o escudo diminui e abre espaço
     [['casa',-1],['fora',1]].forEach(([k,s])=>{ if(d[k].escudo) brasao(ctx,d,d[k].escudo,W/2+s*F.escudo.dx*(outro?.86:1),y0+h0/2,h0*1.04,h0); });
     if(outro) Banner.nomes(ctx,F,d,y0+h0+F.escudo.h*.07,F.cliente.y-F.cliente.h*.80);
-    else {     linha(ctx,d.quando||'',W/2,F.data.y,{peso:500,s:F.data.s,esp:.015,max:W*.8,fill:'#d9dad9'});
+    else {     { const p=X.partes(d.quando); X.fila(ctx,[{ic:'data',t:p.dia},{ic:'hora',t:p.hora}],W/2,F.data.y-F.data.s*.1,W*.8,F.data.s*1.45,{q}); }
     const n1=(d.casa.nome||'').toUpperCase(), n2=(d.fora.nome||'').toUpperCase(); let s=F.nomeS;
     for(;s>30;s--){ fonte(ctx,900,s); if(Math.max(larguraTexto(ctx,n1,-s*.035),larguraTexto(ctx,'X '+n2,-s*.035))<=W*.86) break; }
     linha(ctx,n1,W/2,F.nome1,{peso:900,s,esp:-.035,max:W});
     fonte(ctx,900,s); const e=-s*.035, tot=larguraTexto(ctx,'X '+n2,e), x0=W/2-tot/2, y2=F.nome1+Math.max(F.entre*s/F.nomeS,s*.86), pre=larguraTexto(ctx,'X ',e)+e;
     ctx.fillStyle=dest; ctx.fillText('X',x0,y2+s*.343); ctx.fillStyle='#f3f3f1'; escrever(ctx,n2,x0+pre,y2+s*.343,e);
-    const canais=(d.canais||[]).filter(Boolean); if(canais.length) linhaCanais(ctx,canais,F); }
+    X.apoio(ctx,X.locais(d),W/2,F.canais.y,W*.84,F.canais.s*.80,{q}); }
     zona(W*.36,F.comp.y,W*.28,F.comp.h); [-1,1].forEach(s=>zona(W/2+s*F.escudo.dx*(outro?.86:1)-h0*.52,y0,h0*1.04,h0)); zona(W*.06,y0+h0,W*.88,F.cliente.y-F.cliente.h*.75-y0-h0);
     const g=ctx.createRadialGradient(W/2,H*.48,Math.min(W,H)*.45,W/2,H*.5,Math.max(W,H)*.72); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.42)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
-    granulado(ctx,W,H); espacoCliente(ctx,F,d.cliente||{}); return cv; // a marca do cliente fica por cima, com a cor exata
+    granulado(ctx,W,H); espacoCliente(ctx,F,{...(d.cliente||{}),q}); patrocinadores(ctx,W,H,d.cliente,'#f4c33d'); return cv; // a marca do cliente fica por cima, com a cor exata
   }
   // ---------- marca do cliente ----------
   // O lugar escolhido (arrastando) vale para todos os modelos e formatos: fica guardado como parte do espaço livre de borda a borda,
@@ -251,24 +251,37 @@ const Banner = (() => {
     for(const k of [1,.86,.74,.62,.52]){ const a=w*k,b=h*k; for(let y=m;y<=H-m-b;y+=14) for(let x=m;x<=W-m-a;x+=14){ const c=Math.hypot(x+a/2-cx,y+b/2-cy)+(1-k)*W*.45; if(c<custo&&!cobre(x-6,y-6,a+12,b+12)){ custo=c; bom={x,y,w:a,h:b,perto:true}; } } }
     return bom; }
   const larguraDaLogo=(lg,w,H)=>{ const b=limites(lg), h=Math.min(H*.30,w*b.h/b.w); return [h*b.w/b.h,h]; };
-  function porLogo(ctx,lg,r){ if(HALO){ const f=tela(r.w*1.4,r.h*1.4), x=ctxDe(f); caber(x,lg,r.w*.7,r.h*.7,r.w,r.h,false); ctx.save(); ctx.shadowColor='rgba(0,0,0,.62)'; ctx.shadowBlur=r.h*.22; ctx.shadowOffsetY=r.h*.03; ctx.drawImage(f,r.x-r.w*.2,r.y-r.h*.2); ctx.shadowBlur=r.h*.06; ctx.drawImage(f,r.x-r.w*.2,r.y-r.h*.2); ctx.restore(); }
+  function porLogo(ctx,lg,r){ if(HALO){ ctx.save(); ctx.shadowColor='rgba(4,6,10,.66)'; ctx.shadowBlur=r.h*.55; ctx.shadowOffsetX=9000; ctx.fillStyle='#000'; ctx.fillRect(r.x+r.w*.03-9000,r.y+r.h*.10,r.w*.94,r.h*.80); ctx.restore(); // fundo colorido: base escura e macia só atrás da logo
+      const f=tela(r.w*1.4,r.h*1.4), x=ctxDe(f); caber(x,lg,r.w*.7,r.h*.7,r.w,r.h,false); ctx.save(); ctx.shadowColor='rgba(0,0,0,.72)'; ctx.shadowBlur=r.h*.10; ctx.drawImage(f,r.x-r.w*.2,r.y-r.h*.2); ctx.restore(); }
     caber(ctx,lg,r.x+r.w/2,r.y+r.h/2,r.w+.5,r.h+.5,false); LUGARES.logo=r; zona(r.x,r.y,r.w,r.h); }
-  function porTelefone(ctx,F,tel,r,s,apagado){ fonte(ctx,700,s); ctx.fillStyle=apagado?'rgba(255,255,255,.7)':'#ffffff'; ctx.textAlign='left'; ctx.textBaseline='alphabetic'; ctx.save(); if(!apagado&&(r.solto||HALO)){ ctx.shadowColor='rgba(0,0,0,.8)'; ctx.shadowBlur=s*.5; } ctx.fillText(tel,r.x,r.y+r.h/2+s*.343); ctx.restore(); LUGARES.telefone=r; }
+  // O telefone sai numa placa com ícone, no estilo de letra do banner
+  const seloTel=(ctx,F,c,tel,k=1,max=1e4)=>Banner.texto.selo(ctx,{q:c.q??1,ac:c.ac,ic:'telefone',t:tel,h:F.cliente.h*.70*k,max});
+  function porTelefone(ctx,F,c,tel,x,y,k,max,solto){ const z=seloTel(ctx,F,c,tel,k,max); if(c.guia&&!c.telefone) ctx.globalAlpha=.8; z.desenhar(x,y); ctx.globalAlpha=1; LUGARES.telefone={x,y:y-z.h/2,w:z.w,h:z.h,solto,selo:{q:c.q??1,ac:c.ac}}; return z; }
   // Logo e telefone arrastados: desenha cada um no lugar escolhido. Devolve o que ainda falta desenhar no lugar padrão.
   function marcaSolta(ctx,F,c,s){ const L=c.lugar||{}, tel=c.oculta==='telefone'?'':c.telefone||'', lg=c.oculta==='logo'?null:c.logo, r={logo:lg,tel}; if(c.oculta==='logo') r.semLogo=true; if(c.oculta==='telefone') r.semTel=true;
     if(lg&&L.logo&&L.logo.x!=null){ const [w,h]=larguraDaLogo(lg,L.logo.w*F.w,F.h), p=lugar(F,L.logo,w,h); if(p){ porLogo(ctx,lg,p); r.logo=null; r.semLogo=true; } }
-    if(tel&&L.telefone&&L.telefone.x!=null){ const z=s*(L.telefone.k||1); fonte(ctx,700,z); const p=lugar(F,L.telefone,larguraTexto(ctx,tel,0),z*1.1); if(p){ const q=z*p.w/larguraTexto(ctx,tel,0); p.solto=true; porTelefone(ctx,F,tel,p,q); r.tel=''; r.semTel=true; } }
+    if(tel&&L.telefone&&L.telefone.x!=null){ const k=L.telefone.k||1, z=seloTel(ctx,F,c,tel,k,F.w*.94), p=lugar(F,L.telefone,z.w,z.h); if(p){ porTelefone(ctx,F,c,tel,p.x,p.y+p.h/2,k,p.w+.5,true); LUGARES.telefone.perto=p.perto; r.tel=''; r.semTel=true; } }
     return r; }
   // Espaço do cliente: só logo e telefone. Vazio, não aparece nada. "guia" mostra o lugar no exemplo.
   function espacoCliente(ctx,F,c){
     const W=F.w,{y,h,s}=F.cliente,L=c.lugar||{},movida=t=>L[t]&&L[t].x!=null; if((c.telefone&&!movida('telefone'))||(c.logo&&!movida('logo'))) zona(W*.1,y-h*.6,W*.8,h*1.2);
     const f=marcaSolta(ctx,F,c,s), tel=f.tel||(c.guia&&!f.semTel?'(00) 00000-0000':''), lg=f.logo, vao=h*.42, guia=c.guia&&!f.semLogo; if(!tel&&!lg&&!guia) return;
-    const kl=Math.min(1.45,(L.logo||{}).k||1), kt=Math.min(1.4,(L.telefone||{}).k||1); let lw=0,lh=h,z=s*kt; if(lg){ const b=limites(lg),k=Math.min(W*.42/b.w,h/b.h)*kl; lw=b.w*k; lh=b.h*k; } else if(guia) lw=h*2;
-    fonte(ctx,700,z); const tw=tel?larguraTexto(ctx,tel,0):0, x=W/2-(lw+tw+(lw&&tw?vao:0))/2;
+    const kl=Math.min(1.45,(L.logo||{}).k||1), kt=Math.min(1.4,(L.telefone||{}).k||1), lim=W*.90; let lw=0,lh=h; if(lg){ const b=limites(lg),k=Math.min(W*.47/b.w,h*1.22/b.h)*kl; lw=b.w*k; lh=b.h*k; } else if(guia) lw=h*2;
+    let z=tel?seloTel(ctx,F,c,tel,kt,lw?W*.44:lim):null, tw=z?z.w:0; const sobra=lw+tw+(lw&&tw?vao:0); if(sobra>lim){ const k=(lim-vao)/(lw+tw); lw*=k; lh*=k; if(z) tw*=k; }
+    const x=W/2-(lw+tw+(lw&&tw?vao:0))/2;
     if(lg) porLogo(ctx,lg,{x,y:y-lh/2,w:lw,h:lh});
-    else if(guia){ ctx.save(); ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=3; ctx.setLineDash([12,9]); ctx.strokeRect(x+1.5,y-h/2+1.5,lw-3,h-3); ctx.restore(); linha(ctx,'LOGO',x+lw/2,y,{peso:600,s:h*.26,esp:.02,max:lw*.8,fill:'rgba(255,255,255,.7)'}); }
-    if(tel) porTelefone(ctx,F,tel,{x:x+lw+(lw?vao:0),y:y-z*.55,w:tw,h:z*1.1},z,c.guia&&!c.telefone);
+    else if(guia){ ctx.save(); ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=3; ctx.setLineDash([12,9]); ctx.strokeRect(x+1.5,y-lh/2+1.5,lw-3,lh-3); ctx.restore(); linha(ctx,'LOGO',x+lw/2,y,{peso:600,s:h*.26,esp:.02,max:lw*.8,fill:'rgba(255,255,255,.7)'}); }
+    if(tel) porTelefone(ctx,F,c,tel,x+lw+(lw?vao:0),y,kt,tw+.5,false);
   }
+  // ---------- faixa de patrocinadores (opcional) ----------
+  // Ligada, o banner inteiro sobe um pouco: tudo que é altura encolhe na mesma proporção e a faixa ocupa o pé.
+  const temFaixa=c=>!!(c&&c.faixa&&(c.patroc||[]).length), alturaFaixa=H=>Math.round(H*(H>1600?.070:H>1200?.082:.088));
+  function folga(F,c,H=F.h){ if(!temFaixa(c)) return F; const k=(H-alturaFaixa(H))/H, fixo=['x','xE','xD','dx','teto','w'], r=(o,topo)=>{ if(Array.isArray(o)) return o.map(v=>typeof v==='number'?v*k:v); const n={}; for(const [a,v] of Object.entries(o)) n[a]=typeof v==='number'?(fixo.includes(a)||(topo&&a==='h')?v:v*k):v&&typeof v==='object'?r(v):v; return n; }; return r(F,true); }
+  function apagada(img){ if(img._tom) return img._tom; let r='normal'; try{ const c=ctxDe(tela(40,40)); caber(c,img,20,20,40,40,false); const p=c.getImageData(0,0,40,40).data; let n=0,l=0,vazio=0; for(let i=0;i<p.length;i+=4){ if(p[i+3]<120){ vazio++; continue; } n++; l+=.3*p[i]+.59*p[i+1]+.11*p[i+2]; } const b=limites(img), area=Math.min(b.w/b.h,b.h/b.w)*1600; if(n>area*.96) r='cheia'; else if(l/n<92) r='escura'; }catch(e){} return img._tom=r; } // cheia: sem transparência, entra num cartão; escura: ganha um fio claro
+  function patrocinadores(ctx,W,H,c,k){ if(!temFaixa(c)) return; const h=alturaFaixa(H), y=H-h, ls=c.patroc.slice(0,8), n=ls.length, mg=W*.05, vao=W*.028, meio=y+h*.53; ctx.save(); ctx.fillStyle='rgba(5,6,9,.90)'; ctx.fillRect(0,y,W,h); const g=ctx.createLinearGradient(0,0,W,0); g.addColorStop(0,cor(k,0)); g.addColorStop(.5,k); g.addColorStop(1,cor(k,0)); ctx.shadowColor=k; ctx.shadowBlur=14; ctx.fillStyle=g; ctx.fillRect(0,y-1.5,W,3); ctx.restore();
+    // mesma área para todas, sem esticar: logo comprida fica mais baixa, logo quadrada mais estreita
+    const cel=(W-2*mg-vao*(n-1))/n, t=ls.map(i=>{ const b=limites(i), r=b.w/b.h, a=h*.66; let w=Math.sqrt(a*a*2.3*r), z=w/r; const q=Math.min(1,h*.72/z,Math.max(cel,W*.20)/w); return {i,w:w*q,z:z*q}; }); let tot=t.reduce((s,x)=>s+x.w,0)+vao*(n-1); if(tot>W-2*mg){ const q=(W-2*mg-vao*(n-1))/(tot-vao*(n-1)); t.forEach(x=>{ x.w*=q; x.z*=q; }); tot=W-2*mg; }
+    const folgaX=Math.min(W*.05,(W-2*mg-tot)/(n+1)); let x=W/2-(tot+folgaX*(n-1))/2; for(const p of t){ const tom=apagada(p.i); if(tom==='cheia'){ const e=h*.05; ctx.fillStyle='#fff'; ctx.beginPath(); const X=x-e,Y=meio-p.z/2-e,A=p.w+2*e,B=p.z+2*e,R=h*.09; ctx.moveTo(X+R,Y); ctx.arcTo(X+A,Y,X+A,Y+B,R); ctx.arcTo(X+A,Y+B,X,Y+B,R); ctx.arcTo(X,Y+B,X,Y,R); ctx.arcTo(X,Y,X+A,Y,R); ctx.save(); ctx.clip(); caber(ctx,p.i,x+p.w/2,meio,p.w+2*e,p.z+2*e,false); ctx.restore(); } else if(tom==='escura') comFio(ctx,p.i,x+p.w/2,meio,p.w,p.z,2.5); else caber(ctx,p.i,x+p.w/2,meio,p.w,p.z,false); x+=p.w+vao+folgaX; } }
   function quebrar(t){ const p=t.split(' '); if(p.length<2||t.length<12) return [t]; let m=[t],b=1e9; for(let i=1;i<p.length;i++){ const a=p.slice(0,i).join(' '),c=p.slice(i).join(' '),n=Math.max(a.length,c.length); if(n<b){b=n;m=[a,c];} } return m; }
   function linhaCanais(ctx,ls,F){
     let s=F.canais.s, w, gap; const f=()=>{ ctx.font=`700 ${s}px ${FONTE}`; };
@@ -277,5 +290,5 @@ const Banner = (() => {
     ls.forEach((t,i)=>{ ctx.fillText(t,x,F.canais.y+s*.33); x+=w[i]+gap; });
   }
   return { FORMATOS, FUNDOS, MODELOS, modelosPara, novoFundo, fundoExtra, desenhar, medir,
-    util:{ tela, ctxDe, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, brilho, caber, granulado, espacoCliente, linhaCanais, quebrar, comecar, zona, rostos, cobre, lugares, chao, viva, funda, comFio, brasao, misturar, brilhoDe, medidaDe:limites, marcaSolta, porLogo, porTelefone } };
+    util:{ tela, ctxDe, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, brilho, caber, granulado, espacoCliente, linhaCanais, quebrar, comecar, zona, rostos, cobre, lugares, chao, viva, funda, comFio, brasao, misturar, brilhoDe, medidaDe:limites, marcaSolta, porLogo, porTelefone, folga, patrocinadores } };
 })();

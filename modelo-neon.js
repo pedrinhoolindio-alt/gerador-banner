@@ -51,7 +51,7 @@
     const c1=x+mg+h*.02+z/2, c2=xc-mg-z/2; escudo(ctx,j.casa.img,c1,cy,z,k,j.casa.nome,e.t); escudo(ctx,j.fora.img,c2,cy,z,k,j.fora.nome,e.t);
     // nomes no meio, um por linha, com o x na cor
     const a=c1+z/2+fg, m=(a+c2-z/2-fg)/2, n1=j.casa.nome.toUpperCase(), n2=j.fora.nome.toUpperCase(), s=Math.min(h*.172/altura(ctx,e.t),cabe(ctx,e.t,[n1,'X '+n2],lw,1e4)), al=altura(ctx,e.t)*s, vx=largura(ctx,e.t,s,'X '), w2=vx+largura(ctx,e.t,s,n2), vao=Math.max(al*1.40,h*.20), yn=y+h*.315;
-    const fill=v=>q===3?vertical(ctx,v,al,[[0,'#ffffff'],[.48,'#c3cbd4'],[.52,'#87919d'],[1,'#f4f7fa']]):q===6?vertical(ctx,v,al,[[0,'#fff6d2'],[.5,'#ecc766'],[1,'#d8a843']]):BRANCO;
+    const fill=v=>q===3?vertical(ctx,v,al,[[0,'#ffffff'],[.47,'#dfe5ea'],[.53,'#b4bec8'],[1,'#f6f8fa']]):q===6?vertical(ctx,v,al,[[0,'#fff6d2'],[.5,'#ecc766'],[1,'#d8a843']]):BRANCO;
     if(um){ const u=Math.min(h*.27/altura(ctx,e.t),um), t1=largura(ctx,e.t,u,n1), t2=largura(ctx,e.t,u,' X '), t3=largura(ctx,e.t,u,n2), v=y+h*.29; let p=m-(t1+t2+t3)/2; por(ctx,e.t,u,n1,p,v,{ax:0,fill:fill(v)}); por(ctx,e.t,u,' X ',p+t1,v,{ax:0,fill:kt}); por(ctx,e.t,u,n2,p+t1+t2,v,{ax:0,fill:fill(v)}); }
     else { por(ctx,e.t,s,n1,m,yn-vao/2,{fill:fill(yn-vao/2)}); por(ctx,e.t,s,'X',m-w2/2,yn+vao/2,{ax:0,fill:kt}); por(ctx,e.t,s,n2,m-w2/2+vx,yn+vao/2,{ax:0,fill:fill(yn+vao/2)}); }
     // hora e canal
@@ -74,7 +74,7 @@
 
   function topo(ctx,W,P,d,k,e,q){ const [sem,...r]=d.data.toUpperCase().split(','), dia=sem.replace('-FEIRA','').trim(), dt=(r.join(',')||'').trim(), c=d.cliente||{}, temLogo=(c.logo&&!((c.lugar||{}).logo||{}).x&&((c.lugar||{}).logo||{}).x!==0)||c.guia, wm=P.lado&&temLogo?W*.60:W*.86, s1=P.tit, x0=P.lado&&temLogo?W*.055:null;
     let a=Math.min(s1/altura(ctx,e.t)*.92,1e4), b=a*.62; const medir=()=>[largura(ctx,e.t,a,dia),largura(ctx,e.t,b,dt)], folga=()=>altura(ctx,e.t)*a*.52; let [w1,w2]=medir(), tot=w1+(dt?folga()*3.1+w2:0); if(tot>wm){ const f=wm/tot; a*=f; b*=f; [w1,w2]=medir(); tot=w1+(dt?folga()*3.1+w2:0); }
-    const x=x0??W/2-tot/2, y=P.topo; U.zona(x-16,y-altura(ctx,e.t)*a*.8,tot+32,altura(ctx,e.t)*a*1.6); const al=altura(ctx,e.t)*a; T.solto(ctx,24,6,.8,z=>por(z,e.t,a,dia,x,y,{ax:0,fill:q===3?vertical(z,y,al,[[0,'#ffffff'],[.48,'#c3cbd4'],[.52,'#87919d'],[1,'#f4f7fa']]):BRANCO}));
+    const x=x0??W/2-tot/2, y=P.topo; U.zona(x-16,y-altura(ctx,e.t)*a*.8,tot+32,altura(ctx,e.t)*a*1.6); const al=altura(ctx,e.t)*a; T.solto(ctx,24,6,.8,z=>por(z,e.t,a,dia,x,y,{ax:0,fill:q===3?vertical(z,y,al,[[0,'#ffffff'],[.47,'#dfe5ea'],[.53,'#b4bec8'],[1,'#f6f8fa']]):BRANCO}));
     if(dt){ const px=x+w1+folga()*.9, pw=w2+folga()*2.2, ph=al*1.28; ctx.save(); cartao(ctx,px,y-ph/2,pw,ph,ph*.26); ctx.fillStyle=d.colorido?'rgba(7,9,11,.88)':U.cor(k,.16); ctx.fill(); luz(ctx,k,22); ctx.strokeStyle=k; ctx.lineWidth=3; ctx.stroke(); ctx.restore(); por(ctx,e.t,b,dt,px+pw/2,y,{fill:legivel(k)}); }
   }
   // lugar padrão da marca: logo grande embaixo do dia (no quadrado, ao lado). Sem logo ali, entra o título
@@ -86,26 +86,24 @@
     T.solto(ctx,30,8,.8,z=>por(z,e.t,cabe(z,e.t,['JOGOS DO DIA'],W*.80,mh*.62),'JOGOS DO DIA',W/2,my,{fill:vertical(z,my,mh*.62,[[0,'#ffffff'],[1,mistura(k,'#ffffff',.45)]])})); }
 
   // Rodapé: redes e telefone do cliente. Vazio, não aparece nada.
-  function rodape(ctx,W,P,d,k,e,f){ const c=d.cliente||{}, [y,h]=P.pe, tel=f.tel||(c.guia&&!f.semTel?'(00) 00000-0000':''), rs=Object.keys(REDES).map(n=>[n,((c.redes||{})[n]||'').trim()]).filter(x=>x[1]); if(!rs.length&&!tel) return;
+  function rodape(ctx,W,P,d,k,q,f){ const c=d.cliente||{}, [y,h]=P.pe, tel=f.tel||(c.guia&&!f.semTel?'(00) 00000-0000':''), rs=Object.keys(REDES).map(n=>[n,((c.redes||{})[n]||'').trim()]).filter(x=>x[1]); if(!rs.length&&!tel) return;
     // mesmo nome em todas as redes: os ícones ficam juntos e o nome sai uma vez só
-    const iguais=rs.length>1&&rs.every(r=>r[1].toLowerCase()===rs[0][1].toLowerCase()), partes=[]; if(iguais) partes.push({ic:rs.map(r=>r[0]),t:rs[0][1]}); else rs.forEach(([n,t])=>partes.push({ic:[n],t})); if(tel) partes.push({ic:[],t:tel,tel:!!f.tel});
-    const linhas=partes.length>2?[partes.slice(0,Math.ceil(partes.length/2)),partes.slice(Math.ceil(partes.length/2))]:[partes], hl=linhas.length>1?h*.80:h, n=linhas.length;
-    linhas.forEach((ps,i)=>{ const yy=y+(i-(n-1)/2)*hl*1.45; let s=hl*.72/altura(ctx,media)*.86, z=hl*.92; const larg=()=>ps.map(p=>p.ic.length*z*1.38+largura(ctx,media,s,p.t)), vao=()=>z*1.5; let ws=larg(), tot=ws.reduce((a,b)=>a+b,0)+vao()*(ps.length-1); if(tot>W*.88){ const f=W*.88/tot; s*=f; z*=f; ws=larg(); tot=ws.reduce((a,b)=>a+b,0)+vao()*(ps.length-1); }
-      let x=W/2-tot/2; ps.forEach((p,m)=>{ if(m) risco(ctx,x-vao()/2,yy-z*.6,x-vao()/2,yy+z*.6,k,3); let u=x; p.ic.forEach(q=>{ ctx.save(); ctx.translate(u,yy-z/2); ctx.scale(z/24,z/24); ctx.fillStyle=d.colorido?'#ffffff':legivel(k); ctx.fill(new Path2D(REDES[q])); ctx.restore(); u+=z*1.38; }); por(ctx,media,s,p.t,u,yy,{ax:0}); if(p.tel) U.lugares().telefone={x:u,y:yy-z*.6,w:largura(ctx,media,s,p.t),h:z*1.2}; x+=ws[m]+vao(); }); }); }
+    const iguais=rs.length>1&&rs.every(r=>r[1].toLowerCase()===rs[0][1].toLowerCase()), partes=[]; if(iguais) partes.push({ic:rs.map(r=>r[0]),t:rs[0][1]}); else rs.forEach(([n,t])=>partes.push({ic:[n],t})); if(tel) partes.push({ic:['telefone'],t:tel});
+    const muitos=partes.length>2, cx=Banner.texto.fila(ctx,partes,W/2,y+(muitos?h*.30:0),W*.90,h*(muitos?1.30:1.72),{q,ac:k,linhas:2}); if(f.tel&&cx) U.lugares().telefone={...cx[cx.length-1],selo:{q,ac:k}}; }
 
   // d: igual ao da lista, com cor (neon), itens com ord (instante do jogo) e canal, e cliente com redes
   function desenhar(cv,d,formato,pag=0){
-    const F=Banner.FORMATOS[formato], P=FS[formato], W=F.w, H=F.h, q=d.nomes||0, e=LETRA[q], k=d.colorido?mistura6(acesa(d.cor),.30):acesa(d.cor), ps=paginas(d.grupos,formato), js=ps[Math.min(pag,ps.length-1)]||[]; cv.width=W; cv.height=H; const ctx=U.ctxDe(cv);
-    U.comecar(); ambiente(ctx,F,d,k); topo(ctx,W,P,d,k,e,q);
+    const F0=Banner.FORMATOS[formato], F=U.folga(F0,d.cliente), P=U.folga(FS[formato],d.cliente,F0.h), W=F.w, H=F.h, q=d.nomes||0, e=LETRA[q], k=d.colorido?mistura6(acesa(d.cor),.30):acesa(d.cor), ps=paginas(d.grupos,formato), js=ps[Math.min(pag,ps.length-1)]||[]; cv.width=W; cv.height=H; const ctx=U.ctxDe(cv);
+    U.comecar(); ambiente(ctx,F,d,k); if(Banner.energia) Banner.energia.atras(ctx,F,{...d,casa:{cor:k},fora:{cor:d.colorido&&d.cor2?d.cor2:k}},{lista:true}); topo(ctx,W,P,d,k,e,q);
     const n=js.length, area=P.fim-P.ini, passo=Math.min(area/n,P.min*([0,2.6,2.0,1.75,1.45][n]||1.36)), h=passo*.875, x=W*.05, w=W-x*2, y0=P.ini+(area-passo*n)*.42, {lw}=medidas(w,h);
     // cartão largo e baixo: os dois nomes numa linha só, se couberem com letra maior
     let um=Math.min(...js.map(j=>cabe(ctx,e.t,[`${j.casa.nome} X ${j.fora.nome}`.toUpperCase()],lw,1e4))); if(um*altura(ctx,e.t)<h*.185) um=0;
     js.forEach((j,i)=>jogo(ctx,W,x,y0+i*passo,w,h,j,k,e,q,um));
-    const av='HORÁRIO DE BRASÍLIA'+(ps.length>1?`   ${pag+1}/${ps.length}`:''); por(ctx,e.a,P.pe[1]*.62,av,W/2,Math.min(y0+n*passo+P.pe[1]*.42,P.fim+P.pe[1]*.34),{fill:'rgba(255,255,255,.72)',e:.06});
+    Banner.texto.apoio(ctx,[{ic:'hora',t:'HORÁRIO DE BRASÍLIA'},{t:ps.length>1?`${pag+1}/${ps.length}`:''}],W/2,Math.min(y0+n*passo+P.pe[1]*.36,P.fim+P.pe[1]*.30),W*.8,P.pe[1]*.42,{q,ac:k});
     U.granulado(ctx,W,H); const c=d.cliente||{}; if(n) U.zona(x,y0,w,passo*n); const Lg=c.lugar||{}, soltoTel=Lg.telefone&&Lg.telefone.x!=null; if((c.telefone&&!soltoTel)||Object.values(c.redes||{}).some(Boolean)) U.zona(W*.08,P.pe[0]-P.pe[1]*.9,W*.84,P.pe[1]*1.8);
     if(c.logo&&!(Lg.logo&&Lg.logo.x!=null)){ const v=vagaDaLogo(W,P); U.zona(v.cx-v.w/2,v.my-v.mh/2,v.w,v.mh); }
-    const f=U.marcaSolta(ctx,F,c,F.cliente.s); marcaNoTopo(ctx,W,P,c,f,k,e); rodape(ctx,W,P,d,k,e,f); return cv; }
+    const f=U.marcaSolta(ctx,F,{...c,q,ac:k},F.cliente.s); marcaNoTopo(ctx,W,P,c,f,k,e); rodape(ctx,W,P,d,k,q,f); U.patrocinadores(ctx,W,H,d.cliente,k); return cv; }
   const linear=v=>{ v/=255; return v<=.04045?v/12.92:((v+.055)/1.055)**2.4; };
   Banner.acesa=acesa; Banner.sobre=h=>{ const [r,g,b]=U.rgb(h).map(linear); return .2126*r+.7152*g+.0722*b>.27?'#0b0d11':'#ffffff'; };
-  Banner.neon={ desenhar, paginas, CORES };
+  Banner.neon={ REDES, desenhar, paginas, CORES };
 })();

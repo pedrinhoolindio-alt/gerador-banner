@@ -56,15 +56,16 @@
 
   // d: { grupos:[{comp,logo,itens:[{casa,fora,hora}]}], data, cor, estadio, fundo, efeito, nomes, cliente }
   function desenhar(cv,d,formato,pag=0){
-    const F=base(formato), P=FS[formato], W=F.w, H=F.h, q=d.nomes||0, e=ESTILO[q], ps=paginas(d.grupos,formato), p=ps[Math.min(pag,ps.length-1)]||[]; cv.width=W; cv.height=H; AC=d.acento?(d.colorido?U.misturar(Banner.acesa(d.acento),'#ffffff',.72):Banner.acesa(d.acento)):OURO; VIVO=!!d.colorido; SOBRE=d.acento?Banner.sobre(AC):'#0b0d11'; const ctx=U.ctxDe(cv); U.comecar(); U.zona(W*.28,P.topo+P.tit*1.25,W*.44,P.tit*.5);
+    const F0=base(formato), F=U.folga(F0,d.cliente), P=U.folga(FS[formato],d.cliente,F0.h), X=Banner.texto, W=F.w, H=F.h, q=d.nomes||0, e=ESTILO[q], ps=paginas(d.grupos,formato), p=ps[Math.min(pag,ps.length-1)]||[]; cv.width=W; cv.height=H; AC=d.acento?(d.colorido?U.misturar(Banner.acesa(d.acento),'#ffffff',.72):Banner.acesa(d.acento)):OURO; VIVO=!!d.colorido; SOBRE=d.acento?Banner.sobre(AC):'#0b0d11'; const ctx=U.ctxDe(cv); U.comecar(); U.zona(W*.28,P.topo+P.tit*1.25,W*.44,P.tit*.5);
     const f={...d,casa:{cor:d.cor},fora:{cor:d.cor2||d.cor}}; U.fundo(ctx,F,f); Banner.aplicarEfeito(ctx,F,f);
     U.chao(ctx,F,f,0,d.colorido?[[0,.14],[.25,.20],[.75,.34],[1,.80]]:[[0,.38],[.25,.50],[.75,.62],[1,.94]]);
-    titulo(ctx,W,P.topo+P.tit*.5,P.tit,q,e); const dt=d.data.toUpperCase(); por(ctx,e.a,cabe(ctx,e.a,[dt],W*.7,P.tit*.30,q===6?.10:.02),dt,W/2,P.topo+P.tit*1.52,{fill:'#e3e5e4',e:q===6?.10:.02});
+    if(Banner.energia) Banner.energia.atras(ctx,F,f,{lista:true});
+    titulo(ctx,W,P.topo+P.tit*.5,P.tit,q,e); const dt=d.data.toUpperCase(); X.fila(ctx,[{ic:'data',t:dt}],W/2,P.topo+P.tit*1.50,W*.7,P.tit*.56,{q,ac:AC});
     if(ps.length>1){ const s=P.tit*.27, t=`${pag+1}/${ps.length}`, c=cabe(ctx,e.a,[t],W,s); por(ctx,e.a,c,t,W-W*.055,P.topo+P.tit*1.52,{ax:1,fill:AC}); }
     const n=p.reduce((s,x)=>s+x.itens.length,0), ch=P.min*CAB*1.08, vao=P.min*VAO, livre=P.fim-P.ini-p.length*ch-(p.length-1)*vao, h=Math.min(livre/n,P.min*([0,4.6,3.6,2.5][n]||1.62)), alto=n*h+p.length*ch+(p.length-1)*vao, x0=W*.055, x1=W-x0; let y=P.ini+(P.fim-P.ini-alto)*.40;
     if(p.length) U.zona(x0,y,x1-x0,alto);
     for(const gr of p){ cabecalho(ctx,W,x0,x1,y+ch*.46,ch,gr,q,e); y+=ch; for(const j of gr.itens){ (h>P.min*1.9?cartao:linha)(ctx,W,x0,x1,y+h/2,h,j,q,e); y+=h; } y+=vao; }
-    const av='HORÁRIO DE BRASÍLIA'; por(ctx,e.a,cabe(ctx,e.a,[av],W*.5,P.tit*.17,.06),av,W/2,(P.fim+F.cliente.y-F.cliente.h/2)/2,{fill:'rgba(255,255,255,.72)',e:.06});
-    U.granulado(ctx,W,H); U.espacoCliente(ctx,F,d.cliente||{}); return cv; }
+    X.apoio(ctx,[{ic:'hora',t:'HORÁRIO DE BRASÍLIA'}],W/2,(P.fim+F.cliente.y-F.cliente.h*.60)/2,W*.5,P.tit*.185,{q,ac:AC});
+    U.granulado(ctx,W,H); U.espacoCliente(ctx,F,{...(d.cliente||{}),q,ac:AC}); U.patrocinadores(ctx,W,H,d.cliente,AC); return cv; }
   Banner.lista={ desenhar, paginas };
 })();
