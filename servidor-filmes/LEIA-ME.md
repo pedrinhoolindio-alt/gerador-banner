@@ -6,4 +6,4 @@ Fica entre o site e o catálogo do Quasar Play. O acesso da lista mora em segred
 2. Em Actions, rodar "Filmes: conferir ou instalar" com a opção `conferir`: mostra só contagens e em que site as imagens estão.
 3. Rodar de novo com `instalar`. O endereço que aparecer no fim vai em `SITES.filmes`, no `config.js`.
 
-As capas só saem para quem entrou com o login de dono. O servidor pergunta ao Supabase quem é a pessoa (`ehDono`, em `index.js`); para qualquer outra, o campo vai vazio e o banner usa a arte sem capa.
+As capas saem para quem entrou com um login ativo (dono ou clientes). O servidor pergunta ao Supabase se a conta está ativa (`ehLiberado`, em `index.js`); sem login ativo, o campo vai vazio e o banner usa a arte sem capa.
