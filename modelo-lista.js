@@ -59,7 +59,7 @@
 
   // d: { grupos:[{comp,logo,itens:[{casa,fora,hora}]}], data, cor, estadio, fundo, efeito, nomes, cliente }
   function desenhar(cv,d,formato,pag=0){
-    const F0=base(formato), F=U.folga(F0,d.cliente), P=U.folga(FS[formato],d.cliente,F0.h), X=Banner.texto, W=F.w, H=F.h, q=d.nomes||0, e=ESTILO[q], ps=paginas(d.grupos,formato), p=ps[Math.min(pag,ps.length-1)]||[]; cv.width=W; cv.height=H; AC=d.acento?(d.colorido?U.misturar(Banner.acesa(d.acento),'#ffffff',.72):Banner.acesa(d.acento)):OURO; VIVO=!!d.colorido; SOBRE=d.acento?Banner.sobre(AC):'#0b0d11'; const ctx=U.ctxDe(cv); U.comecar(); const esq=temLogo(d.cliente);
+    const F0=base(formato), F=U.folga(F0,d.cliente), P=U.folga(FS[formato],d.cliente,F0.h), X=Banner.texto, W=F.w, H=F.h, q=d.nomes||0, e=ESTILO[q], ps=paginas(d.grupos,formato), p=ps[Math.min(pag,ps.length-1)]||[]; cv.width=W; cv.height=H; AC=d.acento?(d.colorido?U.misturar(Banner.acesa(d.acento),'#ffffff',.72):Banner.acesa(d.acento)):OURO; VIVO=!!d.colorido; SOBRE=d.acento?Banner.sobre(AC):'#0b0d11'; const ctx=U.ctxDe(cv); U.comecar(); U.halo(); const esq=temLogo(d.cliente);
     const f={...d,casa:{cor:d.cor},fora:{cor:d.cor2||d.cor}}; U.fundo(ctx,F,f); Banner.aplicarEfeito(ctx,F,f);
     U.chao(ctx,F,f,0,d.colorido?[[0,.14],[.25,.20],[.75,.34],[1,.80]]:[[0,.38],[.25,.50],[.75,.62],[1,.94]]);
     if(Banner.energia) Banner.energia.atras(ctx,F,f,{lista:true});

@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf-8><title>Prancha</title><style>body{margin:0;overflow:hidden}#g{position:absolute;left:0;top:0;width:1470px;height:980px}#g img{position:absolute;width:490px;height:490px;object-fit:contain}#e img{position:absolute;width:190px;height:190px;object-fit:contain}pre{position:absolute;left:0;top:1100px;font-size:9px}</style><div id=g></div><div id=e></div><pre id=t>carregando</pre>
+<script src="../config.js"></script><script src="../fontes.js"></script><script>
+// ?dia=AAAA-MM-DD&p=0&f=fff : fotos e escudos dos jogos do dia, 3 jogos por prancha, sobre fundo liso
+(async()=>{ const q=new URLSearchParams(location.search), p=+(q.get('p')||0); document.body.style.background='#'+(q.get('f')||'fff');
+ const js=await Fontes.jogos(q.get('dia')||Fontes.hoje()), l=js.slice(p*3,p*3+3), T=[]; let n=0,m=0;
+ const por=(d,u,x,y)=>new Promise(r=>{ if(!u) return r(); const i=new Image; i.onload=i.onerror=r; i.src=u; i.style.left=x+'px'; i.style.top=y+'px'; document.getElementById(d).append(i); });
+ const w=[]; for(const j of l){ for(const k of ['casa','fora']){ let r=null; for(const a of await Fontes.destaques(j[k],8,false)){ r=await Fontes.recorte(a.nome,j[k].completo,a.inteiro).catch(()=>null); if(r) break; }
+   w.push(por('g',r&&r.foto,(n%3)*490,Math.floor(n/3)*490)); w.push(por('e',j[k].escudo,1480+(n%2)*200,Math.floor(n/2)*195)); n++; T.push({jogo:j.comp,data:j.data,local:j.local,k,time:j[k].nome,completo:j[k].completo,cor:j[k].cor,jogador:r&&r.nome,foto:r&&r.foto}); }
+   w.push(por('e',j.compLogo,1480+(m%2)*200,590+Math.floor(m/2)*195)); m++; }
+ await Promise.all(w); document.getElementById('t').textContent='PRONTO '+js.length+' jogos\n'+T.map(x=>JSON.stringify(x)).join('\n'); })();
+</script>

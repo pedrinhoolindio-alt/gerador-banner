@@ -25,13 +25,13 @@
   const corDaPlaca=c=>Math.max(...U.rgb(c))<60?'#3a3f47':c;
 
   function classico(cv,d,formato){
-    const F=U.folga(FS[formato],d.cliente),W=F.w,H=F.h,q=d.nomes||0,X=Banner.texto,E=corDeLuz(d.casa.cor),D=corDeLuz(d.fora.cor); cv.width=W; cv.height=H; const ctx=ctxDe(cv); U.comecar(); U.rostos(F,d); U.zona(W*.36,F.comp.y,W*.28,F.comp.h);
+    const F=U.folga(FS[formato],d.cliente),W=F.w,H=F.h,q=d.nomes||0,X=Banner.texto,E=corDeLuz(d.casa.cor),D=corDeLuz(d.fora.cor); cv.width=W; cv.height=H; const ctx=ctxDe(cv); U.comecar(); U.rostos(F,d); U.cenaNoJogador(d); U.zona(W*.36,F.comp.y,W*.28,F.comp.h);
     U.fundo(ctx,F,d); ctx.globalCompositeOperation='screen'; for(let i=0;i<9;i++){ const t=i/8*2-1; U.brilho(ctx,W/2+t*W*.54,F.cabeca.topo*(.42+.34*t*t)+F.cabeca.alt*.2,W*.085,'#fff4dc',.55,W,H); }
     ctx.globalAlpha=.85; ctx.drawImage(fumaca(W,H,E,D,false),0,0); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
     faiscas(ctx,W,H,E,D,F.cabeca.topo*.5,F.some[1]); // atrás dos jogadores: nenhuma faísca passa no rosto
     if(Banner.energia) Banner.energia.atras(ctx,F,d);
     U.jogador(ctx,F,d.casa,'E'); U.jogador(ctx,F,d.fora,'D');
-    Banner.aplicarEfeito(ctx,F,d); U.chao(ctx,F,d,F.some[0]-F.cabeca.alt*.2,d.colorido?[[0,0],[.30,.50],[.62,.76],[1,.86]]:[[0,0],[.30,.62],[.62,.86],[1,.97]]);
+    Banner.aplicarEfeito(ctx,F,d); U.chao(ctx,F,d,F.some[0]-F.cabeca.alt*.2,U.temCor(d)?[[0,0],[.30,.36],[.62,.62],[1,.84]]:d.colorido?[[0,0],[.30,.50],[.62,.76],[1,.86]]:[[0,0],[.30,.62],[.62,.86],[1,.97]]);
     ctx.globalCompositeOperation='screen'; ctx.globalAlpha=.62; ctx.drawImage(fumaca(W,H,E,D,true),0,0); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
     faiscas(ctx,W,H,E,D,F.cabeca.topo+F.cabeca.alt*1.5,F.data.y);
     if(d.compLogo) U.caber(ctx,d.compLogo,W/2,F.comp.y+F.comp.h/2,W*.24,F.comp.h); else X.campeonato(ctx,d.comp,W/2,F.comp.y+F.comp.h*.48,W*.44,F.comp.h*.66,{q});

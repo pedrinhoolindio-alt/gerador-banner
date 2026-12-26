@@ -64,7 +64,7 @@
   }
 
   function ambiente(ctx,F,d,k){ const W=F.w,H=F.h; const f={...d,casa:{cor:d.colorido?d.cor:k},fora:{cor:d.colorido?d.cor2||d.cor:k}}; U.fundo(ctx,F,f); Banner.aplicarEfeito(ctx,F,f); if(d.colorido) return U.chao(ctx,F,f,0,[[0,.10],[.5,.20],[1,.62]]);
-    let g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'rgba(3,5,5,.70)'); g.addColorStop(.5,'rgba(3,5,5,.80)'); g.addColorStop(1,'rgba(3,5,5,.90)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    const v=U.temCor(d)?.55:1; let g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,`rgba(3,5,5,${.70*v})`); g.addColorStop(.5,`rgba(3,5,5,${.80*v})`); g.addColorStop(1,`rgba(3,5,5,${.90*v})`); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
     ctx.save(); ctx.globalCompositeOperation='lighter'; // luz da cor nos cantos e dois feixes por canto
     [[W*1.02,-H*.01,.62],[-W*.04,H*.24,.34],[W*1.04,H*.55,.26],[0,H*1.02,.52],[W,H*1.02,.52]].forEach(([x,y,a])=>{ const r=W*.58, q=ctx.createRadialGradient(x,y,0,x,y,r); q.addColorStop(0,U.cor(k,a)); q.addColorStop(.35,U.cor(k,a*.32)); q.addColorStop(1,U.cor(k,0)); ctx.fillStyle=q; ctx.fillRect(x-r,y-r,r*2,r*2); });
     luz(ctx,k,26); const e=W*.004, pares=[[.70,-.02,1.05,.12],[.80,-.03,1.06,.075],[-.06,.10,.20,.205],[-.06,.145,.13,.222],[-.05,.84,.30,1.03],[-.05,.89,.19,1.02],[1.05,.84,.70,1.03],[1.05,.89,.81,1.02]]; pares.forEach(([a,b,c,f2],i)=>risco(ctx,W*a,H*b,W*c,H*f2,mistura6(k,.35),e*(i%2?.7:1.3),i%2?.55:.9)); ctx.restore(); }
@@ -94,7 +94,7 @@
   // d: igual ao da lista, com cor (neon), itens com ord (instante do jogo) e canal, e cliente com redes
   function desenhar(cv,d,formato,pag=0){
     const F0=Banner.FORMATOS[formato], F=U.folga(F0,d.cliente), P=U.folga(FS[formato],d.cliente,F0.h), W=F.w, H=F.h, q=d.nomes||0, e=LETRA[q], k=d.colorido?mistura6(acesa(d.cor),.30):acesa(d.cor), ps=paginas(d.grupos,formato), js=ps[Math.min(pag,ps.length-1)]||[]; cv.width=W; cv.height=H; const ctx=U.ctxDe(cv);
-    U.comecar(); ambiente(ctx,F,d,k); if(Banner.energia) Banner.energia.atras(ctx,F,{...d,casa:{cor:k},fora:{cor:d.colorido&&d.cor2?d.cor2:k}},{lista:true}); topo(ctx,W,P,d,k,e,q);
+    U.comecar(); U.halo(); ambiente(ctx,F,d,k); if(Banner.energia) Banner.energia.atras(ctx,F,{...d,casa:{cor:k},fora:{cor:d.colorido&&d.cor2?d.cor2:k}},{lista:true}); topo(ctx,W,P,d,k,e,q);
     const n=js.length, area=P.fim-P.ini, passo=Math.min(area/n,P.min*([0,2.6,2.0,1.75,1.45][n]||1.36)), h=passo*.875, x=W*.05, w=W-x*2, y0=P.ini+(area-passo*n)*.42, {lw}=medidas(w,h);
     // cartão largo e baixo: os dois nomes numa linha só, se couberem com letra maior
     let um=Math.min(...js.map(j=>cabe(ctx,e.t,[`${j.casa.nome} X ${j.fora.nome}`.toUpperCase()],lw,1e4))); if(um*altura(ctx,e.t)<h*.185) um=0;
