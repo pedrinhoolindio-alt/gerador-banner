@@ -155,7 +155,7 @@ const posicionarGiro=()=>{ const r=lugarPeca(); $('giro').style.transform=`trans
 function mostrarPaginas(){ const it=est.item, n=it&&est.tela!=='fila'&&it.tipo==='lista'?paginasDe(it).length:1, g=$('paginas'); g.hidden=n<2; if(n<2) return; const r=lugarPeca(); g.style.transform=`translate3d(${r.x+r.w/2}px,${r.y+r.h-58}px,0) translateX(-50%)`; $('pagTexto').textContent=`${(it.pagina||0)+1} de ${n}`; }
 const virar=n=>{ const it=est.item, t=paginasDe(it).length; it.pagina=((it.pagina||0)+n+t)%t; redesenhar(); }; $('pagAntes').onclick=()=>virar(-1); $('pagDepois').onclick=()=>virar(1);
 // quando as fotos de um jogo chegam, a capa e o banner aberto trocam sozinhos
-aoMudar.push(it=>{ vestirCapas(); if(est.item===it&&est.tela!=='fila'){ preencher(it); redesenhar(); cenaDoItem(it); if(est.tela==='painel') montarPainel(); } else if(est.tela==='fila'&&est.tocou&&linha()[est.foco]===it){ cenaDoItem(it); peca(it,est.formato,3); } });
+aoMudar.push(it=>{ vestirCapas(); if(est.item===it&&est.tela!=='fila'){ preencher(it); medirTitulo(); colocar(lugarPeca()); redesenhar(); cenaDoItem(it); if(est.tela==='painel') montarPainel(); } else if(est.tela==='fila'&&est.tocou&&linha()[est.foco]===it){ cenaDoItem(it); peca(it,est.formato,3); } });
 
 // ---------- notícias ----------
 Fontes.noticias().then(ns=>$('noticias').replaceChildren(...ns.slice(0,12).map(n=>el('a',{href:n.link,target:'_blank',rel:'noopener'},n.titulo,el('small',{textContent:`${n.fonte||'ESPN Brasil'}, ${new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(n.quando))}`}))))).catch(()=>$('noticias').replaceChildren(el('p',{textContent:'Não consegui abrir as notícias agora.'})));

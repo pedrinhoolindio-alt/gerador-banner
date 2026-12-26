@@ -5,7 +5,7 @@ const MARCAS = /\s*[\[(](?:l|leg|legendad[oa]s?|dub|dublad[oa]s?|dual|nacional|4
 const texto = (v, n) => (v == null ? '' : String(v)).replace(/<[^>]*>/g, ' ').replace(/https?:\/\/\S+/gi, '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 // "Nome do filme (2026) [L] 4K" vira título e ano
-export function nomeLimpo(bruto) { let t = texto(bruto, 160).replace(MARCAS, ''), ano = ''; while (FIM.test(t)) t = t.replace(FIM, ''); const m = t.match(/^(.+?)[\s-–]*[(\[]?\b((?:19|20)\d\d)\b[)\]]?$/); if (m && m[1].replace(/[\s\-–(\[]+$/, '').length > 1) { ano = m[2]; t = m[1].replace(/[\s\-–(\[]+$/, ''); } while (FIM.test(t)) t = t.replace(FIM, ''); return { titulo: t.trim(), ano }; }
+export function nomeLimpo(bruto) { let t = texto(bruto, 160).replace(MARCAS, ''), ano = ''; while (FIM.test(t)) t = t.replace(FIM, ''); const m = t.match(/^(.+?)\s*(?:[(\[]\s*((?:19|20)\d\d)\s*[)\]]|[-–|]\s*((?:19|20)\d\d))$/), n = m && (m[2] || m[3]); if (n && +n <= new Date().getFullYear() + 2) { ano = n; t = m[1].replace(/[\s\-–|]+$/, ''); } while (FIM.test(t)) t = t.replace(FIM, ''); return { titulo: t.trim(), ano }; }
 
 export function abrirLista(env, buscarWeb = fetch) {
   const bases = String(env.LISTA_ENDERECO || '').split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean).slice(0, 4), segredos = [env.LISTA_USUARIO, env.LISTA_SENHA].map(s => String(s || '').trim());

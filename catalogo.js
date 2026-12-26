@@ -21,7 +21,7 @@ const Catalogo=(()=>{
   async function buscar(filtro,busca,avisar){ const v=++vez, valendo=()=>v===vez; Object.assign(cat,{filtro:busca?null:filtro,busca:busca||'',itens:[],estado:'buscando',andando:false}); avisar();
     try{ categorias=await pegar('categorias'); if(!valendo()) return;
       if(busca) return await procurar(busca,valendo,avisar);
-      const g=GENEROS.find(x=>x[0]===filtro); let cs=dos(g?g[1]:NOVAS); if(!cs.length&&!g) cs=['filme','serie'].flatMap(t=>categorias.filter(c=>c.tipo===t).slice(0,2));
+      const g=GENEROS.find(x=>x[0]===filtro); const cs=g?dos(g[1]):['filme','serie'].flatMap(t=>{ const n=dos(NOVAS).filter(c=>c.tipo===t); return n.length?n:categorias.filter(c=>c.tipo===t).slice(0,2); });
       const ls=await Promise.allSettled(cs.map(abrir)); if(!valendo()) return; const ok=ls.filter(l=>l.status==='fulfilled').map(l=>l.value); if(cs.length&&!ok.length) throw new Error('lista'); cat.itens=juntar(ok); cat.estado=cat.itens.length?'pronto':'vazio';
     }catch(e){ if(!valendo()) return; cat.estado='erro'; } avisar(); }
   // a busca percorre as categorias, quatro por vez, e mostra o que já achou
