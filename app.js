@@ -19,11 +19,13 @@ async function abrirDia(iso){
   try{ const js=await Fontes.jogos(iso); if(v!==vez) return;
     $('avisoJogos').textContent=js.length?`${js.length} ${js.length===1?'jogo':'jogos'}`:'Nenhum jogo nos campeonatos acompanhados nesta data. Escolha outro dia ou monte o confronto abaixo.';
     $('lista').append(...js.map(j=>novoCard(j).no));
-    const c=[...cards]; await Promise.all([0,1,2,3].map(async()=>{ while(c.length&&v===vez) await montar(c.shift(),v); }));
+    const c=[...cards]; await Promise.all([0,1,2,3].map(async()=>{ while(c.length&&v===vez) await montar(proximo(c),v); }));
   }catch(e){ if(v===vez) $('avisoJogos').textContent='Não consegui buscar os jogos agora. Confira a internet e toque no dia de novo.'; }
 }
 // espaço escuro, já no tamanho do formato, enquanto o banner não fica pronto
 const vaga=c=>{ const F=Banner.FORMATOS[formato]; c.img.width=F.w; c.img.height=F.h; c.img.src=`data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='${F.w}' height='${F.h}'/>`; };
+// monta antes os jogos que estão na tela
+const proximo=l=>l.splice(Math.max(0,l.findIndex(c=>{ const r=c.no.getBoundingClientRect(); return r.bottom>0&&r.top<innerHeight*1.3; })),1)[0];
 function novoCard(j){
   const c={jogo:j,d:null,pronto:false}; c.img=el('img',{alt:`${j.casa.nome} x ${j.fora.nome}`}); vaga(c); c.st=el('p',{className:'st',textContent:'Na fila'});
   const b=(t,f,cl='')=>{ const x=el('button',{textContent:t,disabled:true,className:cl}); x.onclick=f; return x; };
@@ -37,7 +39,7 @@ async function mostrar(c){ if(c.d) try{ await pintarCard(c); }catch(e){ tmp=docu
 async function pintarCard(c){ Banner.desenhar(tmp,c.d,formato); const p=document.createElement('canvas'), k=720/tmp.width; p.width=720; p.height=Math.round(tmp.height*k); const x=p.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(tmp,0,0,p.width,p.height);
   const u=URL.createObjectURL(await new Promise(r=>p.toBlob(r,'image/jpeg',.9))), a=c.url; c.img.width=p.width; c.img.height=p.height; c.img.src=u; c.url=u; if(a) setTimeout(()=>URL.revokeObjectURL(a),3e3); }
 async function montar(c,v){
-  const j=c.jogo; c.st.textContent='Montando';
+  const j=c.jogo; c.st.textContent='Buscando as fotos';
   const lado=t=>({time:t,nome:t.nome,cor:t.cor,escudo:null,foto:null,jogador:'',opcoes:[],ajuste:{zoom:1,x:0,y:0}});
   const n={casa:lado(j.casa),fora:lado(j.fora),comp:j.comp,compLogo:null,quando:Fontes.quando(j.data),local:j.local||'',canais:j.canais||(j.local?[j.local]:[]),canaisTexto:(j.canais||[]).join(', '),cliente,destaque:ler('cor','#d3121a'),fundo:0,efeito:0,modelo:'confronto'};
   coresDiferentes(n);
@@ -52,7 +54,7 @@ async function destaque(L,rapido){
   const tentar=async ds=>{ for(const p of ds){ if(rapido?L.foto:L.opcoes.length>=5) return; if(L.opcoes.some(o=>o.nome===p.nome)) continue;
     let r=null; try{ r=await Fontes.recorte(p.nome,L.time.completo,p.inteiro); }catch(e){ return; } if(!r) continue; L.opcoes.push({nome:p.nome,foto:r.foto});
     if(!L.foto){ const i=await Fontes.imagem(r.foto); if(i){ L.foto=i; L.jogador=p.nome; } } } };
-  try{ await tentar(await Fontes.destaques(L.time,3,rapido)); if(!rapido||!L.foto) await tentar(await Fontes.destaques(L.time,7)); }catch(e){}
+  try{ await tentar(await Fontes.destaques(L.time,3,rapido)); if(!L.foto||!rapido) await tentar(await Fontes.destaques(L.time,rapido?4:7)); }catch(e){} // na lista, até 4 nomes: a chave grátis tem limite por minuto
 }
 function coresDiferentes(d){ const n=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), a=n(d.casa.cor), b=n(d.fora.cor);
   if(Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<70) d.fora.cor=Math.max(...b)<70?'#c9ced6':'#1c1c1c'; }
