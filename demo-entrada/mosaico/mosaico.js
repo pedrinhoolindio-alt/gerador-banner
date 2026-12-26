@@ -39,14 +39,15 @@ window.QuasarMosaico=function(raiz,op){
     const ix=pe?W*.052:W*.021, iy=pe?H*.017:H*.026, mx=ix+A*.5+8, my=iy+A*.6+8, xs=pe?[0,.5,1]:[0,.335,.665,1], ys=pe?[0,.352,.672,1]:[0,.51,1]; flat=[];
     for(let j=0;j<=R;j++) for(let i=0;i<=C;i++){ const x=i===0?-mx:i===C?W+mx:W*xs[i], y=j===0?-my:j===R?H+my:H*ys[j]; flat.push([x+(j%2?ix:-ix),y+(i%2?-iy:iy)]); }
     for(const p of P){ const i=p.i%C, j=(p.i/C)|0, v=(a,b)=>b*(C+1)+a; p.v=[v(i,j),v(i+1,j),v(i+1,j+1),v(i,j+1)]; p.par=(i+j)%2; p.col=i; p.lin=j;
-      const f=(pe&&p.s.imgPe)?p.s.imgPe:p.s.img; if(p.src!==f){ p.src=f; p.img.src=f; } p.pos=(pe?p.s.posPe:p.s.pos)||'50% 30%'; p.img.style.objectPosition=p.pos; recorte(p); }
+      const f=(pe&&p.s.imgPe)?p.s.imgPe:p.s.img; if(p.src!==f){ p.src=f; p.img.src=f; } p.pos=(pe?p.s.posPe:p.s.pos)||'50% 30%'; recorte(p); }
     if(aberto<0) descanso(); else cheio(P[aberto]); if(antes!==pe&&op.aoMudar) op.aoMudar(pe); }
   // que pedaço da foto (na escala da tela cheia) aparece dentro do painel
   function recorte(p){ const q=p.v.map(k=>flat[k]), x0=Math.min(...q.map(a=>a[0])), x1=Math.max(...q.map(a=>a[0])), y0=Math.min(...q.map(a=>a[1])), y1=Math.max(...q.map(a=>a[1])), bw=x1-x0, bh=y1-y0;
     const nw=p.img.naturalWidth||(pe?640:1536), nh=p.img.naturalHeight||1024, k=Math.max(W/nw,H/nh), [ox,oy]=p.pos.split(' ').map(t=>parseFloat(t)/100), dx=(W-nw*k)*ox, dy=(H-nh*k)*oy;
-    const [fx,fy,fh]=(pe?p.s.focoPe:p.s.foco)||[.5,.4,.8], esc=Math.max(bh/(fh*nh*k),bw/W,bh/H), uw=bw/esc, uh=bh/esc, ux=lim(dx+fx*nw*k-uw/2,0,W-uw), uy=lim(dy+fy*nh*k-uh/2,0,H-uh);
+    const [fx,fy,fh]=(pe?p.s.focoPe:p.s.foco)||[.5,.4,.8], iw=nw*k, ih=nh*k, esc=Math.max(bh/(fh*ih),bw/iw,bh/ih), uw=bw/esc, uh=bh/esc, vx=(Math.max(x0,0)+Math.min(x1,W))/2-x0, vy=(Math.max(y0,0)+Math.min(y1,H))/2-y0, ux=lim(dx+fx*iw-vx/esc,dx,dx+iw-uw), uy=lim(dy+fy*ih-vy/esc,dy,dy+ih-uh);
+    const im=p.img.style; im.left=dx+'px'; im.top=dy+'px'; im.width=iw+'px'; im.height=ih+'px';
     p.uv=q.map(a=>[ux+(a[0]-x0)/esc,uy+(a[1]-y0)/esc]); p.esc=esc; p.centro=[(x0+x1)/2,(y0+y1)/2];
-    const px=v=>v.toFixed(1)+'px', cx=v=>ux+uw*v, cy=v=>uy+uh*v;
+    const px=v=>v.toFixed(1)+'px', cx=v=>ux+uw*v+W, cy=v=>uy+uh*v+H;
     p.dobra.style.background=`linear-gradient(to bottom,rgba(2,5,11,0) ${px(cy(.46))},rgba(2,5,11,.5) ${px(cy(.76))},rgba(2,5,11,.86) ${px(cy(.97))}),`+(p.par?`linear-gradient(97deg,rgba(168,208,255,.17) ${px(cx(0))},rgba(168,208,255,0) ${px(cx(.32))},rgba(2,5,11,0) ${px(cx(.62))},rgba(2,5,11,.46) ${px(cx(1))})`:`linear-gradient(83deg,rgba(2,5,11,.42) ${px(cx(0))},rgba(2,5,11,0) ${px(cx(.36))},rgba(168,208,255,0) ${px(cx(.7))},rgba(168,208,255,.17) ${px(cx(1))})`);
     // nome: no canto de baixo do painel; aberto, vira o título da seção
     const folga=pe?Math.max(14,W*.04):Math.max(20,W*.016), esq=Math.max(q[0][0],q[3][0],0)+folga, dir=Math.min(q[1][0],q[2][0],W)-folga*.6, base=Math.min(q[2][1],q[3][1],H)-folga*(p.lin===R-1?1.5:1.1);
