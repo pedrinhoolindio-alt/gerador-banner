@@ -21,12 +21,12 @@
   // Cor de apoio: dourado, ou a cor que a pessoa escolheu. A letra por cima fica escura ou clara conforme a cor
   let AC=OURO, SOBRE='#0b0d11', VIVO=false;
   // com a logo no topo, o título encosta à esquerda e a logo fica à direita, na mesma altura
-  function titulo(ctx,W,y,s,q,e,esq){ const t='JOGOS DO DIA', cheio=q===2||q===5, c=cabe(ctx,e.t,[t],W*(esq?cheio?.42:.50:.86),s), a=T.altura(ctx,e.t)*c, w=largura(ctx,e.t,cheio?c*.86:c,t)+(q===2?s*1.1:q===5?s*1.4:0), cx=esq?W*.085+w/2:W/2; U.zona(cx-w/2,y-s*.6,w,s*1.2);
+  function titulo(ctx,W,y,s,q,e,esq){ const t='JOGOS DO DIA', cheio=q===2||q===5, c=cabe(ctx,e.t,[t],W*(esq?cheio?.40:.455:.86),s), a=T.altura(ctx,e.t)*c, w=largura(ctx,e.t,cheio?c*.86:c,t)+(q===2?s*1.1:q===5?s*1.4:0), cx=esq?W*.085+w/2:W/2; U.zona(cx-w/2,y-s*.6,w,s*1.2);
     if(q===2){ faixa(ctx,cx-w/2,cx+w/2,y,s*1.22,s*.2,AC); por(ctx,e.t,c*.86,t,cx,y,{fill:SOBRE}); return cx; }
     if(q===5){ const cv=U.tela(W,s*2.4), x=U.ctxDe(cv); pincel(x,cx-w/2,cx+w/2,s*1.2,s*1.5,'#c9141c',29); ctx.drawImage(cv,0,y-s*1.2); por(ctx,e.t,c*.86,t,cx,y); return cx; }
     solto(ctx,26,8,.75,z=>por(z,e.t,c,t,cx,y,{fill:q===3?vertical(z,y,a,METAL):q===6?vertical(z,y,a,DOURADO):BRANCO,e:q===6?.03:0})); return cx; }
   const temLogo=c=>!!c&&(!!c.guia||(!!c.logo&&!(((c.lugar||{}).logo||{}).x!=null)));
-  const vagaDaLogo=(W,P)=>({x:W*.915-W*.325,y:P.topo-P.tit*.10,w:W*.325,h:P.tit*2.05});
+  const vagaDaLogo=(W,P)=>({x:W*.915-W*.33,y:P.topo-P.tit*.10,w:W*.33,h:P.tit*2.05});
 
   // Escudo da mesma cor da faixa sumiria (Tottenham no azul, Liverpool no vermelho): ganha um disco claro ou escuro atrás. O escudo entra como veio.
   const medido=new Map();
