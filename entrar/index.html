@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Quasar Studio</title>
+<title>Quasar Studio</title><link rel="icon" href="../logo/favicon.ico" sizes="32x32"><link rel="icon" href="../logo/icone.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../logo/icone-180.png"><link rel="manifest" href="../site.webmanifest"><meta name="theme-color" content="#04070d">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://hwstdgykminhggfrkwhn.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="color-scheme" content="dark">
@@ -17,6 +17,7 @@ body.pe{font-size:clamp(15px,min(4.1vw,2vh),24px)}
 button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;padding:0}
 :focus-visible{outline:3px solid var(--claro);outline-offset:3px;border-radius:4px}
 [hidden]{display:none!important}
+.logo img{display:inline-block;vertical-align:middle;height:1.65em;width:auto}
 .logo{font-weight:750;font-stretch:115%;letter-spacing:-.02em;white-space:nowrap;line-height:1.2}
 
 /* ---------- cena: túnel em três profundidades ---------- */
@@ -149,7 +150,7 @@ function medir(){const w=innerWidth,h=innerHeight,c=document.documentElement;c.d
     <div id="corpo" class="parte"><div class="papel"></div><div class="fio"></div>
       <div class="miolo">
         <section id="acesso">
-          <p class="logo" id="logoIngresso">Quasar Studio</p>
+          <p class="logo" id="logoIngresso"><img src="../logo/horizontal.svg" alt="Quasar Studio" width="2849" height="448"></p>
           <h1>Entre em campo</h1>
           <div class="campo"><label for="email">E-mail</label><div class="caixa"><input id="email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="voce@exemplo.com.br" aria-describedby="rEmail"></div><p class="recado" id="rEmail" aria-live="polite"></p></div>
           <div class="campo"><label for="senha">Senha</label><div class="caixa"><input id="senha" name="senha" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-describedby="rSenha"><button type="button" id="ver" class="olho" aria-label="Mostrar a senha" aria-pressed="false"><svg class="olho1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="olho2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 20 20 4"/></svg></button></div><p class="recado" id="rSenha" aria-live="polite"></p></div>
@@ -157,13 +158,13 @@ function medir(){const w=innerWidth,h=innerHeight,c=document.documentElement;c.d
           <button class="cheio" id="entrar"><span data-b="" class="agora">Entrar</span><span data-b="conferindo">Conferindo</span><span data-b="liberado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.500L19 7.5"/></svg>Acesso liberado</span></button>
         </section>
         <section id="recuperar" class="fora" aria-hidden="true" inert>
-          <p class="logo">Quasar Studio</p>
+          <p class="logo"><img src="../logo/horizontal.svg" alt="Quasar Studio" width="2849" height="448"></p>
           <h1 id="tRecuperar">Senha nova</h1>
           <p id="rTexto">Peça um link novo a quem cadastrou você. Por ele, você cria outra senha.</p>
           <button type="button" class="elo" id="volta">Voltar para o login</button>
         </section>
         <section id="criar" class="fora" aria-hidden="true" inert>
-          <p class="logo">Quasar Studio</p>
+          <p class="logo"><img src="../logo/horizontal.svg" alt="Quasar Studio" width="2849" height="448"></p>
           <h1>Crie sua senha</h1>
           <div class="campo"><label for="nova">Senha nova, com 8 caracteres ou mais</label><div class="caixa"><input id="nova" name="nova" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" enterkeyhint="go" aria-describedby="rNova"><button type="button" id="verNova" class="olho" aria-label="Mostrar a senha" aria-pressed="false"><svg class="olho1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="olho2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 20 20 4"/></svg></button></div><p class="recado" id="rNova" aria-live="polite"></p></div>
           <button class="cheio" id="bCriar"><span data-b="" class="agora">Criar senha e entrar</span><span data-b="conferindo">Conferindo</span><span data-b="liberado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.500L19 7.5"/></svg>Acesso liberado</span></button>
@@ -173,7 +174,7 @@ function medir(){const w=innerWidth,h=innerHeight,c=document.documentElement;c.d
   </form>
   <p id="nota">O acesso é só para clientes cadastrados.</p>
 </div></main>
-<section id="chegada" aria-label="Início"><div id="topo"><strong class="logo" id="logoTopo">Quasar Studio</strong><button class="vazio" id="sair">Sair</button></div>
+<section id="chegada" aria-label="Início"><div id="topo"><strong class="logo" id="logoTopo"><img src="../logo/horizontal.svg" alt="Quasar Studio" width="2849" height="448"></strong><button class="vazio" id="sair">Sair</button></div>
   <h2 id="tituloDia" tabindex="-1">Bem-vindo</h2><p id="chegadaTexto"></p><div id="caminhos"><a class="cheio" href="../"><span class="agora">Abrir o gerador</span></a><button class="vazio" id="abrirClientes" hidden>Clientes</button></div></section>
 <section id="clientes" hidden aria-labelledby="tClientes"><div class="folha">
   <div class="cima"><h2 id="tClientes" tabindex="-1">Clientes</h2><button class="vazio" id="fecharClientes">Voltar</button></div>

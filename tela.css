@@ -172,3 +172,5 @@ body:not(.chegou) #inicio{visibility:hidden}.indo #inicio{overflow:hidden}
 
 /* enquanto só o mosaico está ligado (abertura.js) */
 .abrindo main,.abrindo #folha,.abrindo #folhaFundo,.abrindo #aviso,.abrindo #veu{visibility:hidden!important}.pe.abrindo #secoes{height:var(--hs,48px)}
+
+#sistema{display:flex;align-items:center}#sistema img{display:block;height:max(26px,calc(var(--u)*3.9));width:auto}.pe #sistema img{height:max(23px,calc(var(--u)*3.2))}

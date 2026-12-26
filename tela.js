@@ -3,7 +3,7 @@ const NOME_DO_SISTEMA='Quasar Studio';
 const SELO=document.documentElement.dataset.v?'?v='+document.documentElement.dataset.v:'';
 const $=id=>document.getElementById(id), B=document.body, el=(t,p={},...f)=>{ const e=document.createElement(t); for(const [k,v] of Object.entries(p)) k==='style'?Object.assign(e.style,v):k in e?e[k]=v:e.setAttribute(k,v); e.append(...f.filter(x=>x!=null)); return e; };
 const calmo=matchMedia('(prefers-reduced-motion:reduce)').matches, TEMPO=calmo?0:360, dorme=ms=>new Promise(r=>setTimeout(r,ms)), quadro=()=>new Promise(r=>requestAnimationFrame(()=>r()));
-document.title=$('sistema').textContent=NOME_DO_SISTEMA;
+document.title=NOME_DO_SISTEMA; $('sistema').firstElementChild.alt=NOME_DO_SISTEMA; // a logo fica em logo/horizontal.svg
 
 // ---------- seções ----------
 // foto: imagem da seção. fx: ponto da imagem que nunca sai do corte. lado: onde fica o texto.
