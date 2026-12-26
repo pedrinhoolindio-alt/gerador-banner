@@ -23,7 +23,8 @@ async function abrirDia(iso){
     $('avisoJogos').textContent=js.length?`${js.length} ${js.length===1?'jogo':'jogos'}`:'Nenhum jogo nos campeonatos acompanhados nesta data. Escolha outro dia ou monte o confronto abaixo.';
     $('lista').append(...js.map(j=>novoCard(j).no));
     if(js.length) abrirLista(js,iso,v);
-    const c=cards.filter(c=>!c.lista); await Promise.all([0,1,2,3].map(async()=>{ while(c.length&&v===vez) await montar(proximo(c),v); }));
+    const todos=cards.filter(c=>!c.lista), c=[...todos], f=[...todos]; await Promise.all([0,1,2].map(async()=>{ while(c.length&&v===vez){ const x=proximo(c); try{ await montar(x,v); }catch(e){ x.st.textContent='Não consegui montar este banner.'; } } }));
+    await Promise.all([0,1,2,3].map(async()=>{ while(f.length&&v===vez) await fotografar(proximo(f),v); }));
   }catch(e){ if(v===vez) $('avisoJogos').textContent='Não consegui buscar os jogos agora. Confira a internet e toque no dia de novo.'; }
 }
 // espaço escuro, já no tamanho do formato, enquanto o banner não fica pronto
@@ -32,10 +33,10 @@ const vaga=c=>{ const F=Banner.FORMATOS[formato]; c.img.width=F.w; c.img.height=
 const proximo=l=>l.splice(Math.max(0,l.findIndex(c=>{ const r=c.no.getBoundingClientRect(); return r.bottom>0&&r.top<innerHeight*1.3; })),1)[0];
 function novoCard(j){
   const c={jogo:j,d:null,pronto:false}; c.img=el('img',{alt:`${j.casa.nome} x ${j.fora.nome}`}); vaga(c); c.st=el('p',{className:'st',textContent:'Na fila'});
-  const b=(t,f,cl='')=>{ const x=el('button',{textContent:t,disabled:true,className:cl}); x.onclick=f; return x; };
+  const b=(t,f,cl='')=>{ const x=el('button',{textContent:t,disabled:true,className:cl}); x.onclick=e=>{ if(!cl) c.mexeu=true; return f(e); }; return x; };
   const av=t=>{ if(t) c.st.textContent=t; else situacao(c); };
   c.bts=[b('Outro fundo',async()=>{ await porFundo(c.d,c.d.fundo+1); mostrar(c); }),b('Outro modelo',async()=>{ trocarModelo(c.d); await fundoDoDuelo(c.d); await mostrar(c); situacao(c); }),b('Outro efeito',async()=>{ await porEfeito(c.d,c.d.efeito+1); mostrar(c); }),b('Estilo do nome',()=>{ c.d.nomes=(c.d.nomes+1)%Banner.NOMES.length; mostrar(c); }),b('Baixar',()=>baixar(c.d,[formato],av),'cheio'),b('Os 3 formatos',()=>baixar(c.d,Object.keys(Banner.FORMATOS),av)),b('Ajustar',()=>abrirAjuste(c))];
-  c.palco=el('div',{className:'palcoCard'},c.img); c.no=el('article',{className:'card'},el('h3',{textContent:j.comp}),c.palco,c.st,el('div',{className:'fila'},...c.bts)); cards.push(c); return c;
+  c.palco=el('div',{className:'palcoCard'},c.img); c.fotos=el('div',{className:'trocaFotos',hidden:true}); c.no=el('article',{className:'card'},el('h3',{textContent:j.comp}),c.palco,c.st,c.fotos,el('div',{className:'fila'},...c.bts)); cards.push(c); return c;
 }
 // o Duelo pede um estádio atrás: no fundo comum, abre o Estádio à noite
 const fundoDoDuelo=async e=>{ if(e.modelo==='duelo'&&!e.fundo) await porFundo(e,Banner.FUNDOS.indexOf('Estádio à noite')); };
@@ -78,24 +79,45 @@ async function abrirLista(js,iso,v){
   await Promise.all([0,1,2,3,4,5].map(async()=>{ while(f.length&&v===vez) await f.shift()().catch(()=>0); if(v===vez&&f.length===0) return; })); if(v===vez) await ver();
 }
 async function montar(c,v){
-  const j=c.jogo; c.st.textContent='Buscando as fotos';
+  const j=c.jogo; c.st.textContent='Montando';
   const lado=t=>({time:t,nome:t.nome,cor:t.cor,escudo:null,foto:null,jogador:'',opcoes:[],ajuste:{zoom:1,x:0,y:0}});
   const n={casa:lado(j.casa),fora:lado(j.fora),comp:j.comp,compLogo:null,quando:Fontes.quando(j.data),local:j.local||'',canais:j.canais||(j.local?[j.local]:[]),canaisTexto:(j.canais||[]).join(', '),cliente,destaque:ler('cor','#d3121a'),fundo:0,efeito:0,nomes:NOME_PADRAO,modelo:'confronto',colorido:opcoesDeCor.colorido};
   coresDiferentes(n);
   const [[,est],e1,e2,cl]=await Promise.all([preparar(),Fontes.imagem(j.casa.escudo),Fontes.imagem(j.fora.escudo),Fontes.imagem(j.compLogo)]);
   Object.assign(n,{estadio:est,compLogo:cl}); n.casa.escudo=e1; n.fora.escudo=e2;
-  await Promise.all(['casa','fora'].map(k=>destaque(n[k],true))); if(v!==vez) return;
-  if(!n.casa.foto||!n.fora.foto){ n.modelo='duelo'; await fundoDoDuelo(n); } // sem foto dos dois lados, o banner sai com os escudos
-  c.d=n; await respiro(); await mostrar(c); c.bts.forEach(b=>b.disabled=false); situacao(c);
+  // os escudos saem na hora; quando as fotos chegam, o banner troca sozinho, a não ser que a pessoa já tenha mexido nele
+  n.modelo='duelo'; await fundoDoDuelo(n); c.d=n; c.mexeu=false; await respiro(); await mostrar(c); c.bts.forEach(b=>b.disabled=false); c.buscando=true; situacao(c);
 }
-function situacao(c){ if(c.lista){ const g=c.d.grupos, n=g.reduce((s,x)=>s+x.itens.length,0), t=paginas(c.d,formato).length; c.vira.hidden=t<2; c.st.textContent=n?`${n} ${n===1?'jogo':'jogos'} em ${g.length} ${g.length===1?'campeonato':'campeonatos'}${t>1?`. Imagem ${c.pag+1} de ${t}`:''}`:'Marque pelo menos um jogo.'; return; } const f=['casa','fora'].filter(k=>!c.d[k].foto).map(k=>c.d[k].nome); c.st.textContent=f.length?(c.d.modelo==='duelo'?`Duelo de escudos, porque falta foto de ${f.join(' e ')}. Para usar jogador, toque em Ajustar e envie uma.`:`Sem foto recortada: ${f.join(' e ')}. Toque em Ajustar para enviar uma.`):c.d.modelo==='duelo'?'Duelo de escudos, sem jogador':`${c.d.casa.jogador} e ${c.d.fora.jogador}`; }
+async function fotografar(c,v){ const n=c.d; if(!n) return; await Promise.all(['casa','fora'].map(k=>n[k].foto?0:destaque(n[k],true))); if(v!==vez) return; c.buscando=false;
+  if(n.casa.foto&&n.fora.foto&&!c.mexeu){ n.modelo='confronto'; n.fundo=0; await mostrar(c); } painelFotos(c); situacao(c);
+}
+function situacao(c){ if(c.lista){ const g=c.d.grupos, n=g.reduce((s,x)=>s+x.itens.length,0), t=paginas(c.d,formato).length; c.vira.hidden=t<2; c.st.textContent=n?`${n} ${n===1?'jogo':'jogos'} em ${g.length} ${g.length===1?'campeonato':'campeonatos'}${t>1?`. Imagem ${c.pag+1} de ${t}`:''}`:'Marque pelo menos um jogo.'; return; } if(c.buscando){ c.st.textContent='Buscando as fotos dos jogadores'; return; } const f=['casa','fora'].filter(k=>!c.d[k].foto).map(k=>c.d[k].nome); c.st.textContent=f.length?(c.d.modelo==='duelo'?`Duelo de escudos, porque falta foto de ${f.join(' e ')}. Para usar jogador, toque em Ajustar e envie uma.`:`Sem foto recortada: ${f.join(' e ')}. Toque em Ajustar para enviar uma.`):c.d.modelo==='duelo'?'Duelo de escudos, sem jogador':`${c.d.casa.jogador} e ${c.d.fora.jogador}`; }
 // rapido: para no primeiro destaque com recorte. Senão, junta até 5 opções para trocar.
 async function destaque(L,rapido){
   const tentar=async ds=>{ for(const p of ds){ if(rapido?L.foto:L.opcoes.length>=5) return; if(L.opcoes.some(o=>o.nome===p.nome)) continue;
     let r=null; try{ r=await Fontes.recorte(p.nome,L.time.completo,p.inteiro); }catch(e){ return; } if(!r) continue; L.opcoes.push({nome:p.nome,foto:r.foto});
-    if(!L.foto){ const i=await Fontes.imagem(r.foto); if(i){ L.foto=i; L.jogador=p.nome; } } } };
+    if(!L.foto){ const i=await Fontes.imagem(r.foto); if(i){ L.foto=i; L.jogador=p.nome; L.fotoAtual=r.foto; } } } };
   try{ await tentar(await Fontes.destaques(L.time,3,rapido)); if(!L.foto||!rapido) await tentar(await Fontes.destaques(L.time,rapido?4:7)); }catch(e){} // na lista, até 4 nomes: a chave grátis tem limite por minuto
 }
+// ---------- outra foto: o elenco inteiro, com os destaques antes, e os três tipos de foto ----------
+const TIPOS=[['pose','Pose'],['frente','Frente a frente'],['festa','Comemoração']];
+const doCatalogo=L=>{ if(Fontes.pronto) return []; const n=L.time.completo, k=Object.keys(FOTOS_CORPO).find(c=>Fontes.mesmoClube(n,c)); return k?FOTOS_CORPO[k].map(([nome,a,t=''])=>({nome,foto:SITES.corpo+a+'.png',t})):[]; };
+const fotosDoTipo=(L,lado,t)=>doCatalogo(L).filter(o=>t==='frente'?o.t.includes(lado==='casa'?'d':'e'):t==='festa'?o.t.includes('f'):!o.t);
+const tiposPara=d=>TIPOS.filter(([t])=>t==='pose'||['casa','fora'].every(k=>fotosDoTipo(d[k],k,t).length));
+async function porFoto(L,o){ const i=await Fontes.imagem(o.foto); if(!i) return false; L.foto=i; L.jogador=o.nome; L.fotoAtual=o.foto; L.ajuste={zoom:1,x:0,y:0}; return true; }
+// a próxima foto do time: primeiro as que já temos, depois o resto do elenco, um nome por vez
+async function proximaFoto(c,k){ const L=c.d[k], t=c.d.tipoFoto||'pose', ja=L.fotoAtual;
+  if(t!=='pose'){ const l=fotosDoTipo(L,k,t); let p=l.findIndex(o=>o.foto===ja); for(let n=0;n<l.length;n++){ p=(p+1)%l.length; if(await porFoto(L,l[p])) return l.length>1; } return false; }
+  if(!L.somou){ L.somou=true; fotosDoTipo(L,k,'pose').forEach(o=>{ if(!L.opcoes.some(x=>x.foto===o.foto)) L.opcoes.push(o); }); }
+  let p=L.opcoes.findIndex(o=>o.foto===ja); while(p+1<L.opcoes.length){ p++; if(await porFoto(L,L.opcoes[p])) return true; }
+  if(!L.elenco) try{ L.elenco=await Fontes.destaques(L.time,40); }catch(e){ L.elenco=[]; }
+  while(L.elenco.length){ const e=L.elenco.shift(); if(L.opcoes.some(o=>o.nome===e.nome)) continue; let r=null; try{ r=await Fontes.recorte(e.nome,L.time.completo,e.inteiro); }catch(x){ L.elenco.unshift(e); break; } if(!r) continue; const o={nome:e.nome,foto:r.foto}; L.opcoes.push(o); if(await porFoto(L,o)) return true; }
+  for(const o of L.opcoes) if(o.foto!==ja&&await porFoto(L,o)) return true; return false; }
+function painelFotos(c){ const d=c.d, ts=tiposPara(d), usar=async f=>{ if(c.trocando) return; c.trocando=true; c.mexeu=true; c.fotos.setAttribute('aria-busy','true'); try{ await f(); }finally{ c.trocando=false; c.fotos.removeAttribute('aria-busy'); } };
+  const depois=async()=>{ if(d.casa.foto&&d.fora.foto&&d.modelo==='duelo'){ d.modelo='confronto'; } await mostrar(c); situacao(c); painelFotos(c); };
+  const tipos=ts.length>1?el('div',{className:'fila tipos'},...ts.map(([t,n])=>{ const b=el('button',{textContent:n}); b.setAttribute('aria-pressed',String((d.tipoFoto||'pose')===t)); b.onclick=()=>usar(async()=>{ if((d.tipoFoto||'pose')===t) return; c.st.textContent='Trocando as fotos'; const antes=['casa','fora'].map(k=>({...d[k]})); d.tipoFoto=t; const ok=await Promise.all(['casa','fora'].map(async k=>{ const L=d[k], o=t==='pose'?L.opcoes[0]:null; if(t==='pose') return o?porFoto(L,o):true; L.fotoAtual=null; return (await proximaFoto(c,k),!!L.fotoAtual); })); if(!ok.every(Boolean)){ d.tipoFoto='pose'; ['casa','fora'].forEach((k,i)=>Object.assign(d[k],antes[i])); c.st.textContent='Essas fotos não abriram agora. Voltei para a pose.'; painelFotos(c); return; } await depois(); }); return b; })):null;
+  const outra=k=>{ const b=el('button',{textContent:`Outra foto: ${d[k].nome}`}); b.onclick=()=>usar(async()=>{ c.st.textContent=`Buscando outra foto de ${d[k].nome}`; const ok=await proximaFoto(c,k); await depois(); if(!ok) c.st.textContent=`Não achei outra foto de ${d[k].nome}.`; }); return b; };
+  c.fotos.replaceChildren(...[tipos,el('div',{className:'fila duas'},outra('casa'),outra('fora'))].filter(Boolean)); c.fotos.hidden=false; }
 function coresDiferentes(d){ const n=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), a=n(d.casa.cor), b=n(d.fora.cor);
   if(Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<70) d.fora.cor=Math.max(...b)<70?'#c9ced6':'#1c1c1c'; }
 
@@ -166,7 +188,7 @@ function montarLado(k){ const cx=$(k==='casa'?'ladoCasa':'ladoFora'), L=d[k];
   const mv=el('button',{textContent:'Mover com o dedo'}); mv.dataset.k=k; mv.className='mv'; mv.setAttribute('aria-pressed','false'); mv.onclick=()=>mover(mv.getAttribute('aria-pressed')==='true'?null:k);
   cx.replaceChildren(el('h2',{textContent:L.time.nome}),el('div',{className:'fotos',id:'op_'+k}),el('label',{textContent:'Outro jogador do time'},busca),el('label',{textContent:Fontes.pronto?'Enviar foto já sem fundo (PNG)':'Enviar foto (o fundo sai sozinho)'},arq),el('label',{textContent:'Tamanho'},zoom),el('div',{className:'fila'},mv),el('div',{className:'dois'},el('label',{textContent:'Cor do time'},cor),el('label',{textContent:'Trocar escudo'},esc))); opcoes(k); }
 function opcoes(k){ const c=$('op_'+k); if(!c||!d) return; c.replaceChildren(...d[k].opcoes.map(o=>{ const b=el('button',{},el('img',{src:o.foto,alt:''}),o.nome); b.setAttribute('aria-pressed',String(o.nome===d[k].jogador)); b.onclick=()=>usar(k,o); return b; })); }
-async function usar(k,o){ $('aviso').textContent='Trocando a foto'; const i=await Fontes.imagem(o.foto); if(!i){ $('aviso').textContent='Essa foto não abriu.'; return; } const L=d[k]; L.foto=i; L.jogador=o.nome; L.ajuste={zoom:1,x:0,y:0}; L.zoomEl.value=1; $('aviso').textContent=`Agora com ${o.nome}.`; opcoes(k); pintar(); }
+async function usar(k,o){ $('aviso').textContent='Trocando a foto'; const i=await Fontes.imagem(o.foto); if(!i){ $('aviso').textContent='Essa foto não abriu.'; return; } const L=d[k]; L.foto=i; L.jogador=o.nome; L.fotoAtual=o.foto; L.ajuste={zoom:1,x:0,y:0}; L.zoomEl.value=1; $('aviso').textContent=`Agora com ${o.nome}.`; opcoes(k); pintar(); }
 let movendo=null; function mover(k){ movendo=k; $('palco').classList.toggle('mover',!!k); document.querySelectorAll('.mv').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.k===k))); if(k) $('palco').scrollIntoView({behavior:'smooth',block:'start'}); }
 const dedos=new Map(); $('cv').addEventListener('pointerdown',e=>{ if(movendo){ dedos.set(e.pointerId,[e.clientX,e.clientY]); $('cv').setPointerCapture(e.pointerId); } });
 $('cv').addEventListener('pointermove',e=>{ if(!movendo||!dedos.has(e.pointerId)) return; const a=d[movendo].ajuste, r=$('cv').getBoundingClientRect(), dist=()=>{ const [p,q]=[...dedos.values()]; return Math.hypot(p[0]-q[0],p[1]-q[1]); }, antes=dedos.size>1?dist():0, p=dedos.get(e.pointerId);
@@ -198,7 +220,7 @@ let mTimes=[]; async function carregarTimes(){ const v=$('liga').value; try{ mTi
 $('liga').append(...Fontes.LIGAS.map(([v,t])=>el('option',{value:v,textContent:t}))); $('liga').onchange=carregarTimes; $('mao').ontoggle=()=>{ if($('mao').open&&!mTimes.length) carregarTimes(); };
 $('mGerar').onclick=async()=>{ const c=mTimes[$('mCasa').value], f=mTimes[$('mFora').value]; if(!c||!f) return; const s=$('liga').value;
   const jogo={comp:Fontes.LIGAS.find(l=>l[0]===s)[1],compLogo:await Fontes.logoLiga(s),data:`${$('mData').value||Fontes.hoje()}T${$('mHora').value||'16:00'}:00-03:00`,casa:c,fora:f};
-  const k=novoCard(jogo); $('lista').prepend(k.no); k.no.scrollIntoView(); montar(k,vez); };
+  const k=novoCard(jogo); $('lista').prepend(k.no); k.no.scrollIntoView(); const v=vez; montar(k,v).then(()=>fotografar(k,v)); };
 
 $('mData').value=Fontes.hoje(); if(Fontes.pronto){ $('dias').hidden=$('mao').hidden=true; $('previa').hidden=false; }
 (async()=>{ cliente.telefone=$('cTel').value=ler('telefone',''); cliente.redes=ler('redes',{}); cliente.lugar=ler('lugar',{}); cliente.faixa=ler('faixa',false); await porPatroc(); avisoMarca(); NOMES_REDES.forEach(n=>$('r_'+n).value=cliente.redes[n]||''); const l=ler('logo',null); if(l) await porLogo(l); const q=new URLSearchParams(location.search), dia=/^\d{4}-\d\d-\d\d$/.test(q.get('dia')||'')?q.get('dia'):Fontes.hoje(); cliente.guia=q.has('guia'); // ?dia=AAAA-MM-DD abre outra data; ?guia mostra o lugar da logo e do telefone

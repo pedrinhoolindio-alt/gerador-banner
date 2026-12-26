@@ -82,5 +82,5 @@ const Fontes = (() => {
     const u=t=>t.replace('.','').toUpperCase(); return `${u(p.weekday)} ${p.day}.${u(p.month)} ${+p.hour}H${p.minute==='00'?'':p.minute}`; }
   async function noticias(){ if(PRONTO) return PRONTO.noticias; const j=await json(SITES.noticias);
     return (j.articles||[]).map(a=>({titulo:a.headline,quando:a.published,link:((a.links||{}).web||{}).href||'',fonte:'ESPN Brasil'})).filter(n=>n.titulo&&/^https:\/\//.test(n.link)); }
-  return { pronto:!!PRONTO, noticias, LIGAS, hoje, jogos, times, logoLiga, destaques, recorte, imagem, quando, limpa };
+  return { pronto:!!PRONTO, noticias, LIGAS, hoje, jogos, times, logoLiga, destaques, recorte, imagem, quando, limpa, mesmoClube };
 })();

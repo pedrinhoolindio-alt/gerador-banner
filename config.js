@@ -6,6 +6,7 @@ const SITES = {
   jogos:    'https://site.api.espn.com/apis/site/v2/sports/soccer/',   // jogos, escudos, artilheiros
   noticias: 'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/news?lang=pt&region=br&limit=15',
   recortes: 'https://www.thesportsdb.com/api/v1/json/123/',            // fotos sem fundo ("123" é a chave grátis)
+  corpo:    'https://r2.thesportsdb.com/images/media/player/render/',   // fotos de corpo inteiro (lista em fotos.js)
   recortesPorMinuto: 27,                                              // o plano grátis aceita 30
   ponte:    'https://wsrv.nl/?output=png&url=',                       // só quando a imagem não abre direto
   estadio:  'https://images.unsplash.com/photo-1489944440615-453fc2b6a9a9?w=1900&q=80&fm=jpg', // foto de Mario Klassen
