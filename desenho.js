@@ -54,9 +54,11 @@ async function base(p){ const chave=p.chave&&[p.chave,p.tipo==='filme'&&p.menor?
 const comMarca=(b,p,x)=>{ b.d.cliente&&Object.assign(b.d.cliente,visao(p)); return b.marca?b.marca.desenhar(x):{}; };
 
 // Cena de tela cheia de cada jogo ou filme, sem texto
+// Lutas e NBA: a foto vai só até o peito. Os dois ficam no alto e se apagam antes do título da tela, para o texto cair em fundo limpo.
 async function desenharCena(p){ const pe=p.cena==='pe', [W,H]=pe?[860,1420]:[2080,1000]; if(p.tipo==='filme') return (await artesDoFilme(p.d,true)).arte(W,H); const U=Banner.util, d=await montar(p), cv=novaTela(W,H), c=cv.getContext('2d');
   const F={w:W,h:H,cabeca:pe?{topo:H*.20,alt:H*.165}:{topo:H*.13,alt:H*.235},xE:W*(pe?.30:.415),xD:W*(pe?.70:.615),some:pe?[H*.60,H*.80]:[H*.86,H*1.06],comp:{y:0,h:0},teto:.42,arq:[H*.5,H*.4]}; for(const k of ['casa','fora']) d[k].ajuste={zoom:1,x:0,y:0}; if(d.luzTimes!=null) d.luzTimes=Math.max(d.luzTimes,.45);
-  U.comecar(); U.fundo(c,F,d); if(d.casa.foto&&d.fora.foto){ U.cenaNoJogador(d); U.jogador(c,F,d.casa,'E'); U.jogador(c,F,d.fora,'D'); } else [['casa',F.xE],['fora',F.xD]].forEach(([k,x])=>d[k].escudo&&U.caber(c,d[k].escudo,x,H*(pe?.36:.40),W*(pe?.36:.17),W*(pe?.36:.17))); U.granulado(c,W,H); cv.falta=d.falta; return cv; }
+  if(['casa','fora'].some(k=>d[k].foto&&U.corpoDe(d[k].foto)<2.2)) Object.assign(F,pe?{cabeca:{topo:H*.115,alt:H*.165},some:[H*.32,H*.405],rostoMax:H*.175}:{cabeca:{topo:H*.12,alt:H*.25},some:[H*.38,H*.52],rostoMax:H*.255,...(p.dir?{xE:W*.40,xD:W*.575}:{})});
+  const Fc=U.semEsticar(F,d); U.comecar(); U.fundo(c,F,d); if(d.casa.foto&&d.fora.foto){ U.cenaNoJogador(d); U.jogador(c,Fc,d.casa,'E'); U.jogador(c,Fc,d.fora,'D'); } else [['casa',F.xE],['fora',F.xD]].forEach(([k,x])=>d[k].escudo&&U.caber(c,d[k].escudo,x,H*(pe?.36:.40),W*(pe?.36:.17),W*(pe?.36:.17))); U.granulado(c,W,H); cv.falta=d.falta; return cv; }
 
 // pedido: {tipo, d, chave, formato, pagina} e o que quer de volta: cena, menor:[w,h], q, imagem (tipo do arquivo) ou partes (base, logo e telefone soltos, para arrastar)
 async function atender(p){ if(p.cena){ const cv=await desenharCena(p); return {blob:await paraBlob(cv,p.q),falta:cv.falta}; } const b=await base(p), W=b.cv.width, H=b.cv.height;

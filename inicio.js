@@ -27,5 +27,7 @@ const Inicio=(()=>{ const raiz=$('inicio'); let m=null, a=null, pronto=null, che
   function historia(){ setTimeout(()=>{ if(emCasa()===!passo) return; if(!passo){ passo=true; history.pushState({q:1},''); } else { passo=false; history.back(); } },0); }
   addEventListener('popstate',()=>{ if(!passo) return; passo=false; if(B.classList.contains('folha')) fecharFolha(); else if(a&&a.aberta>=0) a.fechar(); else voltarUm(); setTimeout(historia,60); });
   new MutationObserver(historia).observe(B,{attributes:true,attributeFilter:['data-tela','data-sec','class']});
-  const sair=el('button',{id:'sair',textContent:'Sair',hidden:!window.QuasarAcesso,onclick:async()=>{ sair.disabled=true; await Promise.all([Catalogo.esquecer(),caches.delete('quasar-banners').catch(()=>0)]); await QuasarAcesso.sair(); location.replace('entrar/'); }}); $('topo').append(sair);
+  const sair=el('button',{id:'sair',textContent:'Sair',hidden:!window.QuasarAcesso,onclick:async()=>{ sair.disabled=true; await Promise.all([Catalogo.esquecer(),caches.delete('quasar-banners').catch(()=>0)]); await QuasarAcesso.sair(); location.replace('entrar/'); }});   // só o dono: volta para a tela de escolher entre criar banner e clientes. Quem confere o dono é o servidor, na entrada e na lista de clientes
+  const painel=el('button',{id:'painelDono',textContent:'Painel',title:'Voltar para criar banner ou clientes',hidden:true,onclick:()=>location.assign('entrar/')}); $('topo').append(el('div',{id:'conta'},painel,sair));
+  if(window.QuasarAcesso) liberado().then(()=>{ painel.hidden=(window.quasarCliente||{}).papel!=='dono'; });
   return {montar,chegar,atras,abrir,voltar,contar,get amostra(){ return !!a&&a.aberta>=0; },fecharAmostra:()=>a.fechar(),get mosaico(){ return m; }}; })();

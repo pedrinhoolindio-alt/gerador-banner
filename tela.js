@@ -52,7 +52,7 @@ const pedido=(it,o)=>({tipo:it.tipo,d:it.d,chave:`${it.id}|${it.v}`,pagina:it.pa
 const capa=(it,p=0)=>pedir(`capa|${versao(it)}`,()=>urlDe(pedido(it,{formato:'feed',menor:[720,900],q:.88})),p,it);
 const pecaChave=(it,f)=>`peca|${versao(it)}|${f}${emMov(it)?'|mov':''}`, peca=(it,f,p=5)=>{ const m=emMov(it); return pedir(pecaChave(it,f),()=>urlDe((m?pedidoMov:pedido)(it,{formato:f,q:.95})),p,it); };
 const cenaChave=it=>`cena|${it.id}|${it.tipo==='jogo'?[it.d.fundo,it.d.fundoMeu?1:0,it.d.casa.foto,it.d.fora.foto,it.d.casa.cor,it.d.fora.cor,it.d.colorido,it.d.luzTimes]:it.f?[it.f.limpo,it.f.fundo]:''}|${PE}`;
-const cena=(it,p=3)=>it.tipo==='lista'?Promise.resolve(null):pedir(cenaChave(it),()=>urlDe(pedido(it,{cena:PE?'pe':'larga',q:.85})),p,it);
+const cena=(it,p=3)=>it.tipo==='lista'?Promise.resolve(null):pedir(cenaChave(it),()=>urlDe(pedido(it,{cena:PE?'pe':'larga',dir:!!it.esporte,q:.85})),p,it);
 const vale=(k,it)=>k.startsWith('cena')?k===cenaChave(it):k.startsWith('mini')||k.includes(`|${versao(it)}`);
 function guardarImagem(k,u){ pronto[k]=u; ordem.push(k); while(ordem.length>90){ const v=ordem.shift(), x=pronto[v]; delete pronto[v]; delete ZONAS_DE[x]; if(x) setTimeout(()=>URL.revokeObjectURL(x),4000); } }
 // se o banner mudou enquanto esperava na fila, não vale mais a pena desenhar a versão velha

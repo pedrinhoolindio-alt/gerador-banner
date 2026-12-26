@@ -60,13 +60,15 @@ const Banner = (() => {
       for(const t of ts) if(t[1]>a&&t[0]<=b&&(!m||t[1]-t[0]>m[1]-m[0])) m=t;
       if(!m) break;
       const l=m[1]-m[0], ord=[...larguras].sort((p,q)=>p-q), med=ord[ord.length>>1]||l;
-      if(larguras.length>10 && l>med*1.7){ if(y-topo>=l*.62){ ombro=y; break; } larguras.length=centros.length=0; } // antes disso é fio de cabelo, não ombro
+      if(larguras.length>10 && l>med*1.7){ if(y-topo>=l*.62||(w>h*1.2&&med>w*.14&&y-topo>med*.9)){ ombro=y; break; } larguras.length=centros.length=0; } // antes disso é fio de cabelo, não ombro
       larguras.push(l); centros.push((m[0]+m[1])/2); [a,b]=m;
     }
     const usa=larguras.slice(0,Math.max(4,Math.round(larguras.length*.75)));
     const f=ombro<h?Math.round((ombro-topo)*.65):0, queixo=f?[...larguras.slice(Math.max(0,f-3),f+4)].sort((p,q)=>p-q)[3]||0:0; // largura do rosto embaixo
     const lc=Math.min(Math.max(...usa,1),queixo?queixo*1.4:1e9), hc=lc*1.34; // cabelo volumoso não conta como rosto
     const meio=centros.slice(0,Math.round(centros.length*.7)||1).reduce((s,v)=>s+v,0)/(Math.round(centros.length*.7)||1);
+    // retrato deitado (lutas e NBA): a largura da testa, acima das orelhas, e a distância até o ombro dizem o tamanho do rosto
+    if(recorte&&w>h*1.2&&ombro<h){ const n=ombro-topo, t=larguras.slice(Math.round(n*.16),Math.round(n*.36)).sort((p,q)=>p-q), hr=((t[t.length>>1]||lc)*1.36+n*.80)*.27+h*.28; return img._med={topo:topo/k,alt:Math.max(h*.42,Math.min(h*.64,hr))/k,cx:meio/k,recorte}; }
     const bom=recorte&&ombro<h&&hc>h*.05&&hc<h*.62;
     return img._med={ topo:Math.max(0,topo)/k, alt:(bom?hc:h*.34)/k, cx:(bom?meio:w/2)/k, recorte };
   }
@@ -104,7 +106,12 @@ const Banner = (() => {
     for(let i=0,u=0;i<n;i++,u+=4){ if(d[u+3]<200) continue; const y=Y[i], D=y-b[i], sobra=3, z=Math.min(1,Math.max(0,(Math.abs(D)-1.5)/6)); let v=y+D*forca*z*z*(3-2*z); /* diferença pequena é pele e grão da foto: fica como está */ v=Math.max(lo[i]-sobra,Math.min(hi[i]+sobra,v)); const g=v-y; d[u]+=g; d[u+1]+=g; d[u+2]+=g; } }
 
   // Foto pequena demais: os dois jogadores diminuem juntos, no máximo 16%, para a foto não ser esticada além do que aguenta
-  function semEsticar(F,d){ let k=0; for(const l of [d.casa,d.fora]) if(l.foto) k=Math.max(k,F.cabeca.alt/medir(l.foto).alt); const f=k>2.3?Math.max(.84,2.3/k):1; return f===1?F:{...F,cabeca:{topo:F.cabeca.topo+F.cabeca.alt*(1-f)*.6,alt:F.cabeca.alt*f}}; }
+  // Foto curta (retrato até o peito): os dois crescem e descem juntos, com o mesmo tamanho de rosto, até o corpo chegar na faixa do nome.
+  // Nada é esticado nem inventado: a foto só aumenta por igual e a beira de baixo se apaga no fundo.
+  const corpoDe=i=>{ const m=medir(i); return (alt(i)-m.topo)/m.alt; }; // quantos rostos cabem do cabelo até o fim da foto
+  function descer(F,d){ const fs=['casa','fora'].map(k=>d[k].foto).filter(Boolean); if(!fs.length) return F; const {topo,alt:a}=F.cabeca, base=F.some[1], r=Math.min(...fs.map(corpoDe)); if(topo+a*r>=base-a*.12) return F;
+    const n=Math.max(a,Math.min((base-topo)/r,F.rostoMax||F.w*.46)), t=Math.max(topo,base-n*r); return {...F,cabeca:{topo:t,alt:n},some:[base-n*.62,base],curta:true}; }
+  function semEsticar(F0,d){ const F=descer(F0,d); if(F.curta) return F; let k=0; for(const l of [d.casa,d.fora]) if(l.foto) k=Math.max(k,F.cabeca.alt/medir(l.foto).alt); const f=k>2.3?Math.max(.84,2.3/k):1; return f===1?F:{...F,cabeca:{topo:F.cabeca.topo+F.cabeca.alt*(1-f)*.6,alt:F.cabeca.alt*f}}; }
   function jogador(ctx,F,lado,L){
     const img=lado.foto; if(!img){ if(lado.escudo){ ctx.save(); ctx.globalAlpha=.16; caber(ctx,lado.escudo,L==='E'?F.xE-40:F.xD+40,F.cabeca.topo+F.cabeca.alt*.85,F.cabeca.alt*1.7,F.cabeca.alt*1.7,false); ctx.restore(); } return; }
     // o jogador já tratado fica guardado: trocar fundo, texto ou marca não refaz a foto
@@ -124,7 +131,7 @@ const Banner = (() => {
     const fd=noite(lado.cor); g.addColorStop(0,cor(fd,0)); g.addColorStop(.6,cor(fd,.16)); g.addColorStop(1,cor(fd,.50));
     c.fillStyle=g; c.fillRect(0,0,W,H);
     c.globalCompositeOperation='destination-in'; // some no estádio
-    const fim=Math.min(F.some[1],y+alt(img)*fator-6), ini=Math.min(F.some[0],fim-150);
+    const fim=Math.min(F.some[1],y+alt(img)*fator-6), ini=Math.min(F.some[0],fim-(F.curta?F.cabeca.alt*.5:150));
     g=c.createLinearGradient(0,ini,0,fim); g.addColorStop(0,'#000'); g.addColorStop(.5,'rgba(0,0,0,.72)'); g.addColorStop(1,'rgba(0,0,0,0)');
     c.fillStyle=g; c.fillRect(0,0,W,H);
     const halo=tela(W,H), ch=ctxDe(halo); ch.shadowColor=cor(luz,.75); ch.shadowBlur=F.cabeca.alt*.34; ch.shadowOffsetX=9000+(esq?-1:1)*F.cabeca.alt*.05; ch.drawImage(cv,-9000,0); // halo atrás: separa do estádio
@@ -361,5 +368,5 @@ const Banner = (() => {
     ls.forEach((t,i)=>{ ctx.fillText(t,x,F.canais.y+s*.33); x+=w[i]+gap; });
   }
   return { FORMATOS, FUNDOS, MODELOS, modelosPara, novoFundo, fundoExtra, desenhar, medir, marcarRosto,
-    util:{ tela, ctxDe, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, temCor, cenaNoJogador, contorno, brilho, caber, temCor, granulado, espacoCliente, linhaCanais, quebrar, comecar, halo:()=>{HALO=true;}, zona, rostos, cobre, lugares, chao, semEsticar, noite, sombraDoTexto, acender, viva, funda, acabamento, comFio, brasao, misturar, brilhoDe, medidaDe:limites, marcaSolta, porLogo, porTelefone, seloTel, fechar, semMarca, folga, patrocinadores } };
+    util:{ tela, ctxDe, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, temCor, cenaNoJogador, contorno, brilho, caber, temCor, granulado, espacoCliente, linhaCanais, quebrar, comecar, halo:()=>{HALO=true;}, zona, rostos, cobre, lugares, chao, semEsticar, corpoDe, noite, sombraDoTexto, acender, viva, funda, acabamento, comFio, brasao, misturar, brilhoDe, medidaDe:limites, marcaSolta, porLogo, porTelefone, seloTel, fechar, semMarca, folga, patrocinadores } };
 })();
