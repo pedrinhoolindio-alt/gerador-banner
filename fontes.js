@@ -1,0 +1,78 @@
+// Busca jogos, destaques, recortes e notícias nos sites de config.js.
+const Fontes = (() => {
+  const ESPN=SITES.jogos, TSDB=SITES.recortes, LIGAS=CAMPEONATOS, FUSO='America/Sao_Paulo', PRONTO=window.PRONTO||null;
+  const CORES={palmeiras:'#0b6b3f',flamengo:'#d10f1c',corinthians:'#1c1c1c','sao paulo':'#d7182a',santos:'#1c1c1c',fluminense:'#7a0f2b','vasco da gama':'#1c1c1c',botafogo:'#1c1c1c',gremio:'#0d80bf',internacional:'#d50000',cruzeiro:'#0b3fa8','atletico mg':'#1c1c1c','athletico pr':'#c8102e',bahia:'#0a56b5',vitoria:'#d3121a',fortaleza:'#1f4e9c',ceara:'#1c1c1c','sport recife':'#c8102e','red bull bragantino':'#d50032',coritiba:'#00603a',chapecoense:'#0a7a3f',mirassol:'#e0b400',remo:'#12305f',juventude:'#0a7a3f',goias:'#0a7a3f',
+    'manchester city':'#6caddf','manchester united':'#da291c',liverpool:'#c8102e',arsenal:'#ef0107',chelsea:'#034694','tottenham hotspur':'#22305f','newcastle united':'#1c1c1c','real madrid':'#c9a227',barcelona:'#a50044','atletico madrid':'#cb3524',juventus:'#1c1c1c',internazionale:'#0a5cb0','ac milan':'#fb090b','bayern munich':'#dc052d','borussia dortmund':'#fde100','paris saint germain':'#0a3d7a',benfica:'#e20613','sporting cp':'#0a7a4b','fc porto':'#0a4ea2'};
+  // Nome na ESPN -> nome na TheSportsDB, só onde não batem
+  const APELIDOS={'atletico mg':'atletico mineiro','athletico pr':'athletico paranaense','vasco da gama':'vasco','sport recife':'sport club do recife',internazionale:'inter milan','sporting cp':'sporting','red bull bragantino':'bragantino','wolverhampton wanderers':'wolves','tottenham hotspur':'tottenham'};
+  const limpa=t=>(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const mesmoClube=(a,b)=>{ const c=t=>{ t=limpa(t); return APELIDOS[t]||t; }; a=c(a); b=c(b); if(!a||!b) return false; if(a===b||(a.length>3&&b.includes(a))||(b.length>3&&a.includes(b))) return true;
+    const x=new Set(['fc','cf','sc','ec','club','clube','de','do','da','ac','afc','united','city','real','atletico']); const B=b.split(' '); return a.split(' ').some(p=>p.length>3&&!x.has(p)&&B.includes(p)); };
+  const corTime=(nome,c,c2)=>{ const k=CORES[limpa(nome)]; if(k) return k; const h=v=>/^[0-9a-f]{6}$/i.test(v||'')?'#'+v:null; return h(c)||h(c2)||'#2b5fa8'; };
+
+  const memo={};
+  async function json(url,horas=0){
+    if(memo[url]) return memo[url];
+    try{ const g=JSON.parse(localStorage.getItem('gb2_'+url)); if(g&&Date.now()-g.t<horas*36e5) return g.v; }catch(e){}
+    const p=(async()=>{ const r=await fetch(url); if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })();
+    memo[url]=p; p.catch(()=>delete memo[url]); return p;
+  }
+  const guarda=(url,v)=>{ try{ localStorage.setItem('gb2_'+url,JSON.stringify({t:Date.now(),v})); }catch(e){} };
+  const dia=(d,op)=>new Intl.DateTimeFormat('en-CA',{timeZone:FUSO,year:'numeric',month:'2-digit',day:'2-digit',...op}).format(d);
+  const hoje=()=>dia(new Date());
+
+  function lerTime(t,liga){ return { id:t.id, liga, nome:t.shortDisplayName||t.displayName, completo:t.displayName, cor:corTime(t.displayName,t.color,t.alternateColor), escudo:t.logo||(t.logos&&t.logos[0]&&t.logos[0].href)||'' }; }
+  const lider=c=>(c.leaders||[]).filter(l=>/goal/i.test(l.name)).flatMap(l=>l.leaders||[]).map(l=>({nome:l.athlete&&(l.athlete.displayName||l.athlete.fullName),inteiro:l.athlete&&l.athlete.fullName,gols:l.value})).filter(x=>x.nome);
+
+  const lugar=v=>v&&v.fullName?[v.fullName,v.address&&(v.address.city||'').split(',')[0]].filter(Boolean).join(' · '):'';
+  async function jogos(iso){
+    if(PRONTO) return PRONTO.jogos;
+    const a=iso.replace(/-/g,''), ant=dia(new Date(iso+'T12:00:00Z').getTime()-864e5).replace(/-/g,'');
+    const rs=await Promise.allSettled(LIGAS.map(async([slug,nome])=>{
+      const j=await json(`${ESPN}${slug}/scoreboard?dates=${ant}-${a}`), lg=(j.leagues&&j.leagues[0])||{}, ls=lg.logos||[];
+      const logo=(ls.find(l=>(l.rel||[]).includes('dark'))||ls[0]||{}).href||'';
+      return (j.events||[]).filter(e=>dia(new Date(e.date))===iso).map(e=>{ const c=e.competitions[0].competitors, h=c.find(x=>x.homeAway==='home'), v=c.find(x=>x.homeAway==='away');
+        return { id:e.id, liga:slug, comp:nome, compLogo:logo, data:e.date, local:lugar(e.competitions[0].venue), casa:{...lerTime(h.team,slug),lideres:lider(h)}, fora:{...lerTime(v.team,slug),lideres:lider(v)} }; });
+    }));
+    if(rs.every(r=>r.status==='rejected')) throw new Error('sem resposta');
+    return rs.flatMap(r=>r.status==='fulfilled'?r.value:[]);
+  }
+  async function times(slug){ const j=await json(`${ESPN}${slug}/teams`); const l=j.sports[0].leagues[0]; return l.teams.map(t=>lerTime(t.team,slug)); }
+  async function logoLiga(slug){ try{ const j=await json(`${ESPN}${slug}/scoreboard`); const ls=(j.leagues[0].logos)||[]; return (ls.find(l=>(l.rel||[]).includes('dark'))||ls[0]||{}).href||''; }catch(e){ return ''; } }
+
+  // Destaques: quem mais fez gols na temporada, segundo a ESPN
+  async function destaques(time,quantos=6,rapido=false){
+    if(rapido&&(time.lideres||[]).length) return time.lideres.slice(0,quantos);
+    const nomes=new Map(); (time.lideres||[]).forEach(l=>nomes.set(limpa(l.nome),{nome:l.nome,inteiro:l.inteiro,gols:l.gols||0,pos:'F'}));
+    if(PRONTO) return [...nomes.values()];
+    for(const lg of /^(bra|conmebol|fifa\.cwc)/.test(time.liga)&&time.liga!=='bra.2'?[...new Set(['bra.1',time.liga])]:[time.liga]) try{ const j=await json(`${ESPN}${lg}/teams/${time.id}/roster`), antes=nomes.size;
+      (j.athletes||[]).flatMap(a=>a.items||[a]).forEach(a=>{ const cs=((a.statistics||{}).splits||{}).categories||[]; const v=n=>{ for(const c of cs) for(const s of c.stats||[]) if(s.name===n) return s.value||0; return 0; };
+        const k=limpa(a.displayName), x=nomes.get(k); const o={nome:a.displayName,inteiro:a.fullName,gols:Math.max(v('totalGoals'),x?x.gols:0),pos:(a.position||{}).abbreviation||'',jogos:v('appearances')}; nomes.set(k,o); }); if(nomes.size>antes) break; }catch(e){}
+    const peso=p=>({F:3,M:2,D:1}[p]||0);
+    return [...nomes.values()].sort((a,b)=>b.gols-a.gols||peso(b.pos)-peso(a.pos)||(b.jogos||0)-(a.jogos||0)).slice(0,quantos);
+  }
+  // Recorte do jogador, só quando o clube confere (evita homônimo)
+  // A chave grátis aceita 30 buscas por minuto: fila para não estourar
+  let fila=Promise.resolve(); const horas=[];
+  const vaga=()=>fila=fila.then(async()=>{ while(horas.length&&Date.now()-horas[0]>61e3) horas.shift(); if(horas.length>=SITES.recortesPorMinuto) await new Promise(r=>setTimeout(r,61e3-(Date.now()-horas[0]))); horas.push(Date.now()); });
+  const guardado=(url,h)=>{ try{ const g=JSON.parse(localStorage.getItem('gb2_'+url)); return g&&Date.now()-g.t<h*36e5; }catch(e){ return false; } };
+  async function recorte(nome,clube,inteiro){
+    if(PRONTO){ const k=limpa(nome), a=Object.keys(PRONTO.fotos).find(n=>limpa(n)===k||limpa(n).includes(k)); return a?{nome:a,clube,foto:PRONTO.fotos[a]}:null; }
+    const especial=NOMES_DE_BUSCA[limpa(nome)+'|'+limpa(clube)]; if(especial) inteiro=especial;
+    for(const n of [...new Set([inteiro,nome].filter(Boolean))]){
+      const url=`${TSDB}searchplayers.php?p=${encodeURIComponent(n)}`; let j; try{ if(!memo[url]&&!guardado(url,168)) await vaga(); j=await json(url,168); }catch(e){ if(/429/.test(e.message)) throw e; continue; }
+      const ps=(j.player||[]).filter(p=>(!p.strSport||p.strSport==='Soccer')); guarda(url,{player:ps.map(({strPlayer,strTeam,strCutout,strRender,strSport})=>({strPlayer,strTeam,strCutout,strRender,strSport}))});
+      const p=ps.find(p=>(p.strCutout||p.strRender)&&(!clube||mesmoClube(clube,p.strTeam)));
+      if(p) return { nome:p.strPlayer, clube:p.strTeam, foto:p.strCutout||p.strRender, acao:p.strCutout?p.strRender:'' };
+    }
+    return null;
+  }
+  const carregar=(src,cors=true)=>new Promise(ok=>{ const i=new Image(); if(cors) i.crossOrigin='anonymous'; i.onload=()=>ok(i); i.onerror=()=>ok(null); i.src=src; });
+  async function imagem(url){ if(!url) return null; if(/^(blob|data):|^[^:]+$/.test(url)) return carregar(url,false);
+    return (await carregar(url+(url.includes('?')?'&':'?')+'cors=1')) || carregar(SITES.ponte+encodeURIComponent(url.replace(/^https?:\/\//,''))); }
+  function quando(iso){ const p=Object.fromEntries(new Intl.DateTimeFormat('pt-BR',{timeZone:FUSO,weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date(iso)).map(x=>[x.type,x.value]));
+    const u=t=>t.replace('.','').toUpperCase(); return `${u(p.weekday)} ${p.day}.${u(p.month)} ${p.hour}H${p.minute==='00'?'':p.minute}`; }
+  async function noticias(){ if(PRONTO) return PRONTO.noticias; const j=await json(SITES.noticias);
+    return (j.articles||[]).map(a=>({titulo:a.headline,quando:a.published,link:((a.links||{}).web||{}).href||'',fonte:'ESPN Brasil'})).filter(n=>n.titulo&&/^https:\/\//.test(n.link)); }
+  return { pronto:!!PRONTO, noticias, LIGAS, hoje, jogos, times, logoLiga, destaques, recorte, imagem, quando, limpa };
+})();

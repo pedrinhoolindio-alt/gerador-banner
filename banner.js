@@ -1,0 +1,230 @@
+// Desenha o banner "confronto" em camadas, sempre com o mesmo layout.
+// Nada aqui é gerado por IA: fotos, escudos e textos entram como são.
+const Banner = (() => {
+  const FORMATOS = {
+    story: { w:1080, h:1920, nome:'Story',
+      comp:{y:108,h:215}, cabeca:{topo:312,alt:384}, xE:312, xD:782, some:[1000,1240],
+      escudo:{y:1042,h:404,dx:216}, data:{y:1300,s:47}, nome1:1392, nomeS:100, entre:90,
+      canais:{y:1580,s:36}, cliente:{y:1738,h:132,s:52}, teto:0.40, arq:[1030,520] },
+    feed: { w:1080, h:1350, nome:'Feed',
+      comp:{y:40,h:140}, cabeca:{topo:138,alt:282}, xE:308, xD:782, some:[690,905],
+      escudo:{y:745,h:304,dx:172}, data:{y:938,s:38}, nome1:1012, nomeS:82, entre:74,
+      canais:{y:1160,s:29}, cliente:{y:1263,h:92,s:42}, teto:0.42, arq:[700,440] },
+    quadrado: { w:1080, h:1080, nome:'Quadrado',
+      comp:{y:26,h:112}, cabeca:{topo:88,alt:240}, xE:292, xD:798, some:[540,742],
+      escudo:{y:588,h:232,dx:146}, data:{y:738,s:32}, nome1:799, nomeS:67, entre:60,
+      canais:{y:919,s:24}, cliente:{y:1002,h:74,s:35}, teto:0.42, arq:[540,360] },
+  };
+  const FONTE = 'Archivo, "Archivo Black", Arial, sans-serif';
+
+  const tela = (w,h) => { const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w)); c.height=Math.max(1,Math.round(h)); return c; };
+  const ctxDe = c => { const x=c.getContext('2d',{willReadFrequently:true}); x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high'; return x; };
+  const larg = i => i.naturalWidth||i.width, alt = i => i.naturalHeight||i.height;
+  const rgb = hex => { const n=parseInt((hex||'#888888').replace('#',''),16); return [n>>16&255,n>>8&255,n&255]; };
+  const cor = (hex,a) => `rgba(${rgb(hex).join(',')},${a})`;
+
+  // Clareia cores muito escuras só para a luz do fundo aparecer (preto vira cinza)
+  function corDeLuz(hex){
+    let [r,g,b]=rgb(hex); const m=Math.max(r,g,b);
+    if(m<40) return '#7d828c';
+    if(m<130){ const k=130/m; r*=k; g*=k; b*=k; }
+    return '#'+[r,g,b].map(v=>Math.min(255,Math.round(v)).toString(16).padStart(2,'0')).join('');
+  }
+
+  // ---------- texto com espaçamento controlado ----------
+  const fonte = (c,peso,s) => { c.font=`${peso} expanded ${s}px ${FONTE}`; };
+  function larguraTexto(c,t,esp){ return c.measureText(t).width + esp*Math.max(0,[...t].length-1); }
+  function escrever(c,t,x,y,esp){
+    let ant=''; [...t].forEach((ch,i)=>{ c.fillText(ch, x+c.measureText(ant+ch).width-c.measureText(ch).width+esp*i, y); ant+=ch; });
+  }
+  function linha(c,t,cx,y,{peso,s,esp=0,max=960,fill='#f3f3f1',minimo=14}){
+    let e; for(;;){ fonte(c,peso,s); e=s*esp; if(larguraTexto(c,t,e)<=max||s<=minimo) break; s-=1; }
+    c.fillStyle=fill; c.textAlign='left'; c.textBaseline='alphabetic';
+    escrever(c,t,cx-larguraTexto(c,t,e)/2,y+s*0.343,e); return s;
+  }
+
+  // ---------- jogador ----------
+  // Acha a cabeça pelo contorno do recorte, para os dois ficarem do mesmo tamanho.
+  function medir(img){
+    if(img._med) return img._med;
+    const k=Math.min(1,320/Math.max(larg(img),alt(img))), w=Math.max(1,Math.round(larg(img)*k)), h=Math.max(1,Math.round(alt(img)*k));
+    const c=ctxDe(tela(w,h)); c.drawImage(img,0,0,w,h);
+    let d; try{ d=c.getImageData(0,0,w,h).data; }catch(e){ return img._med={topo:0,alt:alt(img)*.36,cx:larg(img)/2,recorte:false}; }
+    let vazio=0; for(let i=3;i<d.length;i+=4) if(d[i]<20) vazio++;
+    const recorte=vazio/(w*h)>0.04;
+    const op=(x,y)=>d[(y*w+x)*4+3]>120;
+    let topo=-1; for(let y=0;y<h&&topo<0;y++){ let n=0; for(let x=0;x<w;x++) if(op(x,y)) n++; if(n>=3) topo=y; }
+    const larguras=[], centros=[]; let a=0,b=w-1,ombro=h;
+    for(let y=Math.max(0,topo);y<h;y++){
+      let m=null; for(let x=0;x<w;x++) if(op(x,y)){ const i=x; while(x<w&&op(x,y)) x++; if(x>a&&i<=b&&(!m||x-i>m[1]-m[0])) m=[i,x]; }
+      if(!m) break;
+      const l=m[1]-m[0], ord=[...larguras].sort((p,q)=>p-q), med=ord[ord.length>>1]||l;
+      if(larguras.length>10 && l>med*1.7){ ombro=y; break; }
+      larguras.push(l); centros.push((m[0]+m[1])/2); [a,b]=m;
+    }
+    const usa=larguras.slice(0,Math.max(4,Math.round(larguras.length*.75)));
+    const lc=Math.max(...usa,1), hc=lc*1.34;
+    const meio=centros.slice(0,Math.round(centros.length*.7)||1).reduce((s,v)=>s+v,0)/(Math.round(centros.length*.7)||1);
+    const bom=recorte&&ombro<h&&hc>h*.05&&hc<h*.62;
+    return img._med={ topo:Math.max(0,topo)/k, alt:(bom?hc:h*.34)/k, cx:(bom?meio:w/2)/k, recorte };
+  }
+
+  // Nitidez leve (as fontes gratuitas têm 500 px) e contraste de estúdio. Não muda rosto nem corpo.
+  function tratar(cv){
+    const c=ctxDe(cv), {width:w,height:h}=cv; let im; try{ im=c.getImageData(0,0,w,h); }catch(e){ return; }
+    const p=ctxDe(tela(w/4,h/4)); p.drawImage(cv,0,0,w/4,h/4);
+    const q=ctxDe(tela(w,h)); q.drawImage(p.canvas,0,0,w,h);
+    const s=im.data, b=q.getImageData(0,0,w,h).data;
+    for(let i=0;i<s.length;i+=4){ if(!s[i+3]) continue;
+      const cheio=b[i+3]>250&&s[i+3]>250, y=.3*s[i]+.59*s[i+1]+.11*s[i+2];
+      for(let j=0;j<3;j++){ let v=s[i+j]; if(cheio) v+=(v-b[i+j])*.42; v=v*.88+y*.12; const n=Math.max(0,Math.min(1,v/255)); v=255*(n+(n*n*(3-2*n)-n)*.55); s[i+j]=v*.97; } }
+    c.putImageData(im,0,0);
+  }
+
+  function jogador(ctx,F,lado,L){
+    const img=lado.foto; if(!img){ if(lado.escudo){ ctx.save(); ctx.globalAlpha=.16; caber(ctx,lado.escudo,L==='E'?F.xE-40:F.xD+40,F.cabeca.topo+F.cabeca.alt*.85,F.cabeca.alt*1.7,F.cabeca.alt*1.7,false); ctx.restore(); } return; }
+    const m=medir(img), aj=lado.ajuste||{}, esq=L==='E';
+    const fator=F.cabeca.alt/m.alt*(aj.zoom||1), W=F.w, H=F.h;
+    const x=(esq?F.xE:F.xD)-m.cx*fator+(aj.x||0)*W/100, y=F.cabeca.topo-m.topo*fator+(aj.y||0)*H/100;
+    const cv=tela(W,H), c=ctxDe(cv);
+    c.drawImage(img,x,y,larg(img)*fator,alt(img)*fator); tratar(cv);
+    const luz=corDeLuz(lado.cor); c.globalCompositeOperation='source-atop';
+    let g=c.createLinearGradient(esq?0:W,0,esq?W*.5:W*.5,0); // luz lateral na cor do time
+    g.addColorStop(0,cor(luz,.42)); g.addColorStop(.45,cor(luz,.08)); g.addColorStop(1,cor(luz,0));
+    c.globalAlpha=.8; c.fillStyle=g; c.fillRect(0,F.cabeca.topo+F.cabeca.alt,W,H); c.globalAlpha=1;
+    g=c.createLinearGradient(0,F.cabeca.topo+F.cabeca.alt*1.15,0,F.some[1]); // escurece para baixo
+    g.addColorStop(0,'rgba(6,8,11,0)'); g.addColorStop(.6,'rgba(6,8,11,.34)'); g.addColorStop(1,'rgba(6,8,11,.85)');
+    c.fillStyle=g; c.fillRect(0,0,W,H);
+    c.globalCompositeOperation='destination-in'; // some no estádio
+    const fim=Math.min(F.some[1],y+alt(img)*fator-6), ini=Math.min(F.some[0],fim-150);
+    g=c.createLinearGradient(0,ini,0,fim); g.addColorStop(0,'#000'); g.addColorStop(.5,'rgba(0,0,0,.72)'); g.addColorStop(1,'rgba(0,0,0,0)');
+    c.fillStyle=g; c.fillRect(0,0,W,H);
+    ctx.save(); ctx.shadowColor='rgba(0,0,0,.6)'; ctx.shadowBlur=46; ctx.shadowOffsetX=esq?10:-10; ctx.drawImage(cv,0,0); ctx.restore();
+  }
+
+  // ---------- fundo ----------
+  const cinzas=new Map();
+  function estadioCinza(img){
+    if(cinzas.has(img)) return cinzas.get(img);
+    const cv=tela(larg(img),alt(img)), c=ctxDe(cv); c.drawImage(img,0,0);
+    try{ const im=c.getImageData(0,0,cv.width,cv.height), d=im.data;
+      for(let i=0;i<d.length;i+=4){ const v=.34*d[i]+.36*d[i+1]+.3*d[i+2], n=v/255; d[i]=d[i+1]=d[i+2]=255*Math.pow(n,1.25); }
+      c.putImageData(im,0,0); }catch(e){}
+    cinzas.set(img,cv); return cv;
+  }
+  function pedaco(ctx,src,[sx,sy,sw,sh],[x,y,w,h],alfa,[t,b]){
+    const cv=tela(w,h), c=ctxDe(cv), A=src.width, B=src.height; c.drawImage(src,sx*A,sy*B,sw*A,sh*B,0,0,w,h);
+    c.globalCompositeOperation='destination-in'; const g=c.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,`rgba(0,0,0,${t?0:1})`); if(t) g.addColorStop(t,'#000'); g.addColorStop(1-b,'#000'); g.addColorStop(1,'rgba(0,0,0,0)');
+    c.fillStyle=g; c.fillRect(0,0,w,h); ctx.globalAlpha=alfa; ctx.drawImage(cv,x,y); ctx.globalAlpha=1;
+  }
+  function brilho(ctx,x,y,r,hex,a,W,H,sy=1){
+    ctx.save(); ctx.translate(x,y); ctx.scale(1,sy); const g=ctx.createRadialGradient(0,0,0,0,0,r);
+    g.addColorStop(0,cor(hex,a)); g.addColorStop(.45,cor(hex,a*.5)); g.addColorStop(1,cor(hex,0));
+    ctx.fillStyle=g; ctx.fillRect(-r,-r,2*r,2*r); ctx.restore();
+  }
+  // Seis fundos. Só o fundo muda: jogadores, escudos e textos ficam no mesmo lugar.
+  const FUNDOS=['Estádio','Refletores','Diagonal','Raios','Pontos','Arquibancada'], EXTRAS=[];
+  // Fundo novo: acrescente uma foto em SITES.fundosExtras (config.js). Ela entra na fila do botão "Outro fundo".
+  const novoFundo=(nome,img)=>{ if(img){ FUNDOS.push(nome); EXTRAS.push(img); } };
+  function feixe(ctx,x,y,ang,comp,abre,hex,a){ ctx.save(); ctx.translate(x,y); ctx.rotate(ang); const g=ctx.createLinearGradient(0,0,0,comp); g.addColorStop(0,cor(hex,a)); g.addColorStop(.5,cor(hex,a*.32)); g.addColorStop(1,cor(hex,0));
+    ctx.fillStyle=g; for(const k of [1,.62,.3]){ ctx.globalAlpha=.42; ctx.beginPath(); ctx.moveTo(-5,0); ctx.lineTo(5,0); ctx.lineTo(abre*k,comp); ctx.lineTo(-abre*k,comp); ctx.fill(); } ctx.restore(); }
+  function fumaca(ctx,W,H,y,alt_,a,semente){ const n=ctxDe(tela(18,10)), im=n.createImageData(18,10); let s=semente; for(let i=0;i<im.data.length;i+=4){ s=(s*16807)%2147483647; const v=90+s%150; im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=(s>>8)%256; } n.putImageData(im,0,0);
+    const m=ctxDe(tela(144,80)); m.drawImage(n.canvas,0,0,144,80); pedaco(ctx,m.canvas,[.05,.05,.9,.9],[0,y,W,alt_],a,[.4,.45]); }
+  function fundo(ctx,F,d){
+    const W=F.w,H=F.h,n=(d.fundo||0)%FUNDOS.length,E=corDeLuz(d.casa.cor),D=corDeLuz(d.fora.cor),cy=F.cabeca.topo+F.cabeca.alt*.8; let g;
+    ctx.fillStyle='#07090c'; ctx.fillRect(0,0,W,H);
+    const e=d.estadio&&estadioCinza(d.estadio), lados=f=>{ [[E,0],[D,1]].forEach(([c,k])=>{ ctx.save(); ctx.beginPath(); ctx.rect(k?W/2:0,0,W/2,H); ctx.clip(); f(c,k); ctx.restore(); }); };
+    if(n===0&&e){ pedaco(ctx,e,[.25,0,.5,.44],[0,0,W,H*F.teto],.62,[0,.5]); pedaco(ctx,e,[.02,.42,.5,.40],[0,F.arq[0],W,F.arq[1]],.62,[.25,.45]); }
+    if(n===1){ if(e) pedaco(ctx,e,[.02,.42,.5,.40],[0,F.arq[0],W,F.arq[1]],.5,[.25,.45]);
+      fumaca(ctx,W,H,F.cabeca.topo,F.some[1]-F.cabeca.topo,.30,11); ctx.globalCompositeOperation='screen';
+      for(let i=0;i<6;i++){ const x=W*(.04+.184*i), k=(x-W/2)/W; feixe(ctx,x,H*.012,k*.75,H*.66,W*.115,'#dfe8f2',.62); brilho(ctx,x,H*.012,W*.075,'#ffffff',.95,W,H); } ctx.globalCompositeOperation='source-over'; }
+    if(n===2){ const x1=W*.60,x2=W*.40; [[E,[[0,0],[x1,0],[x2,H],[0,H]],0],[D,[[W,0],[x1,0],[x2,H],[W,H]],W]].forEach(([c,p,x])=>{ ctx.save(); ctx.beginPath(); p.forEach(q=>ctx.lineTo(...q)); ctx.clip(); g=ctx.createLinearGradient(x,H*.1,W/2,H*.75); g.addColorStop(0,cor(c,.86)); g.addColorStop(1,cor(c,.22)); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+        ctx.strokeStyle='rgba(0,0,0,.20)'; ctx.lineWidth=W*.012; for(let i=-20;i<60;i++){ ctx.beginPath(); ctx.moveTo(i*W*.045+W*.1,0); ctx.lineTo(i*W*.045-W*.1*(H/W),H); ctx.stroke(); } ctx.restore(); });
+      ctx.save(); ctx.shadowColor='#fff'; ctx.shadowBlur=30; ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(x1,-10); ctx.lineTo(x2,H+10); ctx.stroke(); ctx.restore(); }
+    if(n===3) lados((c)=>{ ctx.fillStyle=cor(c,.30); ctx.fillRect(0,0,W,H); ctx.fillStyle=cor(c,.55); for(let i=0;i<36;i+=2){ const a=i*Math.PI/18; ctx.beginPath(); ctx.moveTo(W/2,cy); ctx.arc(W/2,cy,H*1.2,a,a+Math.PI/18); ctx.fill(); } });
+    if(n===4) lados((c,k)=>{ g=ctx.createLinearGradient(k?W:0,0,W/2,0); g.addColorStop(0,cor(c,.62)); g.addColorStop(1,cor(c,.10)); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); ctx.fillStyle='rgba(4,5,8,.55)'; const q=W/38;
+        for(let l=0;l*q*.87<H;l++) for(let x=(l%2)*q/2;x<W+q;x+=q){ const p=Math.abs(x-W/2)/(W/2); ctx.beginPath(); ctx.arc(x,l*q*.87,q*(.50-.34*p),0,7); ctx.fill(); } });
+    if(n===5&&e){ pedaco(ctx,e,[.62,.50,.30,.42],[0,0,W,H*.8],.75,[0,.4]); lados((c)=>{ ctx.globalCompositeOperation='multiply'; ctx.fillStyle=cor(c,.75); ctx.fillRect(0,0,W,H); }); }
+    if(n>5){ const i=estadioCinza(EXTRAS[n-6]), k=Math.max(W/i.width,H*.86/i.height), w=W/k/i.width, h=H*.86/k/i.height; pedaco(ctx,i,[(1-w)/2,(1-h)*.22,w,h],[0,0,W,H*.86],.95,[0,.35]); // corta para caber, guardando a parte de cima
+      ctx.globalCompositeOperation='multiply'; const t=ctx.createLinearGradient(0,0,W,0); t.addColorStop(0,cor(E,1)); t.addColorStop(.40,'#d8d8d8'); t.addColorStop(.60,'#d8d8d8'); t.addColorStop(1,cor(D,1)); ctx.fillStyle=t; ctx.fillRect(0,0,W,H); ctx.globalCompositeOperation='source-over'; }
+    g=ctx.createLinearGradient(0,0,0,H*F.teto); g.addColorStop(0,`rgba(5,6,9,${n===1?0:.25})`); g.addColorStop(1,`rgba(5,6,9,${[.72,.25,.15,.35,.3,.4][n]??.5})`); ctx.fillStyle=g; ctx.fillRect(0,0,W,H*F.teto+1); ctx.fillStyle=`rgba(5,6,9,${[0,0,.15,.35,.3,.3][n]??.08})`; ctx.fillRect(0,H*F.teto,W,H);
+    ctx.globalCompositeOperation='screen';
+    brilho(ctx,W*.5,cy,W*.46,'#aab4c0',n===2?.10:.20,W,H,1.25);
+    [[F.xE,E],[F.xD,D]].forEach(([x,c])=>{ brilho(ctx,x,F.cabeca.topo+F.cabeca.alt*.35,F.cabeca.alt*1.05,'#c3ccd6',n===0||n===5?.30:.18,W,H); });
+    const a=[.80,.70,.35,.45,.40,.55][n]??.75; brilho(ctx,-W*.04,F.some[0]*1.04,W*.74,E,a,W,H); brilho(ctx,W*1.04,F.some[0]*1.04,W*.74,D,a,W,H);
+    ctx.globalCompositeOperation='source-over';
+  }
+  function frente(ctx,F,d){ // névoa colorida por cima da base dos jogadores + base escura para o texto
+    const W=F.w,H=F.h,E=corDeLuz(d.casa.cor),D=corDeLuz(d.fora.cor);
+    ctx.globalCompositeOperation='multiply'; let g=ctx.createLinearGradient(0,0,W,0);
+    g.addColorStop(0,cor(E,1)); g.addColorStop(.42,'#cfcfcf'); g.addColorStop(.58,'#cfcfcf'); g.addColorStop(1,cor(D,1));
+    const m=tela(W,H),c=ctxDe(m); c.fillStyle=g; c.fillRect(0,0,W,H); c.globalCompositeOperation='destination-in';
+    const v=c.createLinearGradient(0,F.some[0]-F.cabeca.alt*.55,0,F.some[1]); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,.8)'); c.fillStyle=v; c.fillRect(0,0,W,H);
+    ctx.drawImage(m,0,0); ctx.globalCompositeOperation='source-over';
+    g=ctx.createLinearGradient(0,F.some[0],0,H); g.addColorStop(0,'rgba(6,7,10,0)'); g.addColorStop(.34,'rgba(6,7,10,.50)'); g.addColorStop(.72,'rgba(6,7,10,.86)'); g.addColorStop(1,'rgba(6,7,10,.97)');
+    ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  }
+
+  // Escudo e logo entram como vieram da fonte: sem recolorir nem deformar.
+  function caber(ctx,img,cx,cy,mw,mh,sombra=true){
+    const b=limites(img), k=Math.min(mw/b.w,mh/b.h), w=b.w*k, h=b.h*k; ctx.save();
+    if(sombra){ ctx.shadowColor='rgba(0,0,0,.75)'; ctx.shadowBlur=40; ctx.shadowOffsetY=12; ctx.drawImage(img,b.x,b.y,b.w,b.h,cx-w/2,cy-h/2,w,h); ctx.shadowColor='rgba(255,255,255,.75)'; ctx.shadowBlur=7; ctx.shadowOffsetY=0; }
+    ctx.drawImage(img,b.x,b.y,b.w,b.h,cx-w/2,cy-h/2,w,h); ctx.restore();
+  }
+  function limites(img){ // ignora a margem transparente do arquivo
+    if(img._lim) return img._lim; const A=larg(img),B=alt(img),k=Math.min(1,200/Math.max(A,B)),w=Math.round(A*k),h=Math.round(B*k);
+    const cheio={x:0,y:0,w:A,h:B}; try{ const c=ctxDe(tela(w,h)); c.drawImage(img,0,0,w,h); const d=c.getImageData(0,0,w,h).data;
+      let x0=w,y0=h,x1=0,y1=0; for(let y=0;y<h;y++)for(let x=0;x<w;x++) if(d[(y*w+x)*4+3]>24){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+      if(x1<=x0) return img._lim=cheio; x0=Math.max(0,x0-1); y0=Math.max(0,y0-1);
+      return img._lim={x:x0/k,y:y0/k,w:Math.min(A-x0/k,(x1-x0+2)/k),h:Math.min(B-y0/k,(y1-y0+2)/k)}; }catch(e){ return cheio; }
+  }
+
+  let ruido=null;
+  function granulado(ctx,W,H){
+    if(!ruido){ ruido=tela(256,256); const c=ctxDe(ruido), im=c.createImageData(256,256); let s=7;
+      for(let i=0;i<im.data.length;i+=4){ s=(s*16807)%2147483647; const v=s%256; im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; } c.putImageData(im,0,0); }
+    ctx.save(); ctx.globalCompositeOperation='overlay'; ctx.globalAlpha=.13; ctx.fillStyle=ctx.createPattern(ruido,'repeat'); ctx.fillRect(0,0,W,H); ctx.restore();
+  }
+
+  // Cada modelo diz que fotos precisa. O jogo só oferece os modelos que as fotos permitem.
+  const MODELOS=[{id:'confronto',nome:'Confronto',precisa:{rosto:1},desenhar:confronto}];
+  const temFotos=(m,d)=>['casa','fora'].every(k=>Object.entries(m.precisa).every(([t,n])=>t==='rosto'?!!d[k].foto||m.id==='confronto':((d[k].fotos||{})[t]||[]).length>=n));
+  const modelosPara=d=>MODELOS.filter(m=>temFotos(m,d));
+  const desenhar=(cv,d,formato)=>{ const l=modelosPara(d); return (l.find(m=>m.id===d.modelo)||l[0]).desenhar(cv,d,formato); };
+  function confronto(cv,d,formato){
+    const F=FORMATOS[formato], W=F.w, H=F.h, dest=d.destaque||'#d3121a'; cv.width=W; cv.height=H;
+    const ctx=ctxDe(cv); fundo(ctx,F,d);
+    jogador(ctx,F,d.casa,'E'); jogador(ctx,F,d.fora,'D'); frente(ctx,F,d); Banner.aplicarEfeito(ctx,F,d);
+    if(d.compLogo) caber(ctx,d.compLogo,W/2,F.comp.y+F.comp.h/2,W*.24,F.comp.h);
+    else if(d.comp){ const p=quebrar(d.comp.toUpperCase()), s=Math.round(F.comp.h*.235); p.forEach((t,i)=>linha(ctx,t,W/2,F.comp.y+F.comp.h*.45+(i-(p.length-1)/2)*s*1.05,{peso:800,s,esp:-.02,max:W*.5})); }
+    [['casa',-1],['fora',1]].forEach(([k,s])=>{ if(d[k].escudo) caber(ctx,d[k].escudo,W/2+s*F.escudo.dx,F.escudo.y,F.escudo.h*1.04,F.escudo.h); });
+    linha(ctx,d.quando||'',W/2,F.data.y,{peso:500,s:F.data.s,esp:.015,max:W*.8,fill:'#d9dad9'});
+    const n1=(d.casa.nome||'').toUpperCase(), n2=(d.fora.nome||'').toUpperCase(); let s=F.nomeS;
+    for(;s>30;s--){ fonte(ctx,900,s); if(Math.max(larguraTexto(ctx,n1,-s*.035),larguraTexto(ctx,'X '+n2,-s*.035))<=W*.86) break; }
+    linha(ctx,n1,W/2,F.nome1,{peso:900,s,esp:-.035,max:W});
+    fonte(ctx,900,s); const e=-s*.035, tot=larguraTexto(ctx,'X '+n2,e), x0=W/2-tot/2, y2=F.nome1+Math.max(F.entre*s/F.nomeS,s*.86), pre=larguraTexto(ctx,'X ',e)+e;
+    ctx.fillStyle=dest; ctx.fillText('X',x0,y2+s*.343); ctx.fillStyle='#f3f3f1'; escrever(ctx,n2,x0+pre,y2+s*.343,e);
+    const canais=(d.canais||[]).filter(Boolean); if(canais.length) linhaCanais(ctx,canais,F);
+    const g=ctx.createRadialGradient(W/2,H*.48,Math.min(W,H)*.45,W/2,H*.5,Math.max(W,H)*.72); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.42)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    granulado(ctx,W,H); espacoCliente(ctx,F,d.cliente||{}); return cv; // a marca do cliente fica por cima, com a cor exata
+  }
+  // Espaço do cliente: só logo e telefone. Vazio, não aparece nada. "guia" mostra o lugar no exemplo.
+  function espacoCliente(ctx,F,c){
+    const W=F.w,{y,h,s}=F.cliente,tel=c.telefone||(c.guia?'(00) 00000-0000':''),lg=c.logo||null,vao=h*.42; if(!tel&&!lg&&!c.guia) return;
+    let lw=0,lh=h; if(lg){ const b=limites(lg),k=Math.min(W*.42/b.w,h/b.h); lw=b.w*k; lh=b.h*k; } else if(c.guia) lw=h*2;
+    fonte(ctx,700,s); const tw=tel?larguraTexto(ctx,tel,0):0, x=W/2-(lw+tw+(lw&&tw?vao:0))/2;
+    if(lg) caber(ctx,lg,x+lw/2,y,lw+.5,lh+.5,false);
+    else if(c.guia){ ctx.save(); ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=3; ctx.setLineDash([12,9]); ctx.strokeRect(x+1.5,y-h/2+1.5,lw-3,h-3); ctx.restore(); linha(ctx,'LOGO',x+lw/2,y,{peso:600,s:h*.26,esp:.02,max:lw*.8,fill:'rgba(255,255,255,.7)'}); }
+    if(tel){ fonte(ctx,700,s); ctx.fillStyle=c.guia&&!c.telefone?'rgba(255,255,255,.7)':'#ffffff'; ctx.textAlign='left'; ctx.fillText(tel,x+lw+(lw?vao:0),y+s*.343); }
+  }
+  function quebrar(t){ const p=t.split(' '); if(p.length<2||t.length<12) return [t]; let m=[t],b=1e9; for(let i=1;i<p.length;i++){ const a=p.slice(0,i).join(' '),c=p.slice(i).join(' '),n=Math.max(a.length,c.length); if(n<b){b=n;m=[a,c];} } return m; }
+  function linhaCanais(ctx,ls,F){
+    let s=F.canais.s, w, gap; const f=()=>{ ctx.font=`700 ${s}px ${FONTE}`; };
+    for(;;s--){ f(); gap=s*.75; w=ls.map(t=>ctx.measureText(t).width); if(w.reduce((a,b)=>a+b,0)+gap*(ls.length-1)<=F.w*.84||s<16) break; }
+    let x=F.w/2-(w.reduce((a,b)=>a+b,0)+gap*(ls.length-1))/2; ctx.fillStyle='#e9eae9'; ctx.textAlign='left';
+    ls.forEach((t,i)=>{ ctx.fillText(t,x,F.canais.y+s*.33); x+=w[i]+gap; });
+  }
+  return { FORMATOS, FUNDOS, MODELOS, modelosPara, novoFundo, desenhar, medir,
+    util:{ tela, ctxDe, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, brilho, caber, granulado, espacoCliente, linhaCanais, quebrar } };
+})();
