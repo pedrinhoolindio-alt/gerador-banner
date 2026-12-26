@@ -28,7 +28,7 @@ const Catalogo=(()=>{
     // sinopse, duração e a arte larga só vêm na consulta de um título: buscamos quando ele é aberto
     let feito=null; it.completar=()=>feito||(feito=pegar(`titulo/${r.tipo}/${r.id}`).then(x=>{ f.dur=serie?(x.temporadas?`${x.temporadas} ${x.temporadas===1?'temporada':'temporadas'}`:''):tempo(x.minutos); it.sin=f.sinopse=x.sinopse||f.sinopse; f.genero=x.genero||f.genero; f.ano=f.ano||x.ano; f.nota=virgula(x.nota)||f.nota; if(!f.cartaz&&x.cartaz){ f.cartaz=imagem(x.cartaz,1200); f.cartazMeio=imagem(x.cartaz,500); f.cartazMini=imagem(x.cartaz,185); if(!it.mexeu) it.d.modelo='cartaz'; } f.fundo=imagem(x.fundo,1600)||f.fundo; it.v++; return true; }).catch(()=>{ feito=null; if(!it._tentou){ it._tentou=true; return dorme(2500).then(it.completar); } return false; }));
     prontos.set(id,it); return it; }
-  // em Novidades, vêm antes os títulos deste ano e do passado com nota boa e já firmada (nota quase 10 costuma ter poucos votos), e filme e série se alternam
+  // fora da busca, vêm antes os títulos deste ano e do passado com nota boa e já firmada (nota quase 10 costuma ter poucos votos), e filme e série se alternam
   const recente=r=>+r.ano>=new Date().getFullYear()-1?(r.nota>=6.2&&r.nota<=8.9?2:1):0;
   const juntar=(ls,n=TOPO,novas)=>{ const t=new Set(), l=ls.flat().sort((a,b)=>(novas?recente(b)-recente(a):0)||b.entrou-a.entrou).filter(r=>{ const k=r.tipo+sem(r.titulo); return !t.has(k)&&t.add(k); }), f=l.filter(r=>r.tipo!=='serie'), s=l.filter(r=>r.tipo==='serie'), o=[]; while((f.length||s.length)&&o.length<n){ o.push(...f.splice(0,2),...s.splice(0,1)); } return o.slice(0,n).map(item); };
   // as linhas vêm quase cruas do servidor: limpamos só as que vão aparecer
@@ -38,7 +38,7 @@ const Catalogo=(()=>{
     try{ categorias=await pegar('categorias'); if(!valendo()) return;
       if(busca) return await procurar(busca,valendo,avisar);
       const g=GENEROS.find(x=>x[0]===filtro); const cs=g?dos(g[1]):['filme','serie'].flatMap(t=>{ const n=dos(NOVAS).filter(c=>c.tipo===t); return n.length?n:categorias.filter(c=>c.tipo===t).slice(0,2); });
-      const ls=await Promise.allSettled(cs.map(c=>abrir(c,!g))); if(!valendo()) return; const ok=ls.filter(l=>l.status==='fulfilled').map(l=>l.value); if(cs.length&&!ok.length) throw new Error('lista'); cat.itens=juntar(ok,TOPO,!g); cat.estado=cat.itens.length?'pronto':'vazio';
+      const ls=await Promise.allSettled(cs.map(c=>abrir(c,!g))); if(!valendo()) return; const ok=ls.filter(l=>l.status==='fulfilled').map(l=>l.value); if(cs.length&&!ok.length) throw new Error('lista'); cat.itens=juntar(ok,TOPO,true); cat.estado=cat.itens.length?'pronto':'vazio';
     }catch(e){ if(!valendo()) return; cat.estado='erro'; } avisar(); }
   // a busca percorre as categorias, com pausa enquanto há um título aberto, e mostra o que já achou. As que já estão no aparelho passam na hora
   async function procurar(q,valendo,avisar){ const alvo=sem(q), fila=[...categorias], achados=[]; let falhas=0; cat.andando=true; cat.total=fila.length; cat.feitas=0;
