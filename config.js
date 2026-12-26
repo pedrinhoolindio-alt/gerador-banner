@@ -33,3 +33,5 @@ const TACAS=Object.fromEntries(Object.entries({'bra.1':['q0dwum1798257643','lywv
 self.GRITO_DE_GOL=false;
 // Som no vídeo. Enquanto não houver som definitivo, com licença, o vídeo sai mudo e o botão de som nem aparece
 self.SOM_NO_VIDEO=false;
+// Jeitos de narração na prévia do vídeo: pasta das falas (jeito-jogo.mp3 e jeito-luta.mp3). Vazio esconde a escolha. O vídeo baixado continua mudo.
+self.FALAS=null;

@@ -48,8 +48,8 @@ const filtrosDe={ futebol:()=>{ const c=campeonatos(); return [...(c.length>1?['
 
 // ---------- imagens prontas (guardadas) ----------
 const pronto={}, ordem=[], versao=it=>`${it.id}|${it.v}|${it.pagina||0}|${cliente.v||0}`;
-const emMov=it=>est.modo==='movimento'&&!!it&&it.tipo==='jogo'&&!it.esporte;
-const pedido=(it,o)=>({tipo:it.tipo,d:it.d,chave:`${it.id}|${it.v}`,pagina:it.pagina||0,...o}), pedidoMov=(it,o)=>pedido(it,{d:{...it.d,modelo:'chegada'},chave:`${it.id}|${it.v}|mov`,...o}), pedidoVisto=(it,o)=>emMov(it)?pedidoMov(it,o):pedido(it,o);
+const emMov=it=>est.modo==='movimento'&&!!it&&it.tipo==='jogo';
+const pedido=(it,o)=>({tipo:it.tipo,d:it.d,chave:`${it.id}|${it.v}`,pagina:it.pagina||0,...o}), preNome=(it,k)=>{ const c=((it.jogo||{})[k]||{}).completo||'', n=it.d[k].nome||''; return c.toLowerCase().endsWith(n.toLowerCase())?c.slice(0,c.length-n.length).trim():''; }, pedidoMov=(it,o)=>pedido(it,{d:{...it.d,modelo:'chegada',...(it.esporte?{esporte:it.esporte,pre:['casa','fora'].map(k=>preNome(it,k))}:{})},chave:`${it.id}|${it.v}|mov`,...o}), pedidoVisto=(it,o)=>emMov(it)?pedidoMov(it,o):pedido(it,o);
 const capa=(it,p=0)=>pedir(`capa|${versao(it)}`,()=>urlDe(pedido(it,{formato:'feed',menor:[720,900],q:.88})),p,it);
 const pecaChave=(it,f)=>`peca|${versao(it)}|${f}${emMov(it)?'|mov':''}`, peca=(it,f,p=5)=>{ const m=emMov(it); return pedir(pecaChave(it,f),()=>urlDe((m?pedidoMov:pedido)(it,{formato:f,q:.95})),p,it); };
 const cenaChave=it=>`cena|${it.id}|${it.tipo==='jogo'?[it.d.fundo,it.d.fundoMeu?1:0,it.d.casa.foto,it.d.fora.foto,it.d.casa.cor,it.d.fora.cor,it.d.colorido,it.d.luzTimes]:it.f?[it.f.limpo,it.f.fundo]:''}|${PE}`;
@@ -78,7 +78,7 @@ function medir(){ const W=innerWidth,H=innerHeight, pe=W/H<.92; if(pe!==PE){ PE=
   L.pw=pe?W:W-col-2*m; p('pw',L.pw); p('tw',pe?W-2*m:L.pw-m-u*3); p('op',pe?Math.max(76,Math.min(W*.42,(H-L.pt-ab-hb-182-u*3)*.8)):Math.max(96,Math.min(170,u*15))); p('ty',pe?0:ht+u*1.2); L.ty=pe?0:ht+u*1.2; medirTitulo(); posicionarPeca(false); desenharTrilho(); planoDasTelas(); marcarSecao(); }
 function medirTitulo(){ const h=$('titulo').offsetHeight; B.style.setProperty('--th',h+'px'); const y=PE?L.H-L.ab-L.ha-h-Math.max(12,L.u*2.4):L.H-L.ab-h-L.u*1; B.style.setProperty('--td',Math.max(0,y-L.ty)+'px'); L.yTitulo=y; if(PE&&est.item) L.phPe=Math.min(L.ph,y-L.ht*.62-14); }
 // onde o banner grande mora, por formato
-function lugarPeca(tela=est.tela,f=est.formato){ const r=razao(f); if(PE){ const topo=54, alt=tela==='painel'?L.pt-topo-16:Math.max(150,L.yTitulo-topo-18), h=Math.min(alt,(L.W-2*L.m)/r,820), w=h*r; return {x:(L.W-w)/2,y:topo+(alt-h)/2,w,h}; }
+function lugarPeca(tela=est.tela,f=est.formato){ const r=razao(f); if(PE){ const topo=58, alt=tela==='painel'?L.pt-topo-16:Math.max(150,L.yTitulo-topo-18), h=Math.min(alt,(L.W-2*L.m)/r,820), w=h*r; return {x:(L.W-w)/2,y:topo+(alt-h)/2,w,h}; }
   const teto=Math.max(18,L.u*3), livre=L.H-L.ha-L.ab-teto-L.u*2.4, h=Math.min(livre,L.col/r,820), w=h*r; return {x:L.W-L.m-L.col+(L.col-w)/2,y:teto+(livre-h)/2,w,h}; }
 function posicionarPeca(anima=true){ const p=$('peca'); if(est.tela==='fila') return; if(!anima) p.style.transition='none'; colocar(lugarPeca()); if(!anima){ p.getBoundingClientRect(); p.style.transition=''; } }
 // a peça tem tamanho fixo e só muda por transform
