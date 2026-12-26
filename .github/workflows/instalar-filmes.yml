@@ -1,18 +1,33 @@
-name: Instalar o intermediário de filmes
+name: "Filmes: conferir ou instalar"
 
-# Só roda quando alguém aperta o botão. A chave vem do segredo TMDB_TOKEN do repositório e vira segredo na Cloudflare.
+# Só roda quando alguém aperta o botão. O acesso da lista vem dos segredos do repositório.
 on:
   workflow_dispatch:
+    inputs:
+      fazer:
+        description: "O que fazer"
+        type: choice
+        options: [conferir, instalar]
+        default: conferir
 
 permissions:
   contents: read
 
 jobs:
-  instalar:
+  filmes:
     runs-on: ubuntu-latest
+    env:
+      LISTA_ENDERECO: ${{ secrets.LISTA_ENDERECO }}
+      LISTA_USUARIO: ${{ secrets.LISTA_USUARIO }}
+      LISTA_SENHA: ${{ secrets.LISTA_SENHA }}
     steps:
       - uses: actions/checkout@v4
-      - uses: cloudflare/wrangler-action@v3
+      - name: Conferir a lista
+        if: inputs.fazer == 'conferir'
+        run: cp servidor-filmes/lista.js /tmp/lista.mjs && sed "s#./lista.js#/tmp/lista.mjs#" servidor-filmes/conferir.mjs > /tmp/conferir.mjs && node /tmp/conferir.mjs
+      - name: Instalar na Cloudflare
+        if: inputs.fazer == 'instalar'
+        uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -20,6 +35,6 @@ jobs:
           workingDirectory: servidor-filmes
           command: deploy
           secrets: |
-            TMDB_TOKEN
-        env:
-          TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+            LISTA_ENDERECO
+            LISTA_USUARIO
+            LISTA_SENHA

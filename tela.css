@@ -58,7 +58,7 @@ body:not(.pe)[data-sec=lutas] #breve{width:32vw}
 #marca h1,#galeria h1{font-size:max(24px,calc(var(--u)*4.6))}
 #mForm{display:flex;gap:calc(var(--u)*1.6);align-items:flex-end;flex-wrap:wrap}#mForm label{display:grid;gap:5px;font-weight:600;font-size:.95em}#mForm input:not([type=file]),.arquivo span{height:max(42px,calc(var(--u)*5.2));width:clamp(140px,calc(var(--u)*20),220px);border-radius:5px;border:1px solid rgba(255,255,255,.24);background:rgba(12,17,24,.85);padding:0 13px;font-weight:500;user-select:text;-webkit-user-select:text}#mForm input::placeholder{color:#8492a0}
 .arquivo span{display:grid;place-items:center;background:var(--acao);border-color:var(--acao);cursor:pointer;font-weight:700}.arquivo input{position:absolute;opacity:0;width:1px;height:1px}.arquivo:focus-within span{outline:3px solid var(--claro);outline-offset:3px}#mTirar{text-decoration:underline;text-underline-offset:3px;padding:12px 0}
-body:not([data-sec=marca]) #marca,body:not([data-sec=banners]) #galeria,body:not([data-sec=nba]):not([data-sec=lutas]) #breve,[data-sec=marca] #fila,[data-sec=banners] #fila,[data-sec=nba] #fila,[data-sec=lutas] #fila{visibility:hidden;pointer-events:none}
+body:not([data-sec=marca]) #marca,body:not([data-sec=banners]) #galeria,#breve,[data-sec=marca] #fila,[data-sec=banners] #fila{visibility:hidden;pointer-events:none}
 body:not([data-tela=fila]) #galeria,body:not([data-tela=fila]) #telas{opacity:0;pointer-events:none}
 #telas{position:fixed;inset:0;overflow:hidden;pointer-events:none;transition:opacity .34s}#telas .plano{position:absolute;transform-origin:0 0}
 .quadro{position:absolute;left:0;top:0;transform-origin:0 0;display:grid;place-items:center;overflow:hidden;backface-visibility:hidden}.quadro img{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;transition:opacity .3s}button.quadro{pointer-events:auto}
@@ -146,3 +146,6 @@ body:not([data-tela=fila]) #aviso,.pe #aviso{bottom:auto;top:12px;transform:tran
 /* catálogo de filmes */
 .ficha.busca{flex:none!important;width:clamp(190px,calc(var(--u)*27),270px);color:inherit;font:inherit;font-weight:600;font-size:max(16px,1em);-webkit-appearance:none;appearance:none}.ficha.busca::placeholder{color:rgba(233,240,247,.72)}.ficha.busca::-webkit-search-cancel-button{filter:invert(1) grayscale(1)}
 #credito{font:inherit;color:inherit;opacity:.86;text-decoration:underline;text-underline-offset:3px;padding:4px 2px}#credito:hover{opacity:1}.logoTmdb{height:26px;width:auto;margin-bottom:12px}
+
+/* NBA e lutas: a pessoa da imagem fica à esquerda, e o texto vai para a direita */
+body:not(.pe)[data-lado=dir] #cabeca{left:56vw}body:not(.pe)[data-lado=dir][data-tela=fila] #cenas img.larga.vista{transform:translate3d(-24%,0,0)}[data-lado=dir]:not([data-tela=fila]) #sombra::after{transform:none}

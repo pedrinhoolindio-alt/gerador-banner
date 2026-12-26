@@ -46,7 +46,7 @@
     const w=Math.max(...ls.map(x=>largura(c,f,s,x,e))), h=lh*(ls.length-1)+a; if(tracos){ const y=cy+h/2+a*.42, l=w*.5; c.save(); c.shadowColor=ac; c.shadowBlur=12; const g=c.createLinearGradient(cx-l,0,cx+l,0); g.addColorStop(0,cor(ac,0)); g.addColorStop(.5,ac); g.addColorStop(1,cor(ac,0)); c.fillStyle=g; c.fillRect(cx-l,y,l*2,Math.max(2,a*.07)); c.restore(); } return {w,h,a}; }
   // Separa "DOM 24.JAN 16H" em dia e hora
   // Estádio com alfinete, canal com televisão
-  const locais=d=>(d.canais||[]).filter(Boolean).map(t=>({ic:!d.canaisTexto||t===d.local?'local':'canal',t}));
+  const locais=d=>(d.canais||[]).filter(Boolean).map(t=>({ic:t===d.categoria?null:!d.canaisTexto||t===d.local?'local':'canal',t}));
   const partes=t=>{ const p=(t||'').trim().split(/\s+/).filter(Boolean), hora=p.length>1?p.pop():''; return {dia:p.join(' '),hora}; };
   Banner.texto={ ICONES, TEMA, icone, selo, fila, apoio, campeonato, partes, locais, METAL, DOURADO, cortada, capsula };
 })();

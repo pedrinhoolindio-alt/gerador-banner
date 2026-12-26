@@ -11,9 +11,9 @@ function img(u){ if(!u) return Promise.resolve(null); let p=recurso.get(u); if(p
 
 // ---------- fundos e efeitos ----------
 const EF_ENERGIA=Math.max(0,Banner.EFEITOS.findIndex(e=>e.energia)); // escolha do Pedro em 26/12: Corte de energia em todos
-SITES.efeitos.forEach(o=>Banner.novoEfeito(o.nome,null,o)); SITES.fundos.forEach(o=>Banner.novoFundo(o.nome,null,o));
+SITES.efeitos.forEach(o=>Banner.novoEfeito(o.nome,null,o)); SITES.fundos.forEach(o=>Banner.novoFundo(o.nome,null,o)); Object.entries(Cenarios.LISTA).forEach(([k,c])=>Banner.novoFundo(c.nome,null,{...c.o,cena:k}));
 let meuF=null, meuE=null;
-async function porFundo(d){ if(d.fundoMeu){ if(meuF!==d.fundoMeu){ const i=await img(d.fundoMeu); if(i) Banner.novoFundo('Meu fundo',i); meuF=d.fundoMeu; } return Math.max(0,Banner.FUNDOS.indexOf('Meu fundo')); } const n=Math.max(0,Banner.FUNDOS.indexOf(d.fundo)), x=Banner.fundoExtra(n); if(x&&!x.img) x.img=await img(x.o.url); return n; }
+async function porFundo(d){ if(d.fundoMeu){ if(meuF!==d.fundoMeu){ const i=await img(d.fundoMeu); if(i) Banner.novoFundo('Meu fundo',i); meuF=d.fundoMeu; } return Math.max(0,Banner.FUNDOS.indexOf('Meu fundo')); } const n=Math.max(0,Banner.FUNDOS.indexOf(d.fundo)), x=Banner.fundoExtra(n); if(x&&!x.img) x.img=x.o.cena?Cenarios.pintar(x.o.cena):await img(x.o.url); return n; }
 async function porEfeito(d){ if(d.efeitoMeu){ if(meuE!==d.efeitoMeu){ const i=await img(d.efeitoMeu); if(i) Banner.novoEfeito('Meu efeito',i); meuE=d.efeitoMeu; } return Math.max(0,Banner.EFEITOS.findIndex(e=>e.nome==='Meu efeito')); } const n=d.efeito==null?EF_ENERGIA:Math.max(0,Banner.EFEITOS.findIndex(e=>e.nome===d.efeito)), f=Banner.EFEITOS[n]; if(f.url&&!f.pronto){ const i=await img(f.url); if(i) Banner.novoEfeito(f.nome,i,f.opcoes); } return n; }
 
 // ---------- marca do cliente: uma só para todos; o lugar é guardado por tipo de banner ----------
@@ -25,8 +25,8 @@ const MOTOR={ jogo:Banner, lista:p=>p.d.modelo==='faixas'?Banner.lista:Banner.ne
 // a cor mais viva e presente na logo do cliente; logo cinza, preta ou branca não decide nada
 function corDaLogo(i){ if(!i) return null; if(i._cor!==undefined) return i._cor; let r=null; try{ const n=60, c=novaTela(n,n), x=c.getContext('2d'); x.drawImage(i,0,0,n,n); const p=x.getImageData(0,0,n,n).data, g={}; let cheios=0; for(let k=0;k<p.length;k+=4){ if(p[k+3]<150) continue; cheios++; const [r,q,b]=[p[k],p[k+1],p[k+2]], M=Math.max(r,q,b), D=M-Math.min(r,q,b); if(D<70||D/M<.45) continue; const h=((M===r?((q-b)/D+6)%6:M===q?(b-r)/D+2:(r-q)/D+4)*2)|0, o=g[h]=g[h]||[0,0,0,0,0], w=D/255; o[0]+=w; o[1]++; [r,q,b].forEach((a,u)=>o[u+2]+=a*w); }
   const o=Object.values(g).sort((a,b)=>b[0]-a[0])[0]; r=o&&o[1]>cheios*.02?'#'+o.slice(2).map(a=>Math.round(a/o[0]).toString(16).padStart(2,'0')).join(''):null; }catch(e){} return i._cor=r; }
-// filme do catálogo: a arte vem do TMDB. Em pé, vale o cartaz sem letras; deitado, a arte larga. O exemplo é desenhado no código.
-async function artesDoFilme(d,cena){ const f=d.f; if(!f.tmdb) return {...f,...d,arte:(W,H)=>Filmes.arte(f,W,H,.5)}; const m=d.modelo==='cartaz'&&!cena, [limpo,fundo,mini]=await Promise.all([m?null:img(f.limpo),img(f.fundo),img(f.cartazMini)]), cartaz=m||(!limpo&&!fundo)?await img(f.cartaz):null;
+// filme do catálogo: a arte vem do catálogo do Quasar Play. Sem imagem nenhuma, entra a sala de cinema da seção. O exemplo é desenhado no código.
+async function artesDoFilme(d,cena){ const f=d.f; if(!f.real) return {...f,...d,arte:(W,H)=>Filmes.arte(f,W,H,.5)}; const m=d.modelo==='cartaz'&&!cena, [limpo,larga,mini]=await Promise.all([m?null:img(f.limpo),img(f.fundo),img(f.cartazMini)]), cartaz=m||(!limpo&&!larga)?await img(f.cartaz):null, fundo=larga||(!limpo&&!cartaz?await img('secoes/filmes.webp'):null);
   return {...f,...d,cor:d.cor||corDaLogo(mini)||'#3d9bff',modelo:cartaz?'cartaz':'arte',cartazImg:cartaz,arte:(W,H)=>{ const cv=novaTela(W,H), i=(W<H*1.05&&limpo)||fundo||limpo; if(i) cobrir(cv.getContext('2d'),i,W,H,i===fundo?.35:.22); else if(cartaz) borrar(cv.getContext('2d'),cartaz,W,H); return cv; }}; }
 const ladoDe=i=>[i.naturalWidth||i.width,i.naturalHeight||i.height];
 function cobrir(c,i,W,H,fy=.3){ const [a,b]=ladoDe(i), k=Math.max(W/a,H/b), w=a*k, h=b*k; c.imageSmoothingQuality='high'; c.drawImage(i,(W-w)/2,(H-h)*fy,w,h); }
