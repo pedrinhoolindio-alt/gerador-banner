@@ -31,15 +31,14 @@
     faiscas(ctx,W,H,E,D,F.cabeca.topo*.5,F.some[1]); // atrás dos jogadores: nenhuma faísca passa no rosto
     if(Banner.energia) Banner.energia.atras(ctx,F,d);
     U.jogador(ctx,F,d.casa,'E'); U.jogador(ctx,F,d.fora,'D');
-    Banner.aplicarEfeito(ctx,F,d); U.chao(ctx,F,d,F.some[0]-F.cabeca.alt*.2,U.temCor(d)?[[0,0],[.30,.36],[.62,.62],[1,.84]]:d.colorido?[[0,0],[.30,.50],[.62,.76],[1,.86]]:[[0,0],[.30,.62],[.62,.86],[1,.97]]);
+    Banner.aplicarEfeito(ctx,F,d); U.chao(ctx,F,d,F.some[0]-F.cabeca.alt*.2,U.temCor(d)?[[0,0],[.30,.36],[.62,.62],[1,.84]]:d.colorido?[[0,0],[.30,.50],[.62,.76],[1,.86]]:[[0,0],[.30,.58],[.62,.76],[1,.84]]);
     ctx.globalCompositeOperation='screen'; ctx.globalAlpha=.62; ctx.drawImage(fumaca(W,H,E,D,true),0,0); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
     faiscas(ctx,W,H,E,D,F.cabeca.topo+F.cabeca.alt*1.5,F.data.y);
-    if(d.compLogo) U.caber(ctx,d.compLogo,W/2,F.comp.y+F.comp.h/2,W*.24,F.comp.h); else X.campeonato(ctx,d.comp,W/2,F.comp.y+F.comp.h*.48,W*.44,F.comp.h*.66,{q});
+    U.acabamento(ctx,F,d); if(d.compLogo) U.caber(ctx,d.compLogo,W/2,F.comp.y+F.comp.h/2,W*.24,F.comp.h); else X.campeonato(ctx,d.comp,W/2,F.comp.y+F.comp.h*.48,W*.44,F.comp.h*.66,{q});
     if(d.nomes>0){ const {y,h,x,esc}=F.placa, y0=y-h*.66; [['casa',-1],['fora',1]].forEach(([k,s])=>{ if(d[k].escudo) U.brasao(ctx,d,d[k].escudo,W/2+s*(W/2-x*.8-esc*.42),y0-esc*.36,esc*.84,esc*.84); }); Banner.nomes(ctx,F,d,y0,F.cliente.y-F.cliente.h*.80); }
     else { placa(ctx,F,d); const p=X.partes(d.quando); X.fila(ctx,[{ic:'data',t:p.dia},{ic:'hora',t:p.hora}],W/2,F.data.y,W*.86,F.data.s*1.25,{q}); X.apoio(ctx,X.locais(d),W/2,F.canais.y,W*.84,F.canais.s*.80,{q}); }
-    const v=ctx.createRadialGradient(W/2,H*.46,Math.min(W,H)*.5,W/2,H*.5,Math.max(W,H)*.74); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,.45)'); ctx.fillStyle=v; ctx.fillRect(0,0,W,H);
     const pl=F.placa, yb=d.nomes>0?pl.y-pl.h*.66-pl.esc*.36:pl.y-pl.h/2-pl.esc*.40; [-1,1].forEach(s=>U.zona(W/2+s*(W/2-pl.x-pl.esc*.47)-pl.esc*.52,yb-pl.esc*.52,pl.esc*1.04,pl.esc*1.04)); const yt=d.nomes>0?pl.y-pl.h*.66:pl.y-pl.h*.55; U.zona(W*.03,yt,W*.94,F.cliente.y-F.cliente.h*.75-yt);
-    U.granulado(ctx,W,H); U.patrocinadores(ctx,W,H,d.cliente,'#f4c33d'); U.fechar(ctx,x=>U.espacoCliente(x,F,{...(d.cliente||{}),q})); return cv;
+    U.patrocinadores(ctx,W,H,d.cliente,'#f4c33d'); U.fechar(ctx,x=>U.espacoCliente(x,F,{...(d.cliente||{}),q})); return cv;
   }
   Banner.MODELOS.push({ id:'classico', nome:'Clássico', precisa:{rosto:1}, desenhar:classico });
 })();

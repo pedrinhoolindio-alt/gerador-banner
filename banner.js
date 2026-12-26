@@ -214,8 +214,18 @@ const Banner = (() => {
     const m=tela(W,H),c=ctxDe(m); c.fillStyle=g; c.fillRect(0,0,W,H); c.globalCompositeOperation='destination-in';
     const v=c.createLinearGradient(0,F.some[0]-F.cabeca.alt*.55,0,F.some[1]); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,.8)'); c.fillStyle=v; c.fillRect(0,0,W,H);
     ctx.drawImage(m,0,0); ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
-    chao(ctx,F,d,F.some[0],temCor(d)?[[0,0],[.30,.30],[.62,.60],[1,.84]]:d.colorido?[[0,0],[.34,.42],[.72,.74],[1,.86]]:[[0,0],[.34,.50],[.72,.86],[1,.97]]);
+    chao(ctx,F,d,F.some[0],temCor(d)?[[0,0],[.30,.30],[.62,.60],[1,.84]]:d.colorido?[[0,0],[.34,.42],[.72,.74],[1,.86]]:[[0,0],[.34,.50],[.72,.74],[1,.80]]);
   }
+
+  // Luz e profundidade: entra depois dos jogadores e antes de escudos e textos, que ficam por cima com a cor limpa.
+  // Beirada mais escura, grão de filme só na cena, luz dos times no gramado e brasas desfocadas perto da câmera (nunca sobre o rosto).
+  function acabamento(ctx,F,d){ const W=F.w,H=F.h,E=corDeLuz(d.casa.cor),D=corDeLuz(d.fora.cor), y0=F.some[1], cl=(d.colorido||temCor(d))?.62:1;
+    const g=ctx.createRadialGradient(W/2,H*.46,Math.min(W,H)*.46,W/2,H*.5,Math.max(W,H)*.74); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.40)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    ctx.save(); ctx.globalCompositeOperation='screen'; const lz=(x,y,rx,ry,k,a)=>{ ctx.save(); ctx.translate(x,y); ctx.scale(rx,ry); const q=ctx.createRadialGradient(0,0,0,0,0,1); q.addColorStop(0,cor(k,a)); q.addColorStop(.4,cor(k,a*.48)); q.addColorStop(1,cor(k,0)); ctx.fillStyle=q; ctx.fillRect(-1,-1,2,2); ctx.restore(); };
+    const ch=H-y0; lz(0,y0+ch*.62,W*.80,ch*.80,E,.66*cl); lz(W,y0+ch*.62,W*.80,ch*.80,D,.66*cl); lz(W*.5,y0+ch*.02,W*.46,ch*.20,'#dfe9f5',.26*cl); // poças de luz no gramado
+    let s=(d.casa.nome||'').length*131+(d.fora.nome||'').length*17+29; const n=()=>(s=(s*16807)%2147483647)/2147483647; const rs=[[F.xE,1],[F.xD,1]].map(([x])=>[x,F.cabeca.topo+F.cabeca.alt*.5,F.cabeca.alt*.95]);
+    for(let i=0,p=0;i<60&&p<15;i++){ const x=n()*W, y=H*.06+n()*H*.80, r0=W*(.006+n()*n()*.030), k=x<W/2?E:D; if(rs.some(([a,b,q])=>Math.hypot(x-a,y-b)<q+r0)||(Math.abs(x-W/2)<W*.30&&y>y0-ch*.05)) continue; p++; const a=.16+n()*.30; const q=ctx.createRadialGradient(x,y,r0*.2,x,y,r0); q.addColorStop(0,cor(misturar(k,'#ffffff',.45),a)); q.addColorStop(.78,cor(misturar(k,'#ffffff',.25),a*.8)); q.addColorStop(1,cor(k,0)); ctx.fillStyle=q; ctx.beginPath(); ctx.arc(x,y,r0,0,7); ctx.fill(); }
+    ctx.restore(); granulado(ctx,W,H); }
 
   // Escudo e logo entram como vieram da fonte: sem recolorir nem deformar.
   function caber(ctx,img,cx,cy,mw,mh,sombra=true){
@@ -246,7 +256,7 @@ const Banner = (() => {
   function confronto(cv,d,formato){
     const F=encher(folga(FORMATOS[formato],d.cliente),d.cliente), W=F.w, H=F.h, dest=d.destaque||'#d3121a', X=Banner.texto, q=d.nomes||0; cv.width=W; cv.height=H;
     const ctx=ctxDe(cv); comecar(); rostos(F,d); cenaNoJogador(d); fundo(ctx,F,d); if(Banner.energia) Banner.energia.atras(ctx,F,d);
-    jogador(ctx,F,d.casa,'E'); jogador(ctx,F,d.fora,'D'); frente(ctx,F,d); Banner.aplicarEfeito(ctx,F,d);
+    jogador(ctx,F,d.casa,'E'); jogador(ctx,F,d.fora,'D'); frente(ctx,F,d); Banner.aplicarEfeito(ctx,F,d); acabamento(ctx,F,d);
     if(d.compLogo) caber(ctx,d.compLogo,W/2,F.comp.y+F.comp.h/2,W*.24,F.comp.h);
     else X.campeonato(ctx,d.comp,W/2,F.comp.y+F.comp.h*.48,W*.44,F.comp.h*.66,{q});
     const outro=d.nomes>0, h0=Math.min(F.escudo.h*.52,W*.15), yN=F.escudo.y-F.escudo.h/2+F.escudo.h*.87, tamN=Math.max((d.casa.nome||'').length,(d.fora.nome||'').length), alto=[3,4,6].includes(q)&&tamN>(q===6?7:11), y0=(outro?yN+F.escudo.h*(alto?.0:.27):F.escudo.y+F.escudo.h*.52)-h0, xs=W/2-W*.032-h0*.5; // escudos nas pontas, ao lado da data: o peito e o patrocínio da camisa ficam à mostra
@@ -260,8 +270,7 @@ const Banner = (() => {
     ctx.fillStyle=dest; ctx.fillText('X',x0,y2+s*.343); ctx.fillStyle='#f3f3f1'; escrever(ctx,n2,x0+pre,y2+s*.343,e);
     X.apoio(ctx,X.locais(d),W/2,F.canais.y,W*.84,F.canais.s*.80,{q}); }
     zona(W*.36,F.comp.y,W*.28,F.comp.h); [-1,1].forEach(s=>zona(W/2+s*xs-h0*.52,y0,h0*1.04,h0)); zona(W*.06,y0+h0,W*.88,F.cliente.y-F.cliente.h*.75-y0-h0);
-    const g=ctx.createRadialGradient(W/2,H*.48,Math.min(W,H)*.45,W/2,H*.5,Math.max(W,H)*.72); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.42)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
-    granulado(ctx,W,H); patrocinadores(ctx,W,H,d.cliente,'#f4c33d'); fechar(ctx,x=>espacoCliente(x,F,{...(d.cliente||{}),q})); return cv; // a marca do cliente fica por cima, com a cor exata
+    patrocinadores(ctx,W,H,d.cliente,'#f4c33d'); fechar(ctx,x=>espacoCliente(x,F,{...(d.cliente||{}),q})); return cv; // a marca do cliente fica por cima, com a cor exata
   }
   // ---------- marca do cliente ----------
   // Cada tipo de banner guarda o próprio lugar (o app entrega em cliente.lugar), nos três formatos: fica guardado como parte do espaço livre de borda a borda,
@@ -325,5 +334,5 @@ const Banner = (() => {
     ls.forEach((t,i)=>{ ctx.fillText(t,x,F.canais.y+s*.33); x+=w[i]+gap; });
   }
   return { FORMATOS, FUNDOS, MODELOS, modelosPara, novoFundo, fundoExtra, desenhar, medir, marcarRosto,
-    util:{ tela, ctxDe, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, temCor, cenaNoJogador, contorno, brilho, caber, temCor, granulado, espacoCliente, linhaCanais, quebrar, comecar, halo:()=>{HALO=true;}, zona, rostos, cobre, lugares, chao, viva, funda, comFio, brasao, misturar, brilhoDe, medidaDe:limites, marcaSolta, porLogo, porTelefone, seloTel, fechar, semMarca, folga, patrocinadores } };
+    util:{ tela, ctxDe, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, temCor, cenaNoJogador, contorno, brilho, caber, temCor, granulado, espacoCliente, linhaCanais, quebrar, comecar, halo:()=>{HALO=true;}, zona, rostos, cobre, lugares, chao, viva, funda, acabamento, comFio, brasao, misturar, brilhoDe, medidaDe:limites, marcaSolta, porLogo, porTelefone, seloTel, fechar, semMarca, folga, patrocinadores } };
 })();

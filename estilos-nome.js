@@ -24,6 +24,9 @@
   const mistura=(h,p,k)=>`rgb(${rgb(h).map((v,i)=>Math.round(v+(rgb(p)[i]-v)*k)).join(',')})`;
   const vertical=(c,y,h,ps)=>{ const g=c.createLinearGradient(0,y-h/2,0,y+h/2); ps.forEach(([p,k])=>g.addColorStop(p,k)); return g; };
   function faixa(c,x0,x1,y,h,inc,fill){ c.fillStyle=fill; c.beginPath(); c.moveTo(x0+inc,y-h/2); c.lineTo(x1+inc,y-h/2); c.lineTo(x1-inc,y+h/2); c.lineTo(x0-inc,y+h/2); c.closePath(); c.fill(); }
+  // fita na cor do time: acende perto do nome, apaga na borda, com brilho em volta e fio claro em cima
+  function fitaDeLuz(c,x0,x1,y,h,inc,k,l){ if(x1-x0<8) return; const q=mistura(k,'#ffffff',lum(k)<.25?.26:.10), g=c.createLinearGradient(l<0?x1:x0,0,l<0?x0:x1,0); g.addColorStop(0,q); g.addColorStop(.35,mistura(k,'#ffffff',.04)); g.addColorStop(1,mistura(k,'#000000',.45));
+    c.save(); c.shadowColor=q; c.shadowBlur=h*.55; faixa(c,x0,x1,y,h,inc,g); c.shadowBlur=0; faixa(c,x0,x1,y-h*.47,h*.06,inc*.06,'rgba(255,255,255,.55)'); c.restore(); }
   const sorte=n=>{ let s=n; return ()=>(s=(s*16807)%2147483647)/2147483647; };
   const apoio=(c,q,y,h)=>Banner.texto.apoio(c,q.locais,q.W/2,y,q.W*.86,h*.88,{q:q.q});
 
@@ -32,7 +35,7 @@
     const w1=largura(c,L.inclinada,s,q.n1), w2=largura(c,L.inclinada,s,'X '+q.n2), wx=largura(c,L.inclinada,s,'X '), folga=W*.045, passo=Math.min(W*.05,(W*.90-Math.max(w1,w2))/2);
     const td=cabe(c,L.apoioI,[q.quando],W*.6,H*.072), wd=largura(c,L.apoioI,td,q.quando,.02); faixa(c,W/2-wd/2-H*.05,W/2+wd/2+H*.05,y(.09),H*.125,H*.022,BRANCO); por(c,L.apoioI,td,q.quando,W/2,y(.09),{fill:'#0b0d11',e:.02});
     [[q.n1,-1,firme(q.E),w1],[q.n2,1,firme(q.D),w2]].forEach(([t,l,k,w])=>{ const yy=m+l*vao/2, x=W/2+l*passo, b=l<0?[-60,x-w/2-folga]:[x+w/2+folga,W+60]; // risco na cor do time, até a borda
-      faixa(c,b[0],b[1],yy,a*.92,a*.12,mistura(k,'#ffffff',.06)); solto(c,26,8,.75,z=>{ if(l<0) por(z,L.inclinada,s,t,x,yy); else { por(z,L.inclinada,s,'X',x-w/2,yy,{fill:OURO,ax:0}); por(z,L.inclinada,s,t,x-w/2+wx,yy,{ax:0}); } },yy-a,yy+a); });
+      fitaDeLuz(c,b[0],b[1],yy,a*.92,a*.12,k,l); const metal=vertical(c,yy,a*1.05,[[0,'#ffffff'],[.52,'#f3f5f7'],[.56,'#dfe5ec'],[1,'#b4bfcc']]), ouro=vertical(c,yy,a*1.05,[[0,'#ffe79a'],[.5,OURO],[.54,'#eaaf22'],[1,'#c98a0c']]); solto(c,26,8,.75,z=>{ if(l<0) por(z,L.inclinada,s,t,x,yy,{fill:metal}); else { por(z,L.inclinada,s,'X',x-w/2,yy,{fill:ouro,ax:0}); por(z,L.inclinada,s,t,x-w/2+wx,yy,{ax:0,fill:metal}); } },yy-a,yy+a); });
     apoio(c,q,y(.93),H*.062,{f:L.apoioI}); }
 
   function faixas(c,q){ const {W,H}=q, y=k=>q.y0+H*k, h=H*.285, inc=h*.17, corte=W*.15, maxL=W-corte-W*.13;
