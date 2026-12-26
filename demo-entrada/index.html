@@ -83,7 +83,7 @@ h1{font:italic 900 2.75em/.95 "Barlow Condensed",Archivo,sans-serif;text-transfo
 #barras{position:relative;height:5.4em;overflow:hidden}#barras svg{width:100%;height:100%;display:block}#barras rect{fill:#fff;opacity:.3;transition:opacity .18s}#barras rect.on{opacity:1}
 #barras::after{content:"";position:absolute;inset:0 auto 0 0;width:34%;background:linear-gradient(90deg,rgba(255,211,122,0),rgba(255,211,122,.95) 92%,#fff);transform:translateX(-110%)}
 [data-fase=conferindo] #barras::after{animation:le .85s ease-in-out both}@keyframes le{to{transform:translateX(320%)}}
-#corte{position:absolute;left:0;top:0;width:280px;height:1000px;transform-origin:50% 50%;opacity:0;pointer-events:none;z-index:2}
+#corte{position:absolute;left:0;top:0;width:280px;height:1000px;transform-origin:50% 50%;opacity:0;pointer-events:none;z-index:2;display:none}[data-tela=voo] #corte{display:block}[data-tela=voo] #entrada{overflow:hidden}
 .treme{animation:treme .32s linear}@keyframes treme{20%{transform:translateX(-9px)}45%{transform:translateX(7px)}70%{transform:translateX(-4px)}}
 
 /* em pé: o canhoto vira a faixa de cima */
