@@ -12,10 +12,9 @@ export function abrirLista(env, buscarWeb = fetch) {
   const bases = String(env.LISTA_ENDERECO || '').split(/[,\s]+/).map(servidor).filter(Boolean).slice(0, 4), segredos = [env.LISTA_USUARIO, env.LISTA_SENHA].map(s => String(s || '').trim());
   const pronta = bases.length > 0 && segredos.every(Boolean), hosts = bases.map(b => { try { return new URL(b).hostname; } catch (e) { return ''; } }), proibidos = [...new Set(segredos.filter(Boolean).flatMap(x => [x, encodeURIComponent(x)]))], vaza = s => proibidos.some(x => s.includes(x));
   const daLista = h => hosts.some(x => x && raiz(x) === raiz(h)), motivo = { ultimo: '' }; // o servidor da lista, ou outro nome do mesmo dono
-  // um pedido por vez, com respiro, para não cansar o servidor da lista. Se ele mandar esperar pouco, tentamos mais uma vez
-  const dorme = ms => new Promise(f => setTimeout(f, ms)), respiro = env.RESPIRO == null ? 250 : +env.RESPIRO; const fila = []; let ocupado = false;
-  // quem abriu um título não espera a busca terminar: os detalhes passam na frente
-  const pedir = (acao, extra) => new Promise((ok, no) => { fila[/_info$/.test(acao) ? 'unshift' : 'push']({ acao, extra, ok, no }); andar(); });
+  // dentro de um mesmo pedido do site, uma consulta por vez. Quantos pedidos andam juntos é o site que segura (catalogo.js). Se o servidor mandar esperar pouco, tentamos mais uma vez
+  const dorme = ms => new Promise(f => setTimeout(f, ms)), respiro = env.RESPIRO == null ? 60 : +env.RESPIRO; const fila = []; let ocupado = false;
+  const pedir = (acao, extra) => new Promise((ok, no) => { fila.push({ acao, extra, ok, no }); andar(); });
   async function andar() { if (ocupado) return; ocupado = true; while (fila.length) { const q = fila.shift(); try { q.ok(await pedirAgora(q.acao, q.extra)); } catch (e) { q.no(e); } await dorme(respiro); } ocupado = false; }
   async function pedirAgora(acao, extra = {}, vez = 0) { motivo.ultimo = ''; motivo.espera = 0; const p = new URLSearchParams({ username: segredos[0], password: segredos[1], action: acao, ...extra });
     for (const b of bases) { try { const r = await buscarWeb(`${b}/player_api.php?${p}`, { headers: { Accept: 'application/json', 'User-Agent': 'QuasarStudio/1.0' }, signal: AbortSignal.timeout(12000) }); if (!r.ok) { motivo.ultimo = 'resposta ' + r.status; motivo.espera = Math.min(600, parseInt(r.headers.get('retry-after')) || 0); motivo.porta = /cloudflare/i.test(r.headers.get('server') || '') ? 'Cloudflare' : 'servidor da lista'; continue; } const j = await r.json(); if (j && j.user_info && j.user_info.auth === 0) { motivo.ultimo = 'acesso recusado'; continue; } return j; } catch (e) { motivo.ultimo = e && e.name === 'TimeoutError' ? 'demorou demais' : e instanceof SyntaxError ? 'resposta que não é da lista' : 'sem conexão'; } }
@@ -32,7 +31,7 @@ export function abrirLista(env, buscarWeb = fetch) {
   const caminhoServe = p => /^\/[\w\-./%~+@ ]{1,300}\.(jpe?g|png|webp)$/i.test(p) && !p.includes('..') && !/%2e|%2f|%5c/i.test(p) && !vaza(p);
   const fundoDe = i => imagem(Array.isArray(i.backdrop_path) ? i.backdrop_path[0] : i.backdrop_path), dataDe = i => i.releaseDate || i.releasedate || i.release_date || '', notaDe = i => i.rating && i.rating !== '0' ? i.rating : (parseFloat(i.rating_5based) || 0) * 2;
   const ehSerie = t => t === 'serie';
-  const categorias = async () => (await Promise.all(['filme', 'serie'].map(async t => { const l = await pedir(ehSerie(t) ? 'get_series_categories' : 'get_vod_categories'); return (Array.isArray(l) ? l : []).map(c => ({ id: String(c.category_id), tipo: t, nome: texto(c.category_name, 60) })).filter(c => /^\d{1,9}$/.test(c.id) && c.nome && !FORA.test(c.nome)); }))).flat();
+  const categoriasDe = async t => { const l = await pedir(ehSerie(t) ? 'get_series_categories' : 'get_vod_categories'); return (Array.isArray(l) ? l : []).map(c => ({ id: String(c.category_id), tipo: t, nome: texto(c.category_name, 60) })).filter(c => /^\d{1,9}$/.test(c.id) && c.nome && !FORA.test(c.nome)); }, categorias = async () => (await Promise.all(['filme', 'serie'].map(categoriasDe))).flat();
   // o plano grátis dá pouco tempo de conta por pedido: aqui só escolhemos os campos, e o aparelho limpa os textos (limpar.js)
   const cru = (v, n) => { v = typeof v === 'string' ? v : v == null ? '' : Array.isArray(v) ? v.join(', ') : String(v); if (v.length > n) v = v.slice(0, n); return v.includes('//') ? texto(v, n) : v; };
   async function categoria(tipo, id) { const s = ehSerie(tipo), l = await pedir(s ? 'get_series' : 'get_vod_streams', { category_id: id }), o = []; if (!Array.isArray(l)) return o;
@@ -41,5 +40,5 @@ export function abrirLista(env, buscarWeb = fetch) {
   async function titulo(tipo, id) { const s = ehSerie(tipo), r = await pedir(s ? 'get_series_info' : 'get_vod_info', s ? { series_id: id } : { vod_id: id }), i = (r && r.info) || {}, seg = +i.duration_secs || 0, m = String(i.duration || '').match(/^(\d{1,2}):(\d\d)/);
     return { sinopse: texto(i.plot || i.description, 900), genero: genero(i.genre), ano: anoDe(dataDe(i)), nota: nota(notaDe(i)), minutos: s ? 0 : Math.round(seg / 60) || (m ? +m[1] * 60 + +m[2] : 0), temporadas: s ? Object.keys(r.episodes || {}).filter(k => +k > 0).length : 0, cartaz: imagem(i.cover_big || i.movie_image || i.cover), fundo: fundoDe(i) }; }
   async function arquivo(caminho) { for (const b of bases) { try { const r = await buscarWeb(new URL(b).origin + caminho, { redirect: 'manual', signal: AbortSignal.timeout(12000) }); if (r.ok && /^image\/(jpe?g|png|webp)/i.test(r.headers.get('content-type') || '')) return r; } catch (e) {} } return null; }
-  return { pronta, motivo, pedir, categorias, categoria, titulo, arquivo, caminhoServe, origemDaImagem };
+  return { pronta, motivo, pedir, categorias, categoriasDe, categoria, titulo, arquivo, caminhoServe, origemDaImagem };
 }

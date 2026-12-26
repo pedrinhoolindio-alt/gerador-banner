@@ -15,8 +15,10 @@ const Catalogo=(()=>{
   const HORA=36e5, idade=rota=>rota.startsWith('titulo')?72*HORA:rota==='categorias'?12*HORA:24*HORA, ficha=(d,rota)=>new URL(`guardado-filmes/${d?'d':'p'}6/${rota}`,location.href).href;
   async function doAparelho(k,vale){ try{ const r=await (await caches.open(CAIXA)).match(k); return r&&Date.now()-r.headers.get('x-quando')<vale?await r.json():null; }catch(e){ return null; } }
   const noAparelho=async(k,j)=>{ try{ await (await caches.open(CAIXA)).put(k,new Response(JSON.stringify(j),{headers:{'x-quando':String(Date.now())}})); }catch(e){} };
+  // no máximo três categorias por vez, para não cansar o servidor da lista. Abrir um título não espera a vez
+  let abertas=0; const espera=[], vaga=async()=>{ if(abertas>=3) await new Promise(f=>espera.push(f)); else abertas++; }, soltar=()=>{ const f=espera.shift(); f?f():abertas--; };
   async function trazer(rota,fresco){ const d=await ehDono(), k=ficha(d,rota); let j=await doAparelho(k,fresco?3*HORA:idade(rota));
-    if(!j){ let h={}; if(d) try{ h={Authorization:'Bearer '+await A.passe()}; }catch(e){} const ir=()=>fetch(base()+rota+'?v=6',{headers:h}); let r; try{ r=await ir(); }catch(e){ await dorme(900); try{ r=await ir(); }catch(e){ cat.por='sem resposta'; throw e; } } if(!r.ok){ try{ cat.por=(await r.json()).por||'erro '+r.status; }catch(e){ cat.por='erro '+r.status; } throw new Error(r.status); } j=await r.json(); if(!d||j.capas) noAparelho(k,j); }
+    if(!j){ let h={}; if(d) try{ h={Authorization:'Bearer '+await A.passe()}; }catch(e){} const lista=rota.startsWith('categoria/'); if(lista) await vaga(); try{ const ir=()=>fetch(base()+rota+'?v=6',{headers:h}); let r; try{ r=await ir(); }catch(e){ await dorme(900); try{ r=await ir(); }catch(e){ cat.por='sem resposta'; throw e; } } if(!r.ok){ try{ cat.por=(await r.json()).por||'erro '+r.status; }catch(e){ cat.por='erro '+r.status; } throw new Error(r.status); } j=await r.json(); }finally{ if(lista) soltar(); } if(!d||j.capas) noAparelho(k,j); }
     if(j.capas) cat.capas=true; return j.itens; }
   function pegar(rota,fresco){ if(!vistos.has(rota)) vistos.set(rota,trazer(rota,fresco).catch(e=>{ vistos.delete(rota); throw e; })); return vistos.get(rota); }
   const virgula=n=>n?n.toFixed(1).replace('.',','):'', tempo=m=>m?(m>=60?`${m/60|0}h${String(m%60).padStart(2,'0')}`:`${m} min`):'';
