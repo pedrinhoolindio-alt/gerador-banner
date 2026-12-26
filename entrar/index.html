@@ -106,7 +106,7 @@ h1{font:italic 900 2.75em/.95 "Barlow Condensed",Archivo,sans-serif;text-transfo
 #brilho{background:radial-gradient(60% 60% at 74% 48%,#fff,rgba(150,205,255,.75) 34%,rgba(47,125,255,0));opacity:0;pointer-events:none}.pe #brilho{background:radial-gradient(90% 50% at 53% 31%,#fff,rgba(150,205,255,.75) 34%,rgba(47,125,255,0))}
 #chao{position:absolute;inset:0;background:linear-gradient(0deg,rgba(3,6,12,.94) 6%,rgba(3,6,12,.60) 44%,rgba(3,6,12,0) 68%,rgba(3,6,12,.0) 84%,rgba(3,6,12,.6))}
 #chegada{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:max(1.6em,3.4vh)}
-#chegada>*{padding-inline:max(1.2em,4vw)}
+#chegada>*{padding-inline:max(20px,4vw)}
 #topo{position:absolute;inset:0 0 auto;height:4.4em;display:flex;align-items:center;justify-content:space-between;gap:1em}#topo .logo{font-size:1.2em;transform-origin:0 50%}
 .vazio{height:2.75em;padding:0 1.1em;border-radius:99px;font-weight:600;background:rgba(8,12,18,.66);box-shadow:inset 0 0 0 1px rgba(255,255,255,.34)}.vazio:hover{background:rgba(255,255,255,.16)}
 #chegada h2{font-weight:700;font-stretch:112%;letter-spacing:-.022em;line-height:1.05;font-size:clamp(1.9em,4.4vw,3.2em)}#chegada h2+p{color:#dbe3ea;margin:.5em 0 1.1em}
@@ -127,7 +127,7 @@ a.vazio{display:inline-flex;align-items:center;color:inherit;text-decoration:non
 #vazioClientes{color:#c3ced9}button:disabled{opacity:.55;cursor:default}
 #nota{position:relative;margin-top:.8em;color:#c3ced9;font-size:.92em;text-wrap:balance;text-shadow:0 1px 6px #000}.pe #nota{text-align:center}.digitando.pe #nota{display:none}
 #tituloDia{outline:0}[data-tela=voo]:not(.pe) .miolo .logo{visibility:hidden}
-[data-tela=campo] #entrada,[data-tela=campo] #cena{visibility:hidden}[data-tela=entrada] #chegada{visibility:hidden}[data-tela=campo] #campo,[data-tela=voo] #campo{visibility:visible}
+[data-tela=campo] #entrada{visibility:hidden}[data-tela=campo] #cena{display:none}[data-tela=entrada] #chegada{visibility:hidden}[data-tela=campo] #campo,[data-tela=voo] #campo{visibility:visible}
 @media (prefers-reduced-motion:reduce){.fio::before,#ingresso,.lampada,#penumbra{animation:none}*{transition-duration:.01s!important}}
 .parado .fio::before,.parado #ingresso{animation:none}
 </style>
