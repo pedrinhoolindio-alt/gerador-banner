@@ -1,0 +1,14 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Conferência do encaixe do rosto</title>
+<style>body{margin:4px;font:700 11px/1.1 sans-serif;background:#8a938c;color:#000}#g{display:grid;grid-template-columns:repeat(var(--c,10),1fr);gap:4px}figure{margin:0;position:relative;background:#aab2ac}canvas{display:block;width:100%}figcaption{position:absolute;left:2px;top:2px;background:#fffc}</style>
+<div id="g" aria-hidden="true"></div>
+<script src="../config.js"></script><script src="../fontes.js"></script><script src="../fotos.js"></script><script src="../banner.js"></script>
+<script>
+// Caixa verde: rosto achado sozinho. Caixa azul: marcado à mão. Réguas de 10% nas bordas. ?c=colunas&de=0&n=60&so=nome,nome&t=f
+const q=new URLSearchParams(location.search), so=(q.get('so')||'').split(',').filter(Boolean), t=q.get('t');
+document.documentElement.style.setProperty('--c',q.get('c')||10);
+let l=Object.entries(FOTOS_CORPO).flatMap(([k,v])=>v.map(x=>[k,...x])); if(so.length) l=l.filter(x=>so.includes(x[2])); if(t) l=l.filter(x=>(x[3]||'').includes(t)); l=l.slice(+q.get('de')||0).slice(0,+q.get('n')||60);
+const nos=l.map(([k,n,a,tp])=>{ const f=document.createElement('figure'),c=document.createElement('canvas'),p=document.createElement('figcaption'); c.width=400;c.height=300; p.textContent=`${k.slice(0,4)} ${n} ${tp||''}`; f.append(c,p); g.append(f); return c; });
+(async()=>{ let i=0; await Promise.all([1,2,3,4,5,6].map(async()=>{ while(i<l.length){ const n=i++, [k,nome,a,tp,r]=l[n], c=nos[n], im=await Fontes.imagem(SITES.corpo+a+'.png'); if(!im){ c.nextSibling.textContent+=' NÃO ABRIU'; continue; }
+  const w=im.naturalWidth,h=im.naturalHeight,s=400/w; c.height=Math.min(h*s,300); const x=c.getContext('2d'); x.drawImage(im,0,0,400,h*s); if(r) Banner.marcarRosto(im,r); const m=Banner.medir(im);
+  x.strokeStyle=r?'#0030ff':'#00e030'; x.lineWidth=4; x.strokeRect((m.cx-m.alt*.37)*s,m.topo*s,m.alt*.74*s,m.alt*s); x.fillStyle='#d00'; for(let u=1;u<10;u++){ x.fillRect(40*u,0,2,u===5?16:8); x.fillRect(0,h*s*u/10,u===5?16:8,2); } c.nextSibling.textContent+=' '+w+'x'+h; } })); document.title='pronto'; })();
+</script></html>

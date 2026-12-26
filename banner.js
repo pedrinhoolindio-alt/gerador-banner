@@ -71,6 +71,9 @@ const Banner = (() => {
     return img._med={ topo:Math.max(0,topo)/k, alt:(bom?hc:h*.34)/k, cx:(bom?meio:w/2)/k, recorte };
   }
 
+  // rosto = [topo do cabelo, queixo, meio do rosto], em milésimos do tamanho da foto
+  const marcarRosto=(i,[t,q,x])=>{ i._med={topo:alt(i)*t/1000,alt:alt(i)*(q-t)/1000,cx:larg(i)*x/1000,recorte:true}; };
+
   // Nitidez leve (as fontes gratuitas têm 500 px) e contraste de estúdio. Não muda rosto nem corpo.
   function tratar(cv){
     const c=ctxDe(cv), {width:w,height:h}=cv; let im; try{ im=c.getImageData(0,0,w,h); }catch(e){ return; }
@@ -289,6 +292,6 @@ const Banner = (() => {
     let x=F.w/2-(w.reduce((a,b)=>a+b,0)+gap*(ls.length-1))/2; ctx.fillStyle='#e9eae9'; ctx.textAlign='left';
     ls.forEach((t,i)=>{ ctx.fillText(t,x,F.canais.y+s*.33); x+=w[i]+gap; });
   }
-  return { FORMATOS, FUNDOS, MODELOS, modelosPara, novoFundo, fundoExtra, desenhar, medir,
+  return { FORMATOS, FUNDOS, MODELOS, modelosPara, novoFundo, fundoExtra, desenhar, medir, marcarRosto,
     util:{ tela, ctxDe, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, brilho, caber, granulado, espacoCliente, linhaCanais, quebrar, comecar, zona, rostos, cobre, lugares, chao, viva, funda, comFio, brasao, misturar, brilhoDe, medidaDe:limites, marcaSolta, porLogo, porTelefone, folga, patrocinadores } };
 })();

@@ -9,6 +9,7 @@ SITES.efeitos.forEach(o=>Banner.novoEfeito(o.nome,null,o));
 SITES.fundos.forEach(o=>Banner.novoFundo(o.nome,null,o));
 // Fundos e efeitos em imagem abrem só quando pedidos, para a página carregar rápido
 async function porFundo(e,n){ e.fundo=n%Banner.FUNDOS.length; const x=Banner.fundoExtra(e.fundo); if(x&&!x.img) x.img=await Fontes.imagem(x.o.url); return Banner.FUNDOS[e.fundo]; }
+const EFEITO_PADRAO=Math.max(0,Banner.EFEITOS.findIndex(e=>e.energia)); // escolha do Pedro em 26/12: Corte de energia em todos, desde o começo
 async function porEfeito(e,n){ e.efeito=n%Banner.EFEITOS.length; const f=Banner.EFEITOS[e.efeito]; if(f.url&&!f.pronto){ const i=await Fontes.imagem(f.url); if(i) Banner.novoEfeito(f.nome,i,f.opcoes); } return f.nome; }
 const pintar=()=>{ if(d){ Banner.desenhar($('cv'),d,formato); porAlcas($('palco'),$('cv'),()=>pintar()); } };
 let quadro=0; const repintar=()=>{ cancelAnimationFrame(quadro); quadro=requestAnimationFrame(pintar); };
@@ -54,7 +55,7 @@ function corDaLogo(i){ if(!i) return null; try{ const n=60, c=el('canvas',{width
 const miniatura=i=>{ if(!i) return null; const k=Math.min(1,240/Math.max(i.naturalWidth,i.naturalHeight)), c=el('canvas',{width:Math.round(i.naturalWidth*k),height:Math.round(i.naturalHeight*k)}), x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(i,0,0,c.width,c.height); return c; }; // são muitos escudos: guarda só o tamanho usado
 async function abrirLista(js,iso,v){
   const fora=new Set(ler('campFora',[])), canais=ler('canais',{}), itens=[...js].sort((a,b)=>new Date(a.data)-new Date(b.data)).map(j=>{ const t=x=>({nome:x.nome,cor:x.cor,img:null}); return {id:j.id,comp:j.comp,logoUrl:j.compLogo,urls:[j.casa.escudo,j.fora.escudo],casa:t(j.casa),fora:t(j.fora),hora:Fontes.quando(j.data).split(' ').pop(),ord:+new Date(j.data),canal:canais[j.id]||'',sim:!fora.has(j.comp)}; });
-  const comps=[...new Set(js.map(j=>j.comp))], logos={}, c={lista:true,pag:0,d:{grupos:[],data:new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(new Date(iso+'T12:00:00Z')),modelo:ler('modeloLista','neon'),cor:'#19e35a',fundo:0,efeito:0,nomes:NOME_PADRAO,cliente,colorido:opcoesDeCor.colorido}};
+  const comps=[...new Set(js.map(j=>j.comp))], logos={}, c={lista:true,pag:0,d:{grupos:[],data:new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(new Date(iso+'T12:00:00Z')),modelo:ler('modeloLista','neon'),cor:'#19e35a',fundo:0,efeito:EFEITO_PADRAO,nomes:NOME_PADRAO,cliente,colorido:opcoesDeCor.colorido}};
   const agrupar=()=>{ c.d.grupos=comps.map(k=>({comp:k,logo:logos[k]||null,itens:itens.filter(i=>i.comp===k&&i.sim)})).filter(g=>g.itens.length); }, ver=async()=>{ agrupar(); vazio(); await mostrar(c); situacao(c); };
   const vazio=()=>{ const n=c.d.grupos.length>0; c.bts.forEach(b=>b.disabled=!n); };
   const b=(t,f,cl='')=>{ const x=el('button',{textContent:t,className:cl,disabled:true}); x.onclick=f; return x; }, av=t=>{ if(t) c.st.textContent=t; else situacao(c); };
@@ -81,7 +82,7 @@ async function abrirLista(js,iso,v){
 async function montar(c,v){
   const j=c.jogo; c.st.textContent='Montando';
   const lado=t=>({time:t,nome:t.nome,cor:t.cor,escudo:null,foto:null,jogador:'',opcoes:[],ajuste:{zoom:1,x:0,y:0}});
-  const n={casa:lado(j.casa),fora:lado(j.fora),comp:j.comp,compLogo:null,quando:Fontes.quando(j.data),local:j.local||'',canais:j.canais||(j.local?[j.local]:[]),canaisTexto:(j.canais||[]).join(', '),cliente,destaque:ler('cor','#d3121a'),fundo:0,efeito:0,nomes:NOME_PADRAO,modelo:'confronto',colorido:opcoesDeCor.colorido};
+  const n={casa:lado(j.casa),fora:lado(j.fora),comp:j.comp,compLogo:null,quando:Fontes.quando(j.data),local:j.local||'',canais:j.canais||(j.local?[j.local]:[]),canaisTexto:(j.canais||[]).join(', '),cliente,destaque:ler('cor','#d3121a'),fundo:0,efeito:EFEITO_PADRAO,nomes:NOME_PADRAO,modelo:'confronto',colorido:opcoesDeCor.colorido};
   coresDiferentes(n);
   const [[,est],e1,e2,cl]=await Promise.all([preparar(),Fontes.imagem(j.casa.escudo),Fontes.imagem(j.fora.escudo),Fontes.imagem(j.compLogo)]);
   Object.assign(n,{estadio:est,compLogo:cl}); n.casa.escudo=e1; n.fora.escudo=e2;
@@ -101,10 +102,10 @@ async function destaque(L,rapido){
 }
 // ---------- outra foto: o elenco inteiro, com os destaques antes, e os três tipos de foto ----------
 const TIPOS=[['pose','Pose'],['frente','Frente a frente'],['festa','Comemoração']];
-const doCatalogo=L=>{ if(Fontes.pronto) return []; const n=L.time.completo, k=Object.keys(FOTOS_CORPO).find(c=>Fontes.mesmoClube(n,c)); return k?FOTOS_CORPO[k].map(([nome,a,t=''])=>({nome,foto:SITES.corpo+a+'.png',t})):[]; };
+const doCatalogo=L=>{ if(Fontes.pronto) return []; const n=L.time.completo, k=Object.keys(FOTOS_CORPO).find(c=>Fontes.mesmoClube(n,c)); return k?FOTOS_CORPO[k].map(([nome,a,t='',rosto])=>({nome,foto:SITES.corpo+a+'.png',t,rosto})):[]; };
 const fotosDoTipo=(L,lado,t)=>doCatalogo(L).filter(o=>t==='frente'?o.t.includes(lado==='casa'?'d':'e'):t==='festa'?o.t.includes('f'):!o.t);
 const tiposPara=d=>TIPOS.filter(([t])=>t==='pose'||['casa','fora'].every(k=>fotosDoTipo(d[k],k,t).length));
-async function porFoto(L,o){ const i=await Fontes.imagem(o.foto); if(!i) return false; L.foto=i; L.jogador=o.nome; L.fotoAtual=o.foto; L.ajuste={zoom:1,x:0,y:0}; return true; }
+async function porFoto(L,o){ const i=await Fontes.imagem(o.foto); if(!i) return false; if(o.rosto) Banner.marcarRosto(i,o.rosto); L.foto=i; L.jogador=o.nome; L.fotoAtual=o.foto; L.ajuste={zoom:1,x:0,y:0}; return true; }
 // a próxima foto do time: primeiro as que já temos, depois o resto do elenco, um nome por vez
 async function proximaFoto(c,k){ const L=c.d[k], t=c.d.tipoFoto||'pose', ja=L.fotoAtual;
   if(t!=='pose'){ const l=fotosDoTipo(L,k,t); let p=l.findIndex(o=>o.foto===ja); for(let n=0;n<l.length;n++){ p=(p+1)%l.length; if(await porFoto(L,l[p])) return l.length>1; } return false; }
