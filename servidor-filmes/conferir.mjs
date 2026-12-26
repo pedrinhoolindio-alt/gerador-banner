@@ -1,5 +1,5 @@
 // Confere a lista antes de instalar. O registro do GitHub é público: aqui só saem contagens e o site onde as imagens estão, nunca o endereço da lista, títulos ou acesso.
-import { abrirLista, servidor } from './lista.js';
+import { abrirLista, servidor } from './lista.js'; import { abrirLinha } from './limpar.js';
 const E = process.env, falta = ['LISTA_ENDERECO', 'LISTA_USUARIO', 'LISTA_SENHA'].filter(n => !String(E[n] || '').trim());
 // esconde também os pedaços: o GitHub só esconde sozinho o valor inteiro
 for (const v of String(E.LISTA_ENDERECO || '').split(/[,\s]+/).filter(Boolean)) { const b = servidor(v); if (b) { const u = new URL(b); [b, u.host, u.hostname].forEach(x => console.log('::add-mask::' + x)); } }
@@ -12,7 +12,7 @@ const dorme = s => new Promise(r => setTimeout(r, s * 1000)), calma = async f =>
 const pedirL = L.pedir; L.pedir = async (...a) => { await dorme(1); return calma(() => pedirL(...a)); };
 try { await L.pedir('get_vod_categories'); await dorme(2); const cs = await L.categorias();
   for (const tipo of ['filme', 'serie']) { const c = cs.filter(x => x.tipo === tipo), casas = {}, campos = { ano: 0, nota: 0, genero: 0, entrou: 0 }; let total = 0, maior = 0; const amostra = [];
-    for (const x of c.slice(0, 25)) { pesos.length = 0; const bruto = await L.pedir(tipo === 'serie' ? 'get_series' : 'get_vod_streams', { category_id: x.id }); maior = Math.max(maior, ...pesos); (Array.isArray(bruto) ? bruto : []).forEach(b => soma(casas, L.origemDaImagem(b.stream_icon || b.cover))); const l = await L.categoria(tipo, x.id); total += l.length; l.forEach(i => Object.keys(campos).forEach(k => i[k] && campos[k]++)); if (l[0] && amostra.length < 10) amostra.push(l[0].id); }
+    for (const x of c.slice(0, 25)) { pesos.length = 0; const bruto = await L.pedir(tipo === 'serie' ? 'get_series' : 'get_vod_streams', { category_id: x.id }); maior = Math.max(maior, ...pesos); (Array.isArray(bruto) ? bruto : []).forEach(b => soma(casas, L.origemDaImagem(b.stream_icon || b.cover))); const l = (await L.categoria(tipo, x.id)).map(y => abrirLinha(y, tipo)); total += l.length; l.forEach(i => Object.keys(campos).forEach(k => i[k] && campos[k]++)); if (l[0] && amostra.length < 10) amostra.push(l[0].id); }
     console.log(`\n${tipo === 'serie' ? 'Séries' : 'Filmes'}: ${c.length} categorias, ${total} títulos. Maior categoria: ${Math.round(maior / 1024)} KB`); console.log('Na lista:', Object.entries(campos).map(([k, n]) => `${k} ${pc(n, total)}`).join(', ')); console.log('Cartazes em:', dizer(casas));
     const tem = {}, fundos = {}; for (const id of amostra) { const r = await L.pedir(tipo === 'serie' ? 'get_series_info' : 'get_vod_info', tipo === 'serie' ? { series_id: id } : { vod_id: id }), f = r.info && r.info.backdrop_path; soma(fundos, L.origemDaImagem(Array.isArray(f) ? f[0] : f)); const t = await L.titulo(tipo, id); Object.keys(t).forEach(k => t[k] && soma(tem, k)); }
     console.log(`Ao abrir (${amostra.length} títulos):`, Object.entries(tem).map(([k, n]) => `${k} ${pc(n, amostra.length)}`).join(', ')); console.log('Artes largas em:', dizer(fundos)); }

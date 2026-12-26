@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Conferir a lista
         if: inputs.fazer == 'conferir'
-        run: cp servidor-filmes/lista.js /tmp/lista.mjs && sed "s#./lista.js#/tmp/lista.mjs#" servidor-filmes/conferir.mjs > /tmp/conferir.mjs && node /tmp/conferir.mjs
+        run: mkdir /tmp/c && cp servidor-filmes/{lista.js,limpar.js,conferir.mjs} /tmp/c/ && echo '{"type":"module"}' > /tmp/c/package.json && node /tmp/c/conferir.mjs
       - name: Instalar na Cloudflare
         if: inputs.fazer == 'instalar'
         uses: cloudflare/wrangler-action@v3

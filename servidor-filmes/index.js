@@ -3,9 +3,9 @@
 import { abrirLista } from './lista.js';
 const HORA = 3600, memoria = new Map(), andando = new Map(), NUM = /^\d{1,9}$/; let aberta = null; // uma lista por processo, para os pedidos andarem em fila
 
-// As capas que vêm do TMDB só saem para o login de dono. Quem decide é o Supabase, a cada passe; aqui só há a chave pública dele.
+// As capas só saem para o login de dono. Quem decide é o Supabase, a cada passe; aqui só há a chave pública dele.
 const BASE = 'https://hwstdgykminhggfrkwhn.supabase.co', CHAVE = 'sb_publishable_uS_gYshRI2hjRAgMetdw3A_5vjgBnvi', donos = new Map();
-const semCapas = corpo => corpo.replace(/"(cartaz|fundo)":"https?:\/\/(?:[^"\/]*\.)?(?:tmdb|themoviedb)\.org(?::\d+)?\/[^"]*"/gi, '"$1":null');
+const semCapas = corpo => corpo.replace(/"(?:tmdb:\/|lista:\/|fora:http)[^"]*"/g, 'null');
 async function perguntar(passe) { const h = { apikey: CHAVE, Authorization: 'Bearer ' + passe }, pega = async caminho => { const r = await fetch(BASE + caminho, { headers: h, signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error('nao'); return r.json(); };
   const { id } = await pega('/auth/v1/user'); if (!/^[0-9a-f-]{36}$/.test(id || '')) return false; const [q] = await pega('/rest/v1/clientes?select=papel,ativo&id=eq.' + id); return !!q && q.papel === 'dono' && q.ativo === true; }
 async function ehDono(request) { const m = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(request.headers.get('Authorization') || ''); if (!m || m[1].length > 4000) return false;
@@ -36,7 +36,7 @@ export default {
 
     // três memórias: a deste processo, a da Cloudflare e a do navegador (pelo Cache-Control). Dois pedidos iguais ao mesmo tempo viram um só
     async function guardada(chave, vale, buscar) { const tem = memoria.get(chave); if (tem && tem.ate > Date.now()) return tem.corpo;
-      const guardado = typeof caches !== 'undefined' && caches.default, ficha = new Request('https://memoria.quasar/lista3/' + chave), guardar = corpo => { memoria.set(chave, { corpo, ate: Date.now() + vale * 1000 }); if (memoria.size > 200) memoria.delete(memoria.keys().next().value); return corpo; };
+      const guardado = typeof caches !== 'undefined' && caches.default, ficha = new Request('https://memoria.quasar/lista6/' + chave), guardar = corpo => { memoria.set(chave, { corpo, ate: Date.now() + vale * 1000 }); if (memoria.size > 200) memoria.delete(memoria.keys().next().value); return corpo; };
       try { const r = guardado && await guardado.match(ficha); if (r) return guardar(await r.text()); } catch (e) {}
       let p = andando.get(chave); if (!p) { p = buscar().then(itens => JSON.stringify({ itens })).finally(() => andando.delete(chave)); andando.set(chave, p); }
       const corpo = guardar(await p); if (guardado) { const g = guardado.put(ficha, new Response(corpo, { headers: { 'Cache-Control': `public, max-age=${vale}` } })).catch(() => 0); ctx && ctx.waitUntil ? ctx.waitUntil(g) : await g; } return corpo; }

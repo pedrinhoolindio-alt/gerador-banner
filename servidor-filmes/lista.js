@@ -1,12 +1,7 @@
+import { texto, genero, nota, anoDe, abrirLinha } from './limpar.js';
 // Lê o catálogo de filmes e séries da lista do Quasar Play e devolve só o que o banner usa.
 // Endereço, usuário e senha vêm de segredos (LISTA_ENDERECO, LISTA_USUARIO, LISTA_SENHA). Nada daqui devolve link de vídeo nem canal ao vivo.
 const FORA = /adult|\bxxx\b|\+ ?18|18 ?\+|\bhot\b|er[oó]tic|porn|\bsexo?\b|canais|24 ?h/i;
-const MARCAS = /\s*[\[(](?:l|pt-?pt|pt-?br|leg|legendad[oa]s?|dub|dublad[oa]s?|dual|nacional|4k|uhd|fhd|hd|hdr|sdr|cam|h\.?26[45]|h[ií]brido|cinema|\d{3,4}p)(?:[ ./|-][^\])]*)?[\])]/gi, FIM = /\s+(?:4k|uhd|fhd|hd|hdr|legendad[oa]|dublad[oa]|dual|cam)$/i;
-const texto = (v, n) => (v == null ? '' : String(v)).replace(/<[^>]*>/g, ' ').replace(/https?:\/\/\S+/gi, '').replace(/\s+/g, ' ').trim().slice(0, n);
-
-// "Nome do filme (2026) [L] 4K" vira título e ano
-export function nomeLimpo(bruto) { let t = texto(bruto, 160).replace(MARCAS, ''), ano = ''; while (FIM.test(t)) t = t.replace(FIM, ''); const m = t.match(/^(.+?)\s*(?:[(\[]\s*((?:19|20)\d\d)\s*[)\]]|[-–|]\s*((?:19|20)\d\d))$/), n = m && (m[2] || m[3]); if (n && +n <= new Date().getFullYear() + 2) { ano = n; t = m[1].replace(/[\s\-–|]+$/, ''); } while (FIM.test(t)) t = t.replace(FIM, ''); return { titulo: t.trim(), ano }; }
-
 // aceita só o servidor (com ou sem http) ou o link inteiro da lista: fica apenas o servidor
 export function servidor(v) { v = String(v || '').trim(); if (!v) return ''; if (!/^https?:\/\//i.test(v)) v = 'http://' + v; try { const u = new URL(v); if (!u.hostname) return ''; return u.origin + u.pathname.replace(/\/(get|player_api|xmltv|panel_api)\.php$/i, '').replace(/\/c\/?$/, '').replace(/\/+$/, ''); } catch (e) { return ''; } }
 const ehNumero = h => /^[\d.]+$/.test(h) || h.includes(':'), raiz = h => ehNumero(h) ? h : h.split('.').slice(/\.(com|net|org|co|gov)\.[a-z]{2}$/.test(h) ? -3 : -2).join('.');
@@ -15,7 +10,7 @@ const CONHECIDOS = /(^|\.)(tmdb\.org|themoviedb\.org|imgur\.com|media-amazon\.co
 
 export function abrirLista(env, buscarWeb = fetch) {
   const bases = String(env.LISTA_ENDERECO || '').split(/[,\s]+/).map(servidor).filter(Boolean).slice(0, 4), segredos = [env.LISTA_USUARIO, env.LISTA_SENHA].map(s => String(s || '').trim());
-  const pronta = bases.length > 0 && segredos.every(Boolean), hosts = bases.map(b => { try { return new URL(b).hostname; } catch (e) { return ''; } }), vaza = s => segredos.some(x => x && (s.includes(x) || s.includes(encodeURIComponent(x))));
+  const pronta = bases.length > 0 && segredos.every(Boolean), hosts = bases.map(b => { try { return new URL(b).hostname; } catch (e) { return ''; } }), proibidos = [...new Set(segredos.filter(Boolean).flatMap(x => [x, encodeURIComponent(x)]))], vaza = s => proibidos.some(x => s.includes(x));
   const daLista = h => hosts.some(x => x && raiz(x) === raiz(h)), motivo = { ultimo: '' }; // o servidor da lista, ou outro nome do mesmo dono
   // um pedido por vez, com respiro, para não cansar o servidor da lista. Se ele mandar esperar pouco, tentamos mais uma vez
   const dorme = ms => new Promise(f => setTimeout(f, ms)), respiro = env.RESPIRO == null ? 250 : +env.RESPIRO; const fila = []; let ocupado = false;
@@ -27,20 +22,24 @@ export function abrirLista(env, buscarWeb = fetch) {
     if (!vez && motivo.ultimo === 'resposta 429' && motivo.espera <= 5) { await dorme((motivo.espera || 2) * 1000); return pedirAgora(acao, extra, 1); }
     throw new Error('lista'); } // sem o endereço na mensagem
   const origemDaImagem = u => { try { const x = new URL(String(u)); return hosts.includes(x.hostname) ? (bases.some(b => new URL(b).host === x.host) ? 'servidor da própria lista' : 'servidor da própria lista, em outra porta') : daLista(x.hostname) ? 'outro endereço do dono da lista' : ehNumero(x.hostname) ? 'endereço numérico' : CONHECIDOS.test(x.hostname) ? x.hostname : 'outro site, nome escondido'; } catch (e) { return ''; } };
-  // imagem de fora: o endereço dela. Imagem guardada no servidor da lista: só o caminho, para o endereço da lista não aparecer.
-  function imagem(u) { let x; try { x = new URL(String(u || '')); } catch (e) { return null; } if (!/^https?:$/.test(x.protocol) || x.username || x.password || vaza(x.href)) return null;
+  // imagem de fora: o endereço dela, com a marca "fora:". Imagem guardada no servidor da lista: só o caminho, para o endereço da lista não aparecer.
+  // do TMDB vai só o nome do arquivo, com a marca "tmdb:". Pelas marcas o index.js tira todas as capas de quem não é dono
+  const TMDB = 'https://image.tmdb.org/t/p/';
+  function imagem(u) { if (typeof u === 'string' && u.startsWith(TMDB)) { const f = u.slice(u.indexOf('/', TMDB.length)); return /^\/[\w-]{5,60}\.(jpg|png|webp)$/i.test(f) && !vaza(f) ? 'tmdb:' + f : null; } let x; try { x = new URL(String(u || '')); } catch (e) { return null; } if (!/^https?:$/.test(x.protocol) || x.username || x.password || vaza(x.href)) return null;
     if (hosts.includes(x.hostname)) return caminhoServe(x.pathname) ? 'lista:' + x.pathname : null; if (daLista(x.hostname) || ehNumero(x.hostname)) return null;
-    return x.href; }
+    if (/(^|\.)(tmdb|themoviedb)\.org$/i.test(x.hostname)) { const f = x.pathname.match(/\/[\w-]{5,60}\.(jpg|jpeg|png|webp)$/i); return f ? 'tmdb:' + f[0] : null; }
+    return 'fora:' + x.href; }
   const caminhoServe = p => /^\/[\w\-./%~+@ ]{1,300}\.(jpe?g|png|webp)$/i.test(p) && !p.includes('..') && !/%2e|%2f|%5c/i.test(p) && !vaza(p);
-  const nota = i => { const n = parseFloat(String(i.rating ?? '').replace(',', '.')) || (parseFloat(i.rating_5based) || 0) * 2; return n > 0 && n <= 10 ? Math.round(n * 10) / 10 : 0; };
-  const GENEROS = { 'sci-fi': 'Ficção científica', 'science fiction': 'Ficção científica', 'sci-fi & fantasy': 'Ficção e fantasia', action: 'Ação', 'action & adventure': 'Ação e aventura', adventure: 'Aventura', comedy: 'Comédia', horror: 'Terror', thriller: 'Suspense', mystery: 'Mistério', romance: 'Romance', family: 'Família', kids: 'Infantil', animation: 'Animação', documentary: 'Documentário', war: 'Guerra', western: 'Faroeste', music: 'Música', history: 'História', fantasy: 'Fantasia', cinema: '', series: '', serie: '', 'séries': '', filme: '', filmes: '' };
-  const genero = g => { const l = texto(Array.isArray(g) ? g.join(', ') : g, 160).split(/[,/|]/).map(x => x.trim()).filter(Boolean); for (const x of l) { const k = x.toLowerCase(), t = k in GENEROS ? GENEROS[k] : x.split(/ & | e /)[0].slice(0, 28); if (t) return t; } return ''; }, fundoDe = i => imagem(Array.isArray(i.backdrop_path) ? i.backdrop_path[0] : i.backdrop_path), dataDe = i => { const d = texto(i.releaseDate || i.releasedate || i.release_date, 12); return /^(19|20)\d\d/.test(d) ? d : ''; };
-  function curto(x, serie) { const n = nomeLimpo(x.name || x.title), data = dataDe(x); return { id: +(serie ? x.series_id : x.stream_id) || 0, tipo: serie ? 'serie' : 'filme', titulo: n.titulo, ano: n.ano || data.slice(0, 4), genero: genero(x.genre), nota: nota(x), cartaz: imagem(x.stream_icon || x.cover), ...(serie ? { sinopse: texto(x.plot, 320), fundo: fundoDe(x) } : {}), entrou: +(x.added || x.last_modified) || 0 }; }
+  const fundoDe = i => imagem(Array.isArray(i.backdrop_path) ? i.backdrop_path[0] : i.backdrop_path), dataDe = i => i.releaseDate || i.releasedate || i.release_date || '', notaDe = i => i.rating && i.rating !== '0' ? i.rating : (parseFloat(i.rating_5based) || 0) * 2;
   const ehSerie = t => t === 'serie';
   const categorias = async () => (await Promise.all(['filme', 'serie'].map(async t => { const l = await pedir(ehSerie(t) ? 'get_series_categories' : 'get_vod_categories'); return (Array.isArray(l) ? l : []).map(c => ({ id: String(c.category_id), tipo: t, nome: texto(c.category_name, 60) })).filter(c => /^\d{1,9}$/.test(c.id) && c.nome && !FORA.test(c.nome)); }))).flat();
-  async function categoria(tipo, id) { const l = await pedir(ehSerie(tipo) ? 'get_series' : 'get_vod_streams', { category_id: id }), vistos = new Set(); return (Array.isArray(l) ? l : []).filter(x => String(x.is_adult || '0') === '0').map(x => curto(x, ehSerie(tipo))).filter(x => x.id && x.titulo && !vistos.has(x.titulo + x.ano) && vistos.add(x.titulo + x.ano)).sort((a, b) => b.entrou - a.entrou); }
-  async function titulo(tipo, id) { const s = ehSerie(tipo), r = await pedir(s ? 'get_series_info' : 'get_vod_info', s ? { series_id: id } : { vod_id: id }), i = (r && r.info) || {}, seg = +i.duration_secs || 0, m = String(i.duration || '').match(/^(\d{1,2}):(\d\d)/); const data = dataDe(i);
-    return { sinopse: texto(i.plot || i.description, 900), genero: genero(i.genre), ano: data.slice(0, 4), nota: nota(i), minutos: s ? 0 : Math.round(seg / 60) || (m ? +m[1] * 60 + +m[2] : 0), temporadas: s ? Object.keys(r.episodes || {}).filter(k => +k > 0).length : 0, cartaz: imagem(i.cover_big || i.movie_image || i.cover), fundo: fundoDe(i) }; }
+  // o plano grátis dá pouco tempo de conta por pedido: aqui só escolhemos os campos, e o aparelho limpa os textos (limpar.js)
+  const cru = (v, n) => { v = typeof v === 'string' ? v : v == null ? '' : Array.isArray(v) ? v.join(', ') : String(v); if (v.length > n) v = v.slice(0, n); return v.includes('//') ? texto(v, n) : v; };
+  async function categoria(tipo, id) { const s = ehSerie(tipo), l = await pedir(s ? 'get_series' : 'get_vod_streams', { category_id: id }), o = []; if (!Array.isArray(l)) return o;
+    for (const x of l) { if (x.is_adult && String(x.is_adult) !== '0') continue; const n = +(s ? x.series_id : x.stream_id) || 0, nome = cru(x.name || x.title, 160); if (!n || !nome) continue; const y = [n, nome, notaDe(x), +(x.added || x.last_modified) || 0, imagem(x.stream_icon || x.cover)]; if (s || x.genre) y.push(cru(x.genre, 80), String(dataDe(x)).slice(0, 10), cru(x.plot, 320), fundoDe(x)); o.push(y); }
+    return o; }
+  async function titulo(tipo, id) { const s = ehSerie(tipo), r = await pedir(s ? 'get_series_info' : 'get_vod_info', s ? { series_id: id } : { vod_id: id }), i = (r && r.info) || {}, seg = +i.duration_secs || 0, m = String(i.duration || '').match(/^(\d{1,2}):(\d\d)/);
+    return { sinopse: texto(i.plot || i.description, 900), genero: genero(i.genre), ano: anoDe(dataDe(i)), nota: nota(notaDe(i)), minutos: s ? 0 : Math.round(seg / 60) || (m ? +m[1] * 60 + +m[2] : 0), temporadas: s ? Object.keys(r.episodes || {}).filter(k => +k > 0).length : 0, cartaz: imagem(i.cover_big || i.movie_image || i.cover), fundo: fundoDe(i) }; }
   async function arquivo(caminho) { for (const b of bases) { try { const r = await buscarWeb(new URL(b).origin + caminho, { redirect: 'manual', signal: AbortSignal.timeout(12000) }); if (r.ok && /^image\/(jpe?g|png|webp)/i.test(r.headers.get('content-type') || '')) return r; } catch (e) {} } return null; }
   return { pronta, motivo, pedir, categorias, categoria, titulo, arquivo, caminhoServe, origemDaImagem };
 }

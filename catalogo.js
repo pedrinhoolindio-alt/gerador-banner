@@ -2,21 +2,21 @@
 // Enquanto SITES.filmes estiver vazio, a seção mostra os títulos de exemplo.
 const Catalogo=(()=>{
   const NOVAS=/lan[çc]amento|novidade|estreia|cinema|rec[eé]m|2026/i;
-  const GENEROS=[['Ação',/a[çc][ãa]o/i],['Comédia',/com[eé]dia/i],['Drama',/drama/i],['Terror',/terror|horror/i],['Suspense',/suspense|mist[eé]rio/i],['Ficção científica',/fic[çc][ãa]o|sci.?fi/i],['Aventura',/aventura/i],['Animação',/anima[çc]|desenho/i],['Anime',/anime/i],['Família',/fam[ií]lia|infantil|kids/i],['Romance',/romance/i],['Crime',/crime|policial/i],['Guerra',/guerra/i],['Faroeste',/faroeste|western/i],['Novela',/novela/i],['Documentário',/document[aá]rio/i],['Nacional',/naciona(l|is)|brasileir/i]];
+  const GENEROS=[['Ação',/(^|[^a-zà-ú])a[çc][ãa]o/i],['Comédia',/com[eé]dia/i],['Drama',/drama/i],['Terror',/terror|horror/i],['Suspense',/suspense|mist[eé]rio/i],['Ficção científica',/fic[çc][ãa]o|sci.?fi/i],['Aventura',/aventura/i],['Animação',/anima[çc]|desenho/i],['Anime',/anime/i],['Família',/fam[ií]lia|infantil|kids/i],['Romance',/romance/i],['Crime',/crime|policial/i],['Guerra',/guerra/i],['Faroeste',/faroeste|western/i],['Novela',/novela/i],['Documentário',/document[aá]rio/i],['Nacional',/naciona(l|is)|brasileir/i]];
   const TOPO=30, sem=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(), vistos=new Map(), prontos=new Map(), base=()=>SITES.filmes.replace(/\/?$/,'/');
   const cat={itens:[],estado:'',filtro:'Novidades',busca:'',andando:false}; let vez=0, categorias=[];
   const ligado=()=>!!SITES.filmes;
   // imagem guardada no servidor da lista passa pelo intermediário; as outras vêm no tamanho certo pela ponte
   // do TMDB, pedimos o arquivo no tamanho mais perto do que vai ser usado
-  const TMDB=/^https?:\/\/([^/]*\.)?(tmdb|themoviedb)\.org\/t\/p\/[^/]+\//i, imagem=(u,w)=>!u?null:tamanho(TMDB.test(u)?u.replace(/\/t\/p\/[^/]+\//,`/t/p/${w<=185?'w185':w<=500?'w500':'original'}/`):u,w), tamanho=(u,w)=>u.startsWith('lista:')?base()+'imagem?c='+encodeURIComponent(u.slice(6)):`https://wsrv.nl/?output=jpg&q=88&we&w=${w}&url=${encodeURIComponent(u.replace(/^https?:\/\//,m=>m==='https://'?'ssl:':''))}`;
+  const imagem=(u,w)=>!u?null:tamanho(u.startsWith('tmdb:/')?`https://image.tmdb.org/t/p/${w<=185?'w185':w<=500?'w500':'original'}${u.slice(5)}`:u.replace(/^fora:/,''),w), tamanho=(u,w)=>u.startsWith('lista:')?base()+'imagem?c='+encodeURIComponent(u.slice(6)):`https://wsrv.nl/?output=jpg&q=88&we&w=${w}&url=${encodeURIComponent(u.replace(/^https?:\/\//,m=>m==='https://'?'ssl:':''))}`;
   // quem entrou com o login de dono manda o passe, e o servidor decide se as capas vêm. O que já veio fica guardado no aparelho, para a busca não baixar tudo de novo
   const A=window.QuasarAcesso, CAIXA='quasar-filmes'; let papel=null;
   const ehDono=()=>papel||(papel=(async()=>{ if(!A||!A.temSessao()) return false; for(let i=0;i<150&&!window.quasarCliente;i++) await dorme(100); return !!window.quasarCliente&&window.quasarCliente.papel==='dono'; })());
-  const HORA=36e5, idade=rota=>rota.startsWith('titulo')?72*HORA:rota==='categorias'?12*HORA:24*HORA, ficha=(d,rota)=>new URL(`guardado-filmes/${d?'d':'p'}4/${rota}`,location.href).href;
+  const HORA=36e5, idade=rota=>rota.startsWith('titulo')?72*HORA:rota==='categorias'?12*HORA:24*HORA, ficha=(d,rota)=>new URL(`guardado-filmes/${d?'d':'p'}6/${rota}`,location.href).href;
   async function doAparelho(k,vale){ try{ const r=await (await caches.open(CAIXA)).match(k); return r&&Date.now()-r.headers.get('x-quando')<vale?await r.json():null; }catch(e){ return null; } }
   const noAparelho=async(k,j)=>{ try{ await (await caches.open(CAIXA)).put(k,new Response(JSON.stringify(j),{headers:{'x-quando':String(Date.now())}})); }catch(e){} };
   async function trazer(rota,fresco){ const d=await ehDono(), k=ficha(d,rota); let j=await doAparelho(k,fresco?3*HORA:idade(rota));
-    if(!j){ let h={}; if(d) try{ h={Authorization:'Bearer '+await A.passe()}; }catch(e){} const r=await fetch(base()+rota+'?v=4',{headers:h}); if(!r.ok){ try{ cat.por=(await r.json()).por||'erro '+r.status; }catch(e){ cat.por='erro '+r.status; } throw new Error(r.status); } j=await r.json(); if(!d||j.capas) noAparelho(k,j); }
+    if(!j){ let h={}; if(d) try{ h={Authorization:'Bearer '+await A.passe()}; }catch(e){} const ir=()=>fetch(base()+rota+'?v=6',{headers:h}); let r; try{ r=await ir(); }catch(e){ await dorme(900); try{ r=await ir(); }catch(e){ cat.por='sem resposta'; throw e; } } if(!r.ok){ try{ cat.por=(await r.json()).por||'erro '+r.status; }catch(e){ cat.por='erro '+r.status; } throw new Error(r.status); } j=await r.json(); if(!d||j.capas) noAparelho(k,j); }
     if(j.capas) cat.capas=true; return j.itens; }
   function pegar(rota,fresco){ if(!vistos.has(rota)) vistos.set(rota,trazer(rota,fresco).catch(e=>{ vistos.delete(rota); throw e; })); return vistos.get(rota); }
   const virgula=n=>n?n.toFixed(1).replace('.',','):'', tempo=m=>m?(m>=60?`${m/60|0}h${String(m%60).padStart(2,'0')}`:`${m} min`):'';
@@ -29,7 +29,9 @@ const Catalogo=(()=>{
   // em Novidades, vêm antes os títulos deste ano e do passado com nota boa e já firmada (nota quase 10 costuma ter poucos votos), e filme e série se alternam
   const recente=r=>+r.ano>=new Date().getFullYear()-1?(r.nota>=6.2&&r.nota<=8.9?2:1):0;
   const juntar=(ls,n=TOPO,novas)=>{ const t=new Set(), l=ls.flat().sort((a,b)=>(novas?recente(b)-recente(a):0)||b.entrou-a.entrou).filter(r=>{ const k=r.tipo+sem(r.titulo); return !t.has(k)&&t.add(k); }), f=l.filter(r=>r.tipo!=='serie'), s=l.filter(r=>r.tipo==='serie'), o=[]; while((f.length||s.length)&&o.length<n){ o.push(...f.splice(0,2),...s.splice(0,1)); } return o.slice(0,n).map(item); };
-  const abrir=(c,fresco)=>pegar(`categoria/${c.tipo}/${c.id}`,fresco===true), dos=re=>['filme','serie'].flatMap(t=>categorias.filter(c=>c.tipo===t&&re.test(c.nome)).slice(0,3));
+  // as linhas vêm quase cruas do servidor: limpamos só as que vão aparecer
+  let limpar=null; const limpador=()=>limpar||(limpar=import('./servidor-filmes/limpar.js').catch(e=>{ limpar=null; throw e; }));
+  const abrir=async(c,fresco,quais)=>{ const [l,{abrirLinha}]=await Promise.all([pegar(`categoria/${c.tipo}/${c.id}`,fresco===true),limpador()]); return (quais?l.filter(quais):[...l].sort((a,b)=>b[3]-a[3]).slice(0,160)).map(x=>abrirLinha(x,c.tipo)).filter(r=>r.titulo); }, dos=re=>['filme','serie'].flatMap(t=>categorias.filter(c=>c.tipo===t&&re.test(c.nome)).slice(0,3));
   async function buscar(filtro,busca,avisar){ const v=++vez, valendo=()=>v===vez; Object.assign(cat,{filtro:busca?null:filtro,busca:busca||'',itens:[],estado:'buscando',andando:false}); avisar();
     try{ categorias=await pegar('categorias'); if(!valendo()) return;
       if(busca) return await procurar(busca,valendo,avisar);
@@ -38,7 +40,7 @@ const Catalogo=(()=>{
     }catch(e){ if(!valendo()) return; cat.estado='erro'; } avisar(); }
   // a busca percorre as categorias, com pausa enquanto há um título aberto, e mostra o que já achou. As que já estão no aparelho passam na hora
   async function procurar(q,valendo,avisar){ const alvo=sem(q), fila=[...categorias], achados=[]; let falhas=0; cat.andando=true; cat.total=fila.length; cat.feitas=0;
-    const um=async()=>{ while(fila.length&&valendo()&&achados.length<60){ while(est.tela!=='fila'&&valendo()) await dorme(400); if(!valendo()) return; const c=fila.shift(); let l=[]; try{ l=await abrir(c); }catch(e){ falhas++; } if(!valendo()) return; cat.feitas++; if(cat.feitas%4===0) porSubtitulo(); const novos=l.filter(r=>sem(r.titulo).includes(alvo)); if(novos.length){ achados.push(...novos); const antes=cat.itens.length; cat.itens=juntar([achados],24); cat.estado='pronto'; if(cat.itens.length!==antes) avisar(); } } };
+    const um=async()=>{ while(fila.length&&valendo()&&achados.length<60){ while(est.tela!=='fila'&&valendo()) await dorme(400); if(!valendo()) return; const c=fila.shift(); let l=[]; try{ l=await abrir(c,false,x=>sem(x[1]).includes(alvo)); }catch(e){ falhas++; } if(!valendo()) return; cat.feitas++; if(cat.feitas%4===0) porSubtitulo(); const novos=l; if(novos.length){ achados.push(...novos); const antes=cat.itens.length; cat.itens=juntar([achados],24); cat.estado='pronto'; if(cat.itens.length!==antes) avisar(); } } };
     await Promise.all([um(),um(),um()]); if(!valendo()) return; cat.andando=false; if(!cat.itens.length) cat.estado=falhas&&falhas===categorias.length?'erro':'vazio'; avisar(); }
   const texto=()=>({buscando:cat.busca&&cat.total?`Procurando “${cat.busca}” no catálogo: ${Math.round(cat.feitas/cat.total*100)}%`:'Buscando os títulos',erro:`Não consegui abrir o catálogo agora${cat.por?` (${cat.por})`:''}. Toque de novo em uma opção.`,vazio:cat.busca?`Nada encontrado para “${cat.busca}”.`:'Nada por aqui agora. Tente outra opção.'}[cat.estado]||(cat.busca?`Resultado para “${cat.busca}”. ${cat.andando?`Procurando mais: ${Math.round(cat.feitas/cat.total*100)}%.`:'Toque em um título e o banner sai pronto.'}`:'Toque em um título e o banner sai pronto.'));
   const esquecer=()=>caches.delete(CAIXA).catch(()=>0);
