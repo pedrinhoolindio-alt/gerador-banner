@@ -17,7 +17,7 @@ const Movimento=(()=>{
 
   // ---------- fazer o vídeo ----------
   const chave=(it,f)=>`${versao(it)}|${f}`;
-  const ligar=()=>filmador||(filmador=new Promise((ok,no)=>{ const w=new Worker('filmador.js'); w.onerror=e=>{ filmador=null; no(e); }; w.onmessage=e=>{ if(e.data.pronto){ mandarMarca(w); return ok(w); } const q=espera; if(!q||e.data.n!==q.n) return; if(e.data.parte!=null) return q.aviso(e.data.parte); espera=null; q.ok(e.data.r); }; }));
+  const ligar=()=>filmador||(filmador=new Promise((ok,no)=>{ const w=new Worker('filmador.js'+SELO); w.onerror=e=>{ filmador=null; no(e); }; w.onmessage=e=>{ if(e.data.pronto){ mandarMarca(w); return ok(w); } const q=espera; if(!q||e.data.n!==q.n) return; if(e.data.parte!=null) return q.aviso(e.data.parte); espera=null; q.ok(e.data.r); }; }));
   function fazer(it,f,aviso){ const k=chave(it,f), g=prontos.get(k); if(g){ g.ouvir=aviso; return g.p; } if(espera){ espera.ok(null); espera=null; } const g2={ouvir:aviso}; prontos.set(k,g2);
     g2.p=(async()=>{ const w=await ligar(), n=++num; if(prontos.get(k)!==g2) return null; mandarMarca(w); const r=await new Promise(ok=>{ espera={n,g:g2,ok,aviso:x=>g2.ouvir&&g2.ouvir(x)}; w.postMessage({n,largura:(navigator.deviceMemory||4)<=2?720:1080,p:pedidoMov(it,{formato:f})}); }); if(!r||!r.blob){ if(prontos.get(k)===g2) prontos.delete(k); return r; }
       r.url=URL.createObjectURL(r.blob); while(prontos.size>6){ const [a,v]=prontos.entries().next().value; prontos.delete(a); v.p.then(x=>x&&x.url&&setTimeout(()=>URL.revokeObjectURL(x.url),3e4)); } return r; })().catch(e=>{ prontos.delete(k); console.warn('vídeo',e&&e.message); return {erro:true}; }); return g2.p; }

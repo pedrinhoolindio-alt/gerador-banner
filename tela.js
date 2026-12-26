@@ -1,8 +1,9 @@
 // Tela nova. O nome do sistema fica só aqui: troque nesta linha e muda em todo lugar. Ele nunca entra no banner do cliente.
 const NOME_DO_SISTEMA='Quasar Studio';
+const SELO=document.documentElement.dataset.v?'?v='+document.documentElement.dataset.v:'';
 const $=id=>document.getElementById(id), B=document.body, el=(t,p={},...f)=>{ const e=document.createElement(t); for(const [k,v] of Object.entries(p)) k==='style'?Object.assign(e.style,v):k in e?e[k]=v:e.setAttribute(k,v); e.append(...f.filter(x=>x!=null)); return e; };
 const calmo=matchMedia('(prefers-reduced-motion:reduce)').matches, TEMPO=calmo?0:360, dorme=ms=>new Promise(r=>setTimeout(r,ms)), quadro=()=>new Promise(r=>requestAnimationFrame(()=>r()));
-document.title=$('sistema').textContent=NOME_DO_SISTEMA;
+document.title=NOME_DO_SISTEMA; $('sistema').firstElementChild.alt=NOME_DO_SISTEMA; // a logo fica em logo/horizontal.svg
 
 // ---------- seções ----------
 // foto: imagem da seção. fx: ponto da imagem que nunca sai do corte. lado: onde fica o texto.
@@ -26,7 +27,7 @@ const abrir=src=>new Promise(r=>{ const i=new Image; i.onload=()=>r(i); i.onerro
 // o desenho acontece fora da tela principal, em até dois ajudantes; se o navegador recusar, acontece aqui mesmo.
 // O prazo é longo porque, em rede lenta, o ajudante ainda está baixando as letras: desenhar na tela principal travaria tudo
 const ajudantes=[], esperas={}; let numPedido=0;
-const novoAjudante=()=>new Promise(r=>{ try{ const w=new Worker('desenhista.js'); w.fila=0; w.ultimo=''; const t=setTimeout(()=>r(null),30000); w.onerror=()=>{ clearTimeout(t); r(null); }; w.onmessage=e=>{ if(e.data.pronto){ clearTimeout(t); ajudantes.push(w); mandarMarca(w); girar(); return r(w); } const f=esperas[e.data.n]; delete esperas[e.data.n]; f&&f(e.data.r); }; }catch(e){ r(null); } });
+const novoAjudante=()=>new Promise(r=>{ try{ const w=new Worker('desenhista.js'+SELO); w.fila=0; w.ultimo=''; const t=setTimeout(()=>r(null),30000); w.onerror=()=>{ clearTimeout(t); r(null); }; w.onmessage=e=>{ if(e.data.pronto){ clearTimeout(t); ajudantes.push(w); mandarMarca(w); girar(); return r(w); } const f=esperas[e.data.n]; delete esperas[e.data.n]; f&&f(e.data.r); }; }catch(e){ r(null); } });
 const ajudanteOk=novoAjudante(); ajudanteOk.then(w=>{ if(w&&(navigator.hardwareConcurrency||2)>=4&&(navigator.deviceMemory||4)>=4) novoAjudante(); });
 // quem desenhou o jogo por último ainda tem a base dele pronta
 const escolher=p=>{ const livre=ajudantes.reduce((a,b)=>b.fila<a.fila?b:a), dele=ajudantes.find(w=>w.ultimo===p.chave); return dele&&dele.fila<=livre.fila?dele:livre; };
@@ -52,7 +53,7 @@ const pedido=(it,o)=>({tipo:it.tipo,d:it.d,chave:`${it.id}|${it.v}`,pagina:it.pa
 const capa=(it,p=0)=>pedir(`capa|${versao(it)}`,()=>urlDe(pedido(it,{formato:'feed',menor:[720,900],q:.88})),p,it);
 const pecaChave=(it,f)=>`peca|${versao(it)}|${f}${emMov(it)?'|mov':''}`, peca=(it,f,p=5)=>{ const m=emMov(it); return pedir(pecaChave(it,f),()=>urlDe((m?pedidoMov:pedido)(it,{formato:f,q:.95})),p,it); };
 const cenaChave=it=>`cena|${it.id}|${it.tipo==='jogo'?[it.d.fundo,it.d.fundoMeu?1:0,it.d.casa.foto,it.d.fora.foto,it.d.casa.cor,it.d.fora.cor,it.d.colorido,it.d.luzTimes]:it.f?[it.f.limpo,it.f.fundo]:''}|${PE}`;
-const cena=(it,p=3)=>it.tipo==='lista'?Promise.resolve(null):pedir(cenaChave(it),()=>urlDe(pedido(it,{cena:PE?'pe':'larga',q:.85})),p,it);
+const cena=(it,p=3)=>it.tipo==='lista'?Promise.resolve(null):pedir(cenaChave(it),()=>urlDe(pedido(it,{cena:PE?'pe':'larga',dir:!!it.esporte,q:.85})),p,it);
 const vale=(k,it)=>k.startsWith('cena')?k===cenaChave(it):k.startsWith('mini')||k.includes(`|${versao(it)}`);
 function guardarImagem(k,u){ pronto[k]=u; ordem.push(k); while(ordem.length>90){ const v=ordem.shift(), x=pronto[v]; delete pronto[v]; delete ZONAS_DE[x]; if(x) setTimeout(()=>URL.revokeObjectURL(x),4000); } }
 // se o banner mudou enquanto esperava na fila, não vale mais a pena desenhar a versão velha

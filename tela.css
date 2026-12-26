@@ -167,5 +167,10 @@ body:not(.chegou) #inicio{visibility:hidden}.indo #inicio{overflow:hidden}
 #amostras{transition:transform .42s var(--curva),visibility 0s}body:not(.chegou) #amostras,.indo #amostras{transform:translateY(100vh);visibility:hidden;transition:transform .42s cubic-bezier(.5,0,.8,.4),visibility 0s .42s}
 [data-sec=inicio] #fila,[data-sec=inicio] #secoes{visibility:hidden;pointer-events:none}[data-sec=inicio] #sombra{opacity:0}#sombra{transition:opacity .3s}
 [data-sec=inicio] #topo{pointer-events:none;background:linear-gradient(rgba(2,5,11,.82),rgba(2,5,11,0))}
-#topo{justify-content:flex-start}#sair{display:none;margin-left:auto;min-height:44px;padding:0 1.2em;border:1px solid rgba(214,230,250,.28);border-radius:99px;background:rgba(4,9,18,.66);font-weight:600;pointer-events:auto}[data-sec=inicio] #sair:not([hidden]){display:block}
-.pe #sair{position:absolute;right:var(--m);top:10px}
+#topo{justify-content:flex-start}#conta{display:flex;gap:8px;margin-left:auto;pointer-events:none}#sair,#painelDono{min-height:44px;padding:0 1.2em;border:1px solid rgba(214,230,250,.28);border-radius:99px;background:rgba(4,9,18,.66);font-weight:600;pointer-events:auto}#conta [hidden],body:not([data-sec=inicio]) #sair{display:none}
+.pe #conta{position:absolute;right:var(--m);top:10px}.pe:not([data-sec=inicio]) #conta{top:4px}.pe:not([data-sec=inicio]) #painelDono{min-height:28px;font-size:.88em;position:relative}.pe:not([data-sec=inicio]) #painelDono::before{content:'';position:absolute;inset:-4px -14px -3px}
+
+/* enquanto só o mosaico está ligado (abertura.js) */
+.abrindo main,.abrindo #folha,.abrindo #folhaFundo,.abrindo #aviso,.abrindo #veu{visibility:hidden!important}.pe.abrindo #secoes{height:var(--hs,48px)}
+
+#sistema{display:flex;align-items:center}#sistema img{display:block;height:max(26px,calc(var(--u)*3.9));width:auto}.pe #sistema img{height:max(23px,calc(var(--u)*3.2))}
