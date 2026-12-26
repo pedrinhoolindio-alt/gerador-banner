@@ -104,7 +104,7 @@
   async function chegar(){ fila(); const video=!calmo()&&await tocar(); if(B.dataset.fase!=='liberado') return corrida.pause(); $('fila').scrollLeft=0; ['ap0','ap1','ap2'].forEach(i=>$(i).style.opacity='');
     if(calmo()){ B.dataset.tela='voo'; const c=[$('cena'),$('entrada')].map(e=>e.animate([{opacity:1},{opacity:0}],{duration:220,fill:'both'})); await Promise.all(c.map(a=>a.finished)); c.forEach(a=>a.cancel()); return pousar(); }
     const prontas=$('gramado').firstChild&&$('boca').firstChild; if(prontas) $('cena').classList.add('fundo3');
-    const P=pe(), e=geo.em||16, de=$('logoIngresso').getBoundingClientRect(); B.dataset.tela='voo'; $('pular').hidden=false;
+    const P=pe(), e=geo.em||16, de=(()=>{ const r=document.createRange(); r.selectNodeContents($('logoIngresso')); return (r.getBoundingClientRect?r:$('logoIngresso')).getBoundingClientRect(); })(); B.dataset.tela='voo'; $('pular').hidden=false;
     const A=(el,q,o)=>{ const a=(typeof el==='string'?$(el):el).animate(q,{fill:'both',easing:'linear',...o}); anims.push(a); return a; };
     // 1. a luz corre no picote e o canhoto é destacado
     const S=geo.s, l=geo.larg; A('corte',[{transform:`${geo.corte} scale(${l*.5},${S*.02})`,opacity:1},{transform:`${geo.corte} scale(${l},${S})`,opacity:1,offset:.5,easing:'ease-out'},{transform:`${geo.corte} scale(${l*2.1},${S*1.12})`,opacity:0}],{duration:460,easing:'cubic-bezier(.3,0,.2,1)'});
