@@ -55,8 +55,17 @@ label{display:block;font-size:14px;color:var(--s);margin:12px 0 0}label>*{margin
 .fotos button{flex:none;width:92px;height:auto;padding:6px 4px;font-size:13px;line-height:1.15}
 .fotos img{display:block;width:100%;height:78px;object-fit:cover;object-position:top}
 input[type=range]{padding:0;accent-color:var(--g)}input[type=color]{padding:4px}
-.card .vira{grid-template-columns:1fr 1fr}.escolha{margin-top:10px}.marca{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;font-size:15px;color:var(--t)}.marca input{flex:none;width:20px;height:20px;min-height:0;margin:0;accent-color:var(--g)}.marca:not(.forte){padding-left:30px}.forte{font-weight:700}.jogo{display:flex;align-items:center;gap:10px}.jogo .marca{flex:1;min-width:0}.jogo>input{flex:none;width:112px;margin:3px 0}
+.card .vira{grid-template-columns:1fr 1fr}.escolha{margin-top:10px}.marca{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;font-size:15px;color:var(--t)}.marca input{flex:none;width:20px;height:20px;min-height:0;margin:0;accent-color:var(--g)}.marca:not(.forte){padding-left:30px}.forte{font-weight:700}.tons{margin-top:10px}.cores{display:flex;gap:6px;margin:10px 0 2px}.palcoCard{user-select:none;-webkit-user-select:none}.cor{position:relative;flex:0 1 36px;min-width:0;aspect-ratio:1;min-height:0;padding:0;margin:0;border-radius:50%;border:2px solid rgba(0,0,0,.18);display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;cursor:pointer;overflow:visible}.cor span{pointer-events:none;text-shadow:0 0 4px #000,0 0 2px #000}.cor[aria-pressed=true],.cor.sim{outline:3px solid var(--t);outline-offset:2px}.outra{background:conic-gradient(#ff3040,#ffc933,#19e35a,#17e3e8,#1f9bff,#a64bff,#ff3d9a,#ff3040);font-size:20px}.outra input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;margin:0;padding:0}.outra:focus-within{outline:3px solid var(--t);outline-offset:2px}.jogo{display:flex;align-items:center;gap:10px}.jogo .marca{flex:1;min-width:0}.jogo>input{flex:none;width:112px;margin:3px 0}
 .dois{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.palcoCard,#palco{position:relative}.palcoCard>img{display:block}
+.alca{position:absolute;touch-action:none;cursor:move;border-radius:6px;background:center/contain no-repeat;user-select:none;-webkit-user-select:none}
+.alca::before{content:"";position:absolute;inset:-9px}
+.alca:hover,.alca:focus-visible,.alca.move{outline:2px dashed #ffd21f;outline-offset:4px;box-shadow:0 0 0 4px rgba(0,0,0,.35)}
+.alca i{position:absolute;right:-17px;bottom:-17px;width:34px;height:34px;cursor:nwse-resize;touch-action:none;opacity:0}.alca i::after{content:"";position:absolute;inset:9px;border-radius:50%;background:#ffd21f;border:2px solid #10150f}
+.alca:hover i,.alca:focus i,.alca.move i{opacity:1}@media (hover:none){.alca i{opacity:.9}}
+.alca b{display:block;font:700 20px/1.05 Archivo,Arial,sans-serif;color:#fff;white-space:nowrap}
+.recado{position:absolute;left:8px;right:8px;bottom:8px;margin:0;padding:8px 10px;border-radius:8px;background:#10150f;color:#fff;font-size:14px;text-align:center;pointer-events:none}
+.mover .alca{display:none}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -68,8 +77,10 @@ input[type=range]{padding:0;accent-color:var(--g)}input[type=color]{padding:4px}
   <section id="jogos"><div class="dentro">
     <div class="barra"><div class="fila" id="dias"><button data-d="0" aria-pressed="true">Hoje</button><button data-d="1">Amanhã</button><input type="date" id="data" aria-label="Outra data"></div>
     <div class="fila formatos"><button data-f="story" aria-pressed="true">Story</button><button data-f="feed">Feed</button><button data-f="quadrado">Quadrado</button></div></div>
+    <div class="fila tons" role="group" aria-label="Fundo"><button data-c="0" aria-pressed="true">Fundo escuro</button><button data-c="1">Fundo colorido</button></div>
     <p id="previa" hidden style="margin-top:12px">Prévia com dois jogos reais já carregados. A lista automática do dia entra quando o site for publicado.</p>
     <p id="avisoJogos" role="status" style="margin-top:14px"></p>
+    <p id="dicaMarca" hidden style="margin-top:10px">Arraste a logo ou o telefone no banner para mudar o lugar. Vale para todos.</p>
     <div id="lista" class="grade"></div>
     <details id="mao"><summary>Montar outro confronto</summary>
       <label>Campeonato<select id="liga"></select></label>
@@ -83,7 +94,11 @@ input[type=range]{padding:0;accent-color:var(--g)}input[type=color]{padding:4px}
     <div class="dois"><label>Logo<input type="file" accept="image/*" id="cLogo"></label><label>Telefone<input type="tel" id="cTel" autocomplete="tel" placeholder="(00) 00000-0000"></label></div>
     <p class="sub">Redes que aparecem no rodapé do Jogos do dia:</p>
     <div class="dois"><label>Instagram<input id="r_instagram" placeholder="@seuperfil" autocomplete="off"></label><label>YouTube<input id="r_youtube" placeholder="@seucanal" autocomplete="off"></label><label>TikTok<input id="r_tiktok" placeholder="@seuperfil" autocomplete="off"></label><label>Facebook<input id="r_facebook" placeholder="sua página" autocomplete="off"></label></div>
-    <div id="cPrevia"></div><button id="cTirar" hidden style="margin-top:12px">Tirar a logo</button><p id="cAviso" role="status"></p></div></section>
+    <div id="cPrevia"></div>
+    <div id="mAjustes" hidden><p class="sub">Para mudar o lugar, arraste a logo ou o telefone em qualquer banner. O lugar vale para todos, nos três formatos e nos próximos dias.</p>
+      <div class="fila"><button id="mMenor">Logo menor</button><button id="mMaior">Logo maior</button><button id="mPadrao" hidden>Voltar ao padrão</button></div>
+      <label class="marca"><input type="checkbox" id="mLivre">Deixar exatamente onde eu soltar, mesmo por cima de rosto ou texto</label><p id="mAviso" role="status"></p></div>
+    <button id="cTirar" hidden style="margin-top:12px">Tirar a logo</button><p id="cAviso" role="status"></p></div></section>
 </main>
 </div>
 <div id="telaBanner" hidden><section><div class="dentro">

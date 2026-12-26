@@ -30,7 +30,7 @@
       for(let y=0;y<n;y++) for(let x=0;x<n;x++){ const i=(y*n+x)*4; if(p[i+3]<150) continue; const viz=[[1,0],[-1,0],[0,1],[0,-1]].some(([u,v])=>{ const X=x+u*2,Y=y+v*2; return X<0||Y<0||X>=n||Y>=n||p[(Y*n+X)*4+3]<60; }); if(!viz) continue; tot++; if(.3*p[i]+.59*p[i+1]+.11*p[i+2]<78) b++; } r=tot>0&&b/tot>.30; }catch(e){} escuro.set(img,r); return r; }
   function escudo(ctx,img,cx,cy,z,k,nome,f){ if(!img){ const t=nome.replace(/[^\p{L} ]/gu,'').trim().slice(0,3).toUpperCase(); ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,z*.44,0,7); ctx.fillStyle='rgba(255,255,255,.06)'; ctx.fill(); ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=Math.max(2,z*.02); ctx.stroke(); ctx.restore(); if(t) por(ctx,f,cabe(ctx,f,[t],z*.62,z*.24),t,cx,cy,{fill:'rgba(255,255,255,.8)'}); return; } // clube sem escudo na fonte: só as iniciais
     const g=ctx.createRadialGradient(cx,cy,0,cx,cy,z*.72); g.addColorStop(0,U.cor(k,.22)); g.addColorStop(1,U.cor(k,0)); ctx.fillStyle=g; ctx.fillRect(cx-z*.72,cy-z*.72,z*1.44,z*1.44);
-    if(apagado(img)){ const e=Math.max(2,z*.026), s=Math.ceil(z+e*4), c=U.tela(s,s), x=U.ctxDe(c); U.caber(x,img,s/2,s/2,z-e*2,z-e*2,false); x.globalCompositeOperation='source-in'; x.fillStyle='#f3f5f4'; x.fillRect(0,0,s,s); for(let i=0;i<20;i++){ const a=i/20*Math.PI*2; ctx.drawImage(c,cx-s/2+Math.cos(a)*e,cy-s/2+Math.sin(a)*e); } U.caber(ctx,img,cx,cy,z-e*2,z-e*2,false); }
+    if(apagado(img)) U.comFio(ctx,img,cx,cy,z,z);
     else U.caber(ctx,img,cx,cy,z,z,false); }
 
   // Texto em uma ou duas linhas, sempre dentro da largura
@@ -63,7 +63,7 @@
     const cc=xc+wc/2, comp=j.comp.toUpperCase(); if(j.logo){ U.caber(ctx,j.logo,cc,y+h*.38,wc*.62,h*.44,false); bloco(ctx,e.a,comp,cc,y+h*.79,wc*.84,h*.30,h*.175); } else bloco(ctx,e.a,comp,cc,cy,wc*.82,h*.52,h*.20);
   }
 
-  function ambiente(ctx,F,d,k){ const W=F.w,H=F.h; const f={...d,casa:{cor:k},fora:{cor:k}}; U.fundo(ctx,F,f); Banner.aplicarEfeito(ctx,F,f);
+  function ambiente(ctx,F,d,k){ const W=F.w,H=F.h; const f={...d,casa:{cor:d.colorido?d.cor:k},fora:{cor:d.colorido?d.cor2||d.cor:k}}; U.fundo(ctx,F,f); Banner.aplicarEfeito(ctx,F,f); if(d.colorido) return U.chao(ctx,F,f,0,[[0,.10],[.5,.20],[1,.62]]);
     let g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'rgba(3,5,5,.70)'); g.addColorStop(.5,'rgba(3,5,5,.80)'); g.addColorStop(1,'rgba(3,5,5,.90)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
     ctx.save(); ctx.globalCompositeOperation='lighter'; // luz da cor nos cantos e dois feixes por canto
     [[W*1.02,-H*.01,.62],[-W*.04,H*.24,.34],[W*1.04,H*.55,.26],[0,H*1.02,.52],[W,H*1.02,.52]].forEach(([x,y,a])=>{ const r=W*.58, q=ctx.createRadialGradient(x,y,0,x,y,r); q.addColorStop(0,U.cor(k,a)); q.addColorStop(.35,U.cor(k,a*.32)); q.addColorStop(1,U.cor(k,0)); ctx.fillStyle=q; ctx.fillRect(x-r,y-r,r*2,r*2); });
@@ -72,30 +72,40 @@
   const legivel=k=>{ let c=k; for(let p=0;p<.7;p+=.06){ c=mistura6(k,p); const [r,g,b]=U.rgb(c); if((.3*r+.59*g+.11*b)/255>.47) break; } return c; };
   const mistura6=(h,p)=>'#'+U.rgb(h).map(v=>Math.round(v+(255-v)*p).toString(16).padStart(2,'0')).join('');
 
-  function topo(ctx,W,P,d,k,e,q){ const [sem,...r]=d.data.toUpperCase().split(','), dia=sem.replace('-FEIRA','').trim(), dt=(r.join(',')||'').trim(), c=d.cliente||{}, temLogo=c.logo||c.guia, wm=P.lado&&temLogo?W*.60:W*.86, s1=P.tit, x0=P.lado&&temLogo?W*.055:null;
+  function topo(ctx,W,P,d,k,e,q){ const [sem,...r]=d.data.toUpperCase().split(','), dia=sem.replace('-FEIRA','').trim(), dt=(r.join(',')||'').trim(), c=d.cliente||{}, temLogo=(c.logo&&!((c.lugar||{}).logo||{}).x&&((c.lugar||{}).logo||{}).x!==0)||c.guia, wm=P.lado&&temLogo?W*.60:W*.86, s1=P.tit, x0=P.lado&&temLogo?W*.055:null;
     let a=Math.min(s1/altura(ctx,e.t)*.92,1e4), b=a*.62; const medir=()=>[largura(ctx,e.t,a,dia),largura(ctx,e.t,b,dt)], folga=()=>altura(ctx,e.t)*a*.52; let [w1,w2]=medir(), tot=w1+(dt?folga()*3.1+w2:0); if(tot>wm){ const f=wm/tot; a*=f; b*=f; [w1,w2]=medir(); tot=w1+(dt?folga()*3.1+w2:0); }
-    const x=x0??W/2-tot/2, y=P.topo, al=altura(ctx,e.t)*a; T.solto(ctx,24,6,.8,z=>por(z,e.t,a,dia,x,y,{ax:0,fill:q===3?vertical(z,y,al,[[0,'#ffffff'],[.48,'#c3cbd4'],[.52,'#87919d'],[1,'#f4f7fa']]):BRANCO}));
-    if(dt){ const px=x+w1+folga()*.9, pw=w2+folga()*2.2, ph=al*1.28; ctx.save(); cartao(ctx,px,y-ph/2,pw,ph,ph*.26); ctx.fillStyle=U.cor(k,.16); ctx.fill(); luz(ctx,k,22); ctx.strokeStyle=k; ctx.lineWidth=3; ctx.stroke(); ctx.restore(); por(ctx,e.t,b,dt,px+pw/2,y,{fill:legivel(k)}); }
-    const [my,mh]=P.marca; if(c.logo) U.caber(ctx,c.logo,P.lado?W*.945-W*.13:W/2,my,P.lado?W*.26:W*.60,mh); else if(c.guia){ const gx=P.lado?W*.945-W*.13:W/2, gw=mh*2.4; ctx.save(); ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=3; ctx.setLineDash([12,9]); ctx.strokeRect(gx-gw/2,my-mh/2,gw,mh); ctx.restore(); por(ctx,e.a,mh*.30,'SUA LOGO',gx,my,{fill:'rgba(255,255,255,.75)'}); }
-    else if(!P.lado) T.solto(ctx,30,8,.8,z=>por(z,e.t,cabe(z,e.t,['JOGOS DO DIA'],W*.80,mh*.62),'JOGOS DO DIA',W/2,my,{fill:vertical(z,my,mh*.62,[[0,'#ffffff'],[1,mistura(k,'#ffffff',.45)]])})); }
+    const x=x0??W/2-tot/2, y=P.topo; U.zona(x-16,y-altura(ctx,e.t)*a*.8,tot+32,altura(ctx,e.t)*a*1.6); const al=altura(ctx,e.t)*a; T.solto(ctx,24,6,.8,z=>por(z,e.t,a,dia,x,y,{ax:0,fill:q===3?vertical(z,y,al,[[0,'#ffffff'],[.48,'#c3cbd4'],[.52,'#87919d'],[1,'#f4f7fa']]):BRANCO}));
+    if(dt){ const px=x+w1+folga()*.9, pw=w2+folga()*2.2, ph=al*1.28; ctx.save(); cartao(ctx,px,y-ph/2,pw,ph,ph*.26); ctx.fillStyle=d.colorido?'rgba(7,9,11,.88)':U.cor(k,.16); ctx.fill(); luz(ctx,k,22); ctx.strokeStyle=k; ctx.lineWidth=3; ctx.stroke(); ctx.restore(); por(ctx,e.t,b,dt,px+pw/2,y,{fill:legivel(k)}); }
+  }
+  // lugar padrão da marca: logo grande embaixo do dia (no quadrado, ao lado). Sem logo ali, entra o título
+  const vagaDaLogo=(W,P)=>{ const [my,mh]=P.marca, cx=P.lado?W*.945-W*.13:W/2, w=P.lado?W*.26:W*.60; return {cx,my,mh,w}; };
+  function marcaNoTopo(ctx,W,P,c,f,k,e){ const {cx,my,mh,w}=vagaDaLogo(W,P), n=Math.min(P.lado?1.1:1.25,((c.lugar||{}).logo||{}).k||1);
+    if(f.logo){ const t=U.medidaDe(f.logo), q=Math.min(w*n/t.w,mh*n/t.h); U.porLogo(ctx,f.logo,{x:cx-t.w*q/2,y:my-t.h*q/2,w:t.w*q,h:t.h*q}); return; }
+    if(c.guia&&!f.semLogo){ const gw=mh*2.4; ctx.save(); ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=3; ctx.setLineDash([12,9]); ctx.strokeRect(cx-gw/2,my-mh/2,gw,mh); ctx.restore(); por(ctx,e.a,mh*.30,'SUA LOGO',cx,my,{fill:'rgba(255,255,255,.75)'}); return; }
+    const l=U.lugares().logo; if(P.lado||(l&&U.cobre(W*.16,my-mh*.36,W*.68,mh*.72,[[l.x,l.y,l.w,l.h]]))) return;
+    T.solto(ctx,30,8,.8,z=>por(z,e.t,cabe(z,e.t,['JOGOS DO DIA'],W*.80,mh*.62),'JOGOS DO DIA',W/2,my,{fill:vertical(z,my,mh*.62,[[0,'#ffffff'],[1,mistura(k,'#ffffff',.45)]])})); }
 
   // Rodapé: redes e telefone do cliente. Vazio, não aparece nada.
-  function rodape(ctx,W,P,d,k,e){ const c=d.cliente||{}, [y,h]=P.pe, tel=c.telefone||(c.guia?'(00) 00000-0000':''), rs=Object.keys(REDES).map(n=>[n,((c.redes||{})[n]||'').trim()]).filter(x=>x[1]); if(!rs.length&&!tel) return;
+  function rodape(ctx,W,P,d,k,e,f){ const c=d.cliente||{}, [y,h]=P.pe, tel=f.tel||(c.guia&&!f.semTel?'(00) 00000-0000':''), rs=Object.keys(REDES).map(n=>[n,((c.redes||{})[n]||'').trim()]).filter(x=>x[1]); if(!rs.length&&!tel) return;
     // mesmo nome em todas as redes: os ícones ficam juntos e o nome sai uma vez só
-    const iguais=rs.length>1&&rs.every(r=>r[1].toLowerCase()===rs[0][1].toLowerCase()), partes=[]; if(iguais) partes.push({ic:rs.map(r=>r[0]),t:rs[0][1]}); else rs.forEach(([n,t])=>partes.push({ic:[n],t})); if(tel) partes.push({ic:[],t:tel});
+    const iguais=rs.length>1&&rs.every(r=>r[1].toLowerCase()===rs[0][1].toLowerCase()), partes=[]; if(iguais) partes.push({ic:rs.map(r=>r[0]),t:rs[0][1]}); else rs.forEach(([n,t])=>partes.push({ic:[n],t})); if(tel) partes.push({ic:[],t:tel,tel:!!f.tel});
     const linhas=partes.length>2?[partes.slice(0,Math.ceil(partes.length/2)),partes.slice(Math.ceil(partes.length/2))]:[partes], hl=linhas.length>1?h*.80:h, n=linhas.length;
     linhas.forEach((ps,i)=>{ const yy=y+(i-(n-1)/2)*hl*1.45; let s=hl*.72/altura(ctx,media)*.86, z=hl*.92; const larg=()=>ps.map(p=>p.ic.length*z*1.38+largura(ctx,media,s,p.t)), vao=()=>z*1.5; let ws=larg(), tot=ws.reduce((a,b)=>a+b,0)+vao()*(ps.length-1); if(tot>W*.88){ const f=W*.88/tot; s*=f; z*=f; ws=larg(); tot=ws.reduce((a,b)=>a+b,0)+vao()*(ps.length-1); }
-      let x=W/2-tot/2; ps.forEach((p,m)=>{ if(m) risco(ctx,x-vao()/2,yy-z*.6,x-vao()/2,yy+z*.6,k,3); let u=x; p.ic.forEach(q=>{ ctx.save(); ctx.translate(u,yy-z/2); ctx.scale(z/24,z/24); ctx.fillStyle=legivel(k); ctx.fill(new Path2D(REDES[q])); ctx.restore(); u+=z*1.38; }); por(ctx,media,s,p.t,u,yy,{ax:0}); x+=ws[m]+vao(); }); }); }
+      let x=W/2-tot/2; ps.forEach((p,m)=>{ if(m) risco(ctx,x-vao()/2,yy-z*.6,x-vao()/2,yy+z*.6,k,3); let u=x; p.ic.forEach(q=>{ ctx.save(); ctx.translate(u,yy-z/2); ctx.scale(z/24,z/24); ctx.fillStyle=d.colorido?'#ffffff':legivel(k); ctx.fill(new Path2D(REDES[q])); ctx.restore(); u+=z*1.38; }); por(ctx,media,s,p.t,u,yy,{ax:0}); if(p.tel) U.lugares().telefone={x:u,y:yy-z*.6,w:largura(ctx,media,s,p.t),h:z*1.2}; x+=ws[m]+vao(); }); }); }
 
   // d: igual ao da lista, com cor (neon), itens com ord (instante do jogo) e canal, e cliente com redes
   function desenhar(cv,d,formato,pag=0){
-    const F=Banner.FORMATOS[formato], P=FS[formato], W=F.w, H=F.h, q=d.nomes||0, e=LETRA[q], k=acesa(d.cor), ps=paginas(d.grupos,formato), js=ps[Math.min(pag,ps.length-1)]||[]; cv.width=W; cv.height=H; const ctx=U.ctxDe(cv);
-    ambiente(ctx,F,d,k); topo(ctx,W,P,d,k,e,q);
+    const F=Banner.FORMATOS[formato], P=FS[formato], W=F.w, H=F.h, q=d.nomes||0, e=LETRA[q], k=d.colorido?mistura6(acesa(d.cor),.30):acesa(d.cor), ps=paginas(d.grupos,formato), js=ps[Math.min(pag,ps.length-1)]||[]; cv.width=W; cv.height=H; const ctx=U.ctxDe(cv);
+    U.comecar(); ambiente(ctx,F,d,k); topo(ctx,W,P,d,k,e,q);
     const n=js.length, area=P.fim-P.ini, passo=Math.min(area/n,P.min*([0,2.6,2.0,1.75,1.45][n]||1.36)), h=passo*.875, x=W*.05, w=W-x*2, y0=P.ini+(area-passo*n)*.42, {lw}=medidas(w,h);
     // cartão largo e baixo: os dois nomes numa linha só, se couberem com letra maior
     let um=Math.min(...js.map(j=>cabe(ctx,e.t,[`${j.casa.nome} X ${j.fora.nome}`.toUpperCase()],lw,1e4))); if(um*altura(ctx,e.t)<h*.185) um=0;
     js.forEach((j,i)=>jogo(ctx,W,x,y0+i*passo,w,h,j,k,e,q,um));
     const av='HORÁRIO DE BRASÍLIA'+(ps.length>1?`   ${pag+1}/${ps.length}`:''); por(ctx,e.a,P.pe[1]*.62,av,W/2,Math.min(y0+n*passo+P.pe[1]*.42,P.fim+P.pe[1]*.34),{fill:'rgba(255,255,255,.72)',e:.06});
-    U.granulado(ctx,W,H); rodape(ctx,W,P,d,k,e); return cv; }
+    U.granulado(ctx,W,H); const c=d.cliente||{}; if(n) U.zona(x,y0,w,passo*n); const Lg=c.lugar||{}, soltoTel=Lg.telefone&&Lg.telefone.x!=null; if((c.telefone&&!soltoTel)||Object.values(c.redes||{}).some(Boolean)) U.zona(W*.08,P.pe[0]-P.pe[1]*.9,W*.84,P.pe[1]*1.8);
+    if(c.logo&&!(Lg.logo&&Lg.logo.x!=null)){ const v=vagaDaLogo(W,P); U.zona(v.cx-v.w/2,v.my-v.mh/2,v.w,v.mh); }
+    const f=U.marcaSolta(ctx,F,c,F.cliente.s); marcaNoTopo(ctx,W,P,c,f,k,e); rodape(ctx,W,P,d,k,e,f); return cv; }
+  const linear=v=>{ v/=255; return v<=.04045?v/12.92:((v+.055)/1.055)**2.4; };
+  Banner.acesa=acesa; Banner.sobre=h=>{ const [r,g,b]=U.rgb(h).map(linear); return .2126*r+.7152*g+.0722*b>.27?'#0b0d11':'#ffffff'; };
   Banner.neon={ desenhar, paginas, CORES };
 })();
