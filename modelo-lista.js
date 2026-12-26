@@ -23,13 +23,20 @@
     if(q===5){ const cv=U.tela(W,s*2.4), x=U.ctxDe(cv), w=largura(ctx,e.t,c*.86,t); pincel(x,W/2-w/2-s*.7,W/2+w/2+s*.7,s*1.2,s*1.5,'#c9141c',29); ctx.drawImage(cv,0,y-s*1.2); por(ctx,e.t,c*.86,t,W/2,y); return; }
     solto(ctx,26,8,.75,z=>por(z,e.t,c,t,W/2,y,{fill:q===3?vertical(z,y,a,METAL):q===6?vertical(z,y,a,DOURADO):BRANCO,e:q===6?.03:0})); }
 
+  // Escudo da mesma cor da faixa sumiria (Tottenham no azul, Liverpool no vermelho): ganha um disco claro ou escuro atrás. O escudo entra como veio.
+  const medido=new Map();
+  function disco(img,cor){ const chave=cor, m=medido.get(img)||{}; if(m[chave]!==undefined) return m[chave]; let res=null; try{ const n=48, c=U.ctxDe(U.tela(n,n)); U.caber(c,img,n/2,n/2,n,n,false); const d=c.getImageData(0,0,n,n).data, f=U.rgb(cor).map(v=>v*.8+2); let tot=0, igual=0, luz=0;
+      for(let i=0;i<d.length;i+=4) if(d[i+3]>150){ tot++; luz+=.3*d[i]+.59*d[i+1]+.11*d[i+2]; if(Math.hypot(d[i]-f[0],d[i+1]-f[1],d[i+2]-f[2])<95) igual++; }
+      if(tot&&igual/tot>.40) res=luz/tot>150?'#14171d':'#f4f5f3'; }catch(e){} m[chave]=res; medido.set(img,m); return res; }
+  function escudo(ctx,img,cx,cy,z,cor,sombra){ const k=disco(img,cor); if(!k) return U.caber(ctx,img,cx,cy,z,z,sombra); ctx.fillStyle=k; ctx.beginPath(); ctx.arc(cx,cy,z*.54,0,7); ctx.fill(); U.caber(ctx,img,cx,cy,z*.80,z*.80,false); }
+
   function linha(ctx,W,x0,x1,y,h,j,q,e){ // escudo, nome, horário, nome, escudo
     const m=W/2, bx=W*.085*Math.min(1.25,h/92), r=h*.80, alto=h*.86, inc=q===1||q===2?alto*.16:0, corpo=(a,b)=>{ ctx.beginPath(); ctx.moveTo(a+inc,y-alto/2); ctx.lineTo(b+inc,y-alto/2); ctx.lineTo(b-inc,y+alto/2); ctx.lineTo(a-inc,y+alto/2); ctx.closePath(); };
     const E=U.corDeLuz(j.casa.cor), D=U.corDeLuz(j.fora.cor), g=ctx.createLinearGradient(x0,0,x1,0); g.addColorStop(0,U.cor(E,.80)); g.addColorStop(.34,U.cor(E,.10)); g.addColorStop(.66,U.cor(D,.10)); g.addColorStop(1,U.cor(D,.80));
     corpo(x0,x1); ctx.fillStyle='rgba(8,10,14,.72)'; ctx.fill(); ctx.fillStyle=g; ctx.fill(); if(q===6){ ctx.strokeStyle='rgba(236,199,102,.55)'; ctx.lineWidth=2; ctx.stroke(); }
     const th=cabe(ctx,e.n,[j.hora],bx*1.62,alto*.44); corpo(m-bx,m+bx); ctx.fillStyle=q===3?vertical(ctx,y,alto,METAL):q===6?vertical(ctx,y,alto,DOURADO):q===0?BRANCO:OURO; ctx.fill(); por(ctx,e.n,th,j.hora,m,y,{fill:'#0b0d11'});
     const n1=j.casa.nome.toUpperCase(), n2=j.fora.nome.toUpperCase(), esc=r*.5+h*.16, folga=h*.16, larg=m-bx-x0-esc-r*.5-folga*2.1;
-    [[n1,x0+esc,-1,j.casa],[n2,x1-esc,1,j.fora]].forEach(([n,cx,l,t])=>{ if(t.img) U.caber(ctx,t.img,cx,y,r,r,false); const ini=t.img?cx-l*(r*.5+folga):cx-l*0, mx=t.img?larg:larg+r*.5, s0=alto*.40*e.k/T.altura(ctx,e.n)*.9; // o nome fica encostado no horário
+    [[n1,x0+esc,-1,j.casa],[n2,x1-esc,1,j.fora]].forEach(([n,cx,l,t])=>{ if(t.img) escudo(ctx,t.img,cx,y,r,l<0?E:D,false); const ini=t.img?cx-l*(r*.5+folga):cx-l*0, mx=t.img?larg:larg+r*.5, s0=alto*.40*e.k/T.altura(ctx,e.n)*.9; // o nome fica encostado no horário
       let ls=[n], s=Math.min(s0,cabe(ctx,e.n,ls,mx,1e4)); if(s<s0*.82){ const p=U.quebrar(n); const p2=p.length>1?p:n.includes(' ')?[n.slice(0,n.lastIndexOf(' ')),n.slice(n.lastIndexOf(' ')+1)]:[n]; if(p2.length>1){ ls=p2; s=Math.min(s0*.78,cabe(ctx,e.n,ls,mx,1e4)); } }
       const meio=ini-l*mx/2, lh=T.altura(ctx,e.n)*s*1.28; ls.forEach((t2,i)=>por(ctx,e.n,s,t2,meio,y+(i-(ls.length-1)/2)*lh)); }); }
 
@@ -38,7 +45,7 @@
     const E=U.corDeLuz(j.casa.cor), D=U.corDeLuz(j.fora.cor), g=ctx.createLinearGradient(x0,0,x1,0); g.addColorStop(0,U.cor(E,.82)); g.addColorStop(.42,U.cor(E,.14)); g.addColorStop(.58,U.cor(D,.14)); g.addColorStop(1,U.cor(D,.82));
     forma(x0+inc,x1-inc,a,inc); ctx.fillStyle='rgba(8,10,14,.70)'; ctx.fill(); ctx.fillStyle=g; ctx.fill(); if(q===6){ ctx.strokeStyle='rgba(236,199,102,.6)'; ctx.lineWidth=3; ctx.stroke(); }
     const nomes=[j.casa,j.fora].map(t=>t.nome.toUpperCase()), mx=(x1-x0)/2-bx-W*.05, s=cabe(ctx,e.n,nomes,mx+bx*.28,a*.15);
-    [[j.casa,-1],[j.fora,1]].forEach(([t,l],i)=>{ const cx=m+l*((x1-x0)/4+bx*.22), z=Math.min(a*.56,mx); if(t.img) U.caber(ctx,t.img,cx,y-a*.11,z,z); por(ctx,e.n,s,nomes[i],cx,y+a*.36); });
+    [[j.casa,-1],[j.fora,1]].forEach(([t,l],i)=>{ const cx=m+l*((x1-x0)/4+bx*.22), z=Math.min(a*.56,mx); if(t.img) escudo(ctx,t.img,cx,y-a*.11,z,l<0?E:D); por(ctx,e.n,s,nomes[i],cx,y+a*.36); });
     forma(m-bx,m+bx,by,q===1||q===2?by*.12:0); ctx.fillStyle=q===3?vertical(ctx,y,by,METAL):q===6?vertical(ctx,y,by,DOURADO):q===0?BRANCO:OURO; ctx.fill(); por(ctx,e.n,cabe(ctx,e.n,[j.hora],bx*1.6,by*.46),j.hora,m,y,{fill:'#0b0d11'}); }
 
   function cabecalho(ctx,W,x0,x1,y,h,g,q,e){ const t=g.comp.toUpperCase(), lo=g.logo?h*.92:0, vao=lo?h*.26:0, s=cabe(ctx,e.t,[t],W*.60,h*.40), w=largura(ctx,e.t,s,t), x=W/2-(lo+vao+w)/2, k=q===3?'#d9dfe6':OURO;
