@@ -157,3 +157,15 @@ body[data-tela=fila] #filme,body[data-tela=fila] #somVideo,body[data-tela=fila] 
 
 /* NBA e lutas: a pessoa da imagem fica à esquerda, e o texto vai para a direita */
 body:not(.pe)[data-lado=dir] #cabeca{left:56vw}body:not(.pe)[data-lado=dir][data-tela=fila] #cenas img.larga.vista{transform:translate3d(-24%,0,0)}[data-lado=dir]:not([data-tela=fila]) #sombra::after{transform:none}
+
+/* Início: o mosaico cobre a tela, e a folha das amostras sobe por cima dele */
+#inicio{position:fixed;inset:0;z-index:0;isolation:isolate;overflow:hidden auto;overscroll-behavior:none;scrollbar-width:none;font-size:clamp(15px,min(1.06vw,1.95vh),34px);transition:opacity 0s,visibility 0s}#inicio::-webkit-scrollbar{display:none}
+#inicio .mosaico{position:sticky;inset:auto;top:0;width:100%;height:100%}
+.dentro #inicio{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s,visibility 0s .22s}
+body:not(.chegou) #inicio{visibility:hidden}.indo #inicio{overflow:hidden}
+#inicio .mz-nome{transition:opacity .16s}body.indo:not([data-sec=inicio]) .mz-nome{opacity:0}
+#amostras{transition:transform .42s var(--curva),visibility 0s}body:not(.chegou) #amostras,.indo #amostras{transform:translateY(100vh);visibility:hidden;transition:transform .42s cubic-bezier(.5,0,.8,.4),visibility 0s .42s}
+[data-sec=inicio] #fila,[data-sec=inicio] #secoes{visibility:hidden;pointer-events:none}[data-sec=inicio] #sombra{opacity:0}#sombra{transition:opacity .3s}
+[data-sec=inicio] #topo{pointer-events:none;background:linear-gradient(rgba(2,5,11,.82),rgba(2,5,11,0))}
+#topo{justify-content:flex-start}#sair{display:none;margin-left:auto;min-height:44px;padding:0 1.2em;border:1px solid rgba(214,230,250,.28);border-radius:99px;background:rgba(4,9,18,.66);font-weight:600;pointer-events:auto}[data-sec=inicio] #sair:not([hidden]){display:block}
+.pe #sair{position:absolute;right:var(--m);top:10px}

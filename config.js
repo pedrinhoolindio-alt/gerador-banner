@@ -31,3 +31,5 @@ const TACAS=Object.fromEntries(Object.entries({'bra.1':['q0dwum1798257643','lywv
 
 // Grito de gol no fim do vídeo. Só ligar quando houver som com licença para uso comercial: gere as trilhas com ferramentas/sons.py --grito e guarde em sons/
 self.GRITO_DE_GOL=false;
+// Som no vídeo. Enquanto não houver som definitivo, com licença, o vídeo sai mudo e o botão de som nem aparece
+self.SOM_NO_VIDEO=false;
