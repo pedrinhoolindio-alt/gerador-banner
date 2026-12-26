@@ -1,0 +1,7 @@
+{
+  "name": "quasar-voz",
+  "main": "index.js",
+  "compatibility_date": "2026-11-19",
+  "vars": { "ORIGENS": "https://pedrinhoolindio-alt.github.io,https://quasar-studio.pedrinhoolindio.workers.dev,https://raw.githack.com" },
+  "ratelimits": [ { "name": "LIMITE", "namespace_id": "2614", "simple": { "limit": 60, "period": 60 } } ]
+}

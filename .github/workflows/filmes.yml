@@ -7,7 +7,7 @@ on:
       fazer:
         description: "O que fazer"
         type: choice
-        options: [conferir, instalar, site]
+        options: [conferir, instalar, site, voz]
         default: conferir
 
 permissions:
@@ -20,6 +20,8 @@ jobs:
       LISTA_ENDERECO: ${{ secrets.LISTA_ENDERECO }}
       LISTA_USUARIO: ${{ secrets.LISTA_USUARIO }}
       LISTA_SENHA: ${{ secrets.LISTA_SENHA }}
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
     steps:
       - uses: actions/checkout@v4
       - name: Conferir a lista
@@ -50,3 +52,16 @@ jobs:
           cd servidor-site
           npx --yes wrangler@4.36.0 deploy
           if ! npx --yes wrangler@4.36.0 secret list | grep -q SESSAO_SEGREDO; then openssl rand -base64 48 | tr -d '\n' | npx --yes wrangler@4.36.0 secret put SESSAO_SEGREDO; fi
+      # Servidor de voz e pacotes (ElevenLabs + Supabase)
+      - name: Instalar servidor de voz na Cloudflare
+        if: inputs.fazer == 'voz'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.36.0"
+          workingDirectory: servidor-voz
+          command: deploy
+          secrets: |
+            ELEVENLABS_API_KEY
+            SUPABASE_SERVICE_ROLE_KEY

@@ -20,15 +20,21 @@ window.QuasarAcesso=(()=>{
   async function abrirSite(p){ const ir=(method,headers)=>fetch('/sessao',{method,headers,cache:'no-store',signal:AbortSignal.timeout?.(20000)}).catch(()=>{ throw falha('rede'); });
     const r=await ir('POST',{Authorization:'Bearer '+p}); if(!r.ok) throw falha(r.status===401?'sessao':r.status===403?'bloqueado':r.status===429?'limite':'servidor');
     if(/\/entrar\//.test(location.pathname)&&!(await ir('GET')).ok) throw falha('recado','Este navegador não guardou o seu acesso. Libere os cookies deste site e tente de novo.'); }
+  const VOZ_URL='https://quasar-voz.pedrinhoolindio.workers.dev';
   const idDe=p=>JSON.parse(decodeURIComponent(escape(atob(p.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))))).sub;
-  // quem está dentro: nome, papel e se continua liberado
-  async function quem(){ const p=await passe(), id=idDe(p), [c]=await pedir('/rest/v1/clientes?select=nome,papel,ativo&id=eq.'+id,{metodo:'GET',passe:p}); if(!c?.ativo){ apagar(); throw falha('bloqueado'); } if(FECHADO) await abrirSite(p); const r={...c,id}; try{ localStorage.setItem(QUEM,JSON.stringify({...r,em:Date.now()})); }catch{ /* sem espaço guardado */ } return r; }
+  const vencido=c=>!!c&&c.papel!=='dono'&&!!c.teste_ate&&Date.parse(c.teste_ate)<=Date.now();
+  // quem está dentro: nome, papel, plano, validade do teste, créditos de voz e se continua liberado
+  async function quem(){ const p=await passe(), id=idDe(p), [c]=await pedir('/rest/v1/clientes?select=*&id=eq.'+id,{metodo:'GET',passe:p}); if(!c?.ativo){ apagar(); throw falha('bloqueado'); } if(vencido(c)){ apagar(); throw falha('teste_vencido'); } if(FECHADO) await abrirSite(p); const r={nome:c.nome,papel:c.papel,ativo:c.ativo,plano:c.papel==='dono'?'audio':(c.plano||'video'),teste_ate:c.teste_ate||null,creditos_voz:Number.isFinite(+c.creditos_voz)?+c.creditos_voz:0,id}; try{ localStorage.setItem(QUEM,JSON.stringify({...r,em:Date.now()})); }catch{ /* sem espaço guardado */ } return r; }
   // quem passou pela conferência neste aparelho nos últimos 7 dias, com a mesma sessão: serve só para a tela abrir na hora, enquanto o servidor confere de novo
-  const lembrado=()=>{ try{ const q=JSON.parse(localStorage.getItem(QUEM)), s=ler(); return q&&s&&idDe(s.passe)===q.id&&Date.now()-q.em<6048e5?q:null; }catch{ return null; } };
+  const lembrado=()=>{ try{ const q=JSON.parse(localStorage.getItem(QUEM)), s=ler(); return q&&s&&idDe(s.passe)===q.id&&Date.now()-q.em<6048e5&&!vencido(q)?q:null; }catch{ return null; } };
+  async function voz(caminho,{metodo='GET',corpo,form}={}){ const p=await passe(), base=(window.SITES&&window.SITES.voz)||VOZ_URL; let r, d;
+    try{ r=await fetch(base.replace(/\/?$/,'/')+caminho.replace(/^\//,''),{method:metodo,headers:{Authorization:'Bearer '+p,...(corpo&&!form?{'Content-Type':'application/json'}:{})},body:form||(corpo!==undefined?JSON.stringify(corpo):undefined),signal:AbortSignal.timeout?.(55000)}); d=await r.json().catch(()=>({})); }catch{ throw falha('rede'); }
+    if(r.ok) return d;
+    throw falha(d.recado?'recado':d.erro==='teste_vencido'?'teste_vencido':d.erro==='bloqueado'?'bloqueado':r.status===401?'sessao':r.status===429?'limite':'servidor',d.recado||d.erro); }
   const convidado={};
   return {
-    temSessao:()=>!!ler(), quem, lembrado,
-    passe, // passe de curta duração, só para mandar a um servidor nosso que confira o dono (veja CONFERIR-DONO.md)
+    temSessao:()=>!!ler(), quem, lembrado, voz,
+    passe, // passe de curta duração, só para mandar a um servidor nosso que confira a sessão
     async entrar(email,senha,manter){ gravar(await pedir('/auth/v1/token?grant_type=password',{corpo:{email:email.trim().toLowerCase(),password:senha}}),manter); return quem(); },
     // link de convite: troca o código por uma sessão e grava a senha que a pessoa escolheu
     async criarSenha(codigo,senha){ if(convidado.codigo!==codigo){ const {passe}=await pedir('/functions/v1/clientes',{corpo:{acao:'convite',codigo}}); convidado.d=await pedir('/auth/v1/verify',{corpo:{type:'recovery',token_hash:passe}}); convidado.codigo=codigo; }

@@ -12,7 +12,7 @@ const curta = (status, extra = {}) => new Response(null, { status, headers: { 'C
 
 // quem é o dono do passe e se continua liberado
 async function cliente(passe, base) { const h = { apikey: CHAVE, Authorization: 'Bearer ' + passe }, pega = async c => { const r = await fetch(base + c, { headers: h, signal: AbortSignal.timeout(8000) }); if (r.status === 401 || r.status === 403) throw 401; if (!r.ok) throw 502; return r.json(); };
-  const { id } = await pega('/auth/v1/user'); if (!/^[0-9a-f-]{36}$/.test(id || '')) throw 401; const [c] = await pega('/rest/v1/clientes?select=ativo&id=eq.' + id); if (!c || c.ativo !== true) throw 403; return id; }
+  const { id } = await pega('/auth/v1/user'); if (!/^[0-9a-f-]{36}$/.test(id || '')) throw 401; const [c] = await pega('/rest/v1/clientes?select=*&id=eq.' + id); if (!c || c.ativo !== true || (c.papel !== 'dono' && c.teste_ate && Date.parse(c.teste_ate) <= Date.now())) throw 403; return id; }
 
 async function sessao(req, env, url) {
   if (req.method === 'GET') return curta(await confere(env.SESSAO_SEGREDO, doCookie(req)) ? 204 : 401);
@@ -37,7 +37,7 @@ export default {
     const aberta = /^\/entrar\/[\w./-]*$/.test(p) && !p.includes('..');
     if (!aberta && !await confere(env.SESSAO_SEGREDO, doCookie(req))) return (req.headers.get('Accept') || '').includes('text/html') || p === '/' ? Response.redirect(url.origin + '/entrar/', 302) : curta(401);
     let r = await env.ASSETS.fetch(req); if (/\.mp4$/.test(p)) r = await pedaco(req, r);
-    const h = new Headers(r.headers), parado = /\.(webp|avif|woff2|mp4|png|jpe?g|svg)$/.test(p); if (/\.mp4$/.test(p)) h.set('Accept-Ranges', 'bytes');
+    const h = new Headers(r.headers), parado = /\.(webp|avif|woff2|mp4|aac|png|jpe?g|svg)$/.test(p); if (/\.mp4$/.test(p)) h.set('Accept-Ranges', 'bytes');
     if (r.ok) h.set('Cache-Control', `${aberta ? 'public' : 'private'}, max-age=${parado ? 86400 : /\.(js|css|json)$/.test(p) ? 600 : 0}${parado ? '' : ', must-revalidate'}`);
     h.set('X-Content-Type-Options', 'nosniff'); h.set('X-Frame-Options', 'DENY'); h.set('Referrer-Policy', 'strict-origin-when-cross-origin'); if (!aberta) h.set('X-Robots-Tag', 'noindex');
     return new Response(r.body, { status: r.status, headers: h });

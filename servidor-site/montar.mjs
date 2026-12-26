@@ -1,7 +1,7 @@
 // Junta em publico/ só o que o site usa. Servidores, ferramentas e testes ficam de fora. Rode da raiz: node servidor-site/montar.mjs
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), para = path.join(raiz, 'servidor-site/publico'); fs.rmSync(para, { recursive: true, force: true }); fs.mkdirSync(para);
-const FORA = /^(\.|servidor-|ferramentas$|sons$|zz-|LEIA|README|node_modules$|worker$|wrangler)/i;
+const FORA = /^(\.|servidor-|ferramentas$|zz-|LEIA|README|node_modules$|worker$|wrangler)/i;
 for (const n of fs.readdirSync(raiz)) if (!FORA.test(n)) fs.cpSync(path.join(raiz, n), path.join(para, n), { recursive: true });
 fs.mkdirSync(path.join(para, 'servidor-filmes')); fs.copyFileSync(path.join(raiz, 'servidor-filmes/limpar.js'), path.join(para, 'servidor-filmes/limpar.js'));
 // aqui o login fica sempre na frente, mesmo que a página de teste venha sem ele

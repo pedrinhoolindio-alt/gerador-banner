@@ -10,6 +10,8 @@ const SITES = {
   corpo:    'https://r2.thesportsdb.com/images/media/player/render/',   // fotos de corpo inteiro (lista em fotos.js)
   recortesPorMinuto: 27,                                              // o plano grátis aceita 30
   filmes:   'https://quasar-filmes.pedrinhoolindio.workers.dev',                                                       // endereço do intermediário (servidor-filmes), que lê o catálogo do Quasar Play. Vazio: mostra os exemplos
+  voz:      'https://quasar-voz.pedrinhoolindio.workers.dev',                                                          // endereço do intermediário de voz e pacotes (servidor-voz)
+  whatsappSuporte: '',                                                                                                 // opcional: número com DDI+DDD (ex.: '5585999999999') para botão de contratar pacote
   ponte:    'https://wsrv.nl/?output=webp&q=92&url=',                // entrega recortes e escudos no mesmo tamanho, com um quarto do peso; se falhar, a imagem abre direto do site dela
   estadio:  'img/estadio.webp',   // foto de Mario Klassen, no Unsplash
   // fundos: imagens do Pedro, em cinza. forca (0 a 1) segura os mais carregados; sobe tira um pedaço do alto; luz abaixo de 1 clareia
@@ -31,5 +33,5 @@ const TACAS=Object.fromEntries(Object.entries({'bra.1':['q0dwum1798257643','lywv
 
 // Grito de gol no fim do vídeo. Só ligar quando houver som com licença para uso comercial: gere as trilhas com ferramentas/sons.py --grito e guarde em sons/
 self.GRITO_DE_GOL=false;
-// Som no vídeo. Enquanto não houver som definitivo, com licença, o vídeo sai mudo e o botão de som nem aparece
-self.SOM_NO_VIDEO=false;
+// Som nativo (torcida e efeitos sem voz) nos vídeos em Movimento: liberado nos pacotes Vídeo sem narração, Vídeo com narração e Teste 7 dias
+self.SOM_NO_VIDEO=true;
