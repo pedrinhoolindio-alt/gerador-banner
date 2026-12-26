@@ -61,7 +61,7 @@
   function desenhar(cv,d,formato,pag=0){
     const F0=base(formato), F=U.folga(F0,d.cliente), P=U.folga(FS[formato],d.cliente,F0.h), X=Banner.texto, W=F.w, H=F.h, q=d.nomes||0, e=ESTILO[q], ps=paginas(d.grupos,formato), p=ps[Math.min(pag,ps.length-1)]||[]; cv.width=W; cv.height=H; AC=d.acento?(d.colorido?U.misturar(Banner.acesa(d.acento),'#ffffff',.72):Banner.acesa(d.acento)):OURO; VIVO=!!d.colorido; SOBRE=d.acento?Banner.sobre(AC):'#0b0d11'; const ctx=U.ctxDe(cv); U.comecar(); U.halo(); const esq=temLogo(d.cliente);
     const f={...d,casa:{cor:d.cor},fora:{cor:d.cor2||d.cor}}; U.fundo(ctx,F,f); Banner.aplicarEfeito(ctx,F,f);
-    U.chao(ctx,F,f,0,d.colorido?[[0,.14],[.25,.20],[.75,.34],[1,.80]]:[[0,.38],[.25,.50],[.75,.62],[1,.94]]);
+    U.chao(ctx,F,f,0,d.colorido?[[0,.14],[.25,.20],[.75,.30],[1,.40]]:[[0,.38],[.25,.50],[.75,.54],[1,.50]]);
     if(Banner.energia) Banner.energia.atras(ctx,F,f,{lista:true});
     const tx=titulo(ctx,W,P.topo+P.tit*.5,P.tit,q,e,esq), dt=d.data.toUpperCase(); X.fila(ctx,[{ic:'data',t:dt}],tx,P.topo+P.tit*1.50,W*(esq?.54:.7),P.tit*.56,{q,ac:AC}); U.zona(tx-W*.22,P.topo+P.tit*1.25,W*.44,P.tit*.5);
     const n=p.reduce((s,x)=>s+x.itens.length,0), ch=P.min*CAB*1.08, vao=P.min*VAO, livre=P.fim-P.ini-p.length*ch-(p.length-1)*vao, h=Math.min(livre/n,P.min*([0,4.6,3.6,2.5][n]||1.62)), alto=n*h+p.length*ch+(p.length-1)*vao, x0=W*.055, x1=W-x0; let y=P.ini+(P.fim-P.ini-alto)*.40;
