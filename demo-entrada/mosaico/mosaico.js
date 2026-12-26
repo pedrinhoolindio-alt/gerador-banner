@@ -5,7 +5,9 @@
    const m = QuasarMosaico(elemento, {secoes, aoAbrir(id), aoComecar(id), aoVoltar(id)});
    secoes: [{id, nome, nota, img, imgPe, pos:'50% 30%', posPe, foco:[x,y,altura], focoPe}]  foco em frações da foto: centro e quanto da altura aparece
    m.desdobrar()  a folha se abre (chegada)      m.voltar()  a seção volta para o lugar dela
-   m.abrir(id)    abre sem toque                 m.medir()   refaz as medidas */
+   m.abrir(id)    abre sem toque                 m.medir()   refaz as medidas
+   m.dobrar(f)    dobra a folha um pouco, para quando algo sobe por cima dela
+   folgaBase(pe,W,H)  quantos pixels do pé da tela ficam livres para outra peça */
 (function(){
 'use strict';
 const SVG='http://www.w3.org/2000/svg', lim=(v,a,b)=>v<a?a:v>b?b:v, mix=(a,b,t)=>a+(b-a)*t;
@@ -19,7 +21,7 @@ function matriz(de,para){ const m=vezes(doQuadrado(para),inversa(doQuadrado(de))
 
 window.QuasarMosaico=function(raiz,op){
   const S=op.secoes, calmo=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let W=1,H=1,pe=false,C=2,R=3,D=1000,A=20,P=[],flat=[],aberto=-1,ocupado=false,volta=null,mouse=null,onda=0,quadro=0;
+  let W=1,H=1,pe=false,C=2,R=3,D=1000,A=20,P=[],flat=[],aberto=-1,ocupado=false,volta=null,mouse=null,onda=0,quadro=0,base=0;
   raiz.classList.add('mosaico'); raiz.innerHTML='';
   const vincos=document.createElementNS(SVG,'svg'); vincos.setAttribute('class','mz-vincos'); vincos.setAttribute('aria-hidden','true');
   const vinco=document.createElementNS(SVG,'path'), contorno=document.createElementNS(SVG,'path'); vinco.setAttribute('class','mz-vinco'); contorno.setAttribute('class','mz-contorno'); vincos.append(vinco);
@@ -50,10 +52,10 @@ window.QuasarMosaico=function(raiz,op){
     const px=v=>v.toFixed(1)+'px', cx=v=>ux+uw*v+W*.2, cy=v=>uy+uh*v+H*.2;
     p.dobra.style.background=`linear-gradient(to bottom,rgba(2,5,11,0) ${px(cy(.46))},rgba(2,5,11,.5) ${px(cy(.76))},rgba(2,5,11,.86) ${px(cy(.97))}),`+(p.par?`linear-gradient(97deg,rgba(168,208,255,.17) ${px(cx(0))},rgba(168,208,255,0) ${px(cx(.32))},rgba(2,5,11,0) ${px(cx(.62))},rgba(2,5,11,.46) ${px(cx(1))})`:`linear-gradient(83deg,rgba(2,5,11,.42) ${px(cx(0))},rgba(2,5,11,0) ${px(cx(.36))},rgba(168,208,255,0) ${px(cx(.7))},rgba(168,208,255,.17) ${px(cx(1))})`);
     // nome: no canto de baixo do painel; aberto, vira o título da seção
-    const folga=pe?Math.max(14,W*.04):Math.max(20,W*.016), esq=Math.max(q[0][0],q[3][0],0)+folga, dir=Math.min(q[1][0],q[2][0],W)-folga*.6, base=Math.min(q[2][1],q[3][1],H)-folga*(p.lin===R-1?1.5:1.1);
+    const folga=pe?Math.max(14,W*.04):Math.max(20,W*.016), esq=Math.max(q[0][0],q[3][0],0)+folga, dir=Math.min(q[1][0],q[2][0],W)-folga*.6, pes=Math.min(q[2][1],q[3][1],H-(p.lin===R-1&&op.folgaBase?op.folgaBase(pe,W,H):0))-folga*(p.lin===R-1?1.5:1.1);
     const n=p.nome, corpo=pe?lim(W*.092,28,54):lim(Math.min(W*.032,H*.062),26,92), t=op.titulo?op.titulo(pe,W,H):{x:pe?W*.05:W*.045,y:H*.5,corpo:pe?lim(W*.17,52,104):lim(Math.min(W*.07,H*.14),56,190)};
     n.style.fontSize=t.corpo+'px'; n.style.width='auto'; n.style.maxWidth=(dir-esq)/corpo*t.corpo+'px'; const h=n.offsetHeight; const nn=n.querySelector('.mz-nota'), hn=nn?nn.offsetHeight+t.corpo*.17:0, e=corpo/t.corpo/esc;
-    p.nomeDe=[ux+(esq-x0)/esc,uy+(base-y0)/esc-h*e,e]; p.nomePara=[t.x,t.y-(h-hn),1]; p.nota=nn; }
+    p.nomeDe=[ux+(esq-x0)/esc,uy+(pes-y0)/esc-h*e,e]; p.nomePara=[t.x,t.y-(h-hn),1]; p.nota=nn; }
 
   // ---------- desenho ----------
   const proj=v=>{ const k=D/(D-v[2]); return [W/2+(v[0]-W/2)*k,H/2+(v[1]-H/2)*k]; };
@@ -68,11 +70,11 @@ window.QuasarMosaico=function(raiz,op){
   function folha(f){ const V=flat.map((_,k)=>vertice(k,typeof f==='function'?f(k):f)), Q=V.map(proj); let d='';
     for(const p of P){ let v=p.v.map(k=>V[k]), q=p.v.map(k=>Q[k]); const r=p.realce; if(r>.001){ const c=[0,1].map(e=>q.reduce((s,a)=>s+a[e],0)/4), z=1+.055*r; q=q.map(a=>[c[0]+(a[0]-c[0])*z,c[1]+(a[1]-c[1])*z]); } p.q=q; p.t=tinta(v); por(p,p.uv,q,p.t*(1-r*.85),1-.25*r,0); p.b.style.zIndex=r>.001?7:1; if(r<=.001) d+=traco(q); }
     vinco.setAttribute('d',d); const m=P.reduce((a,p)=>p.realce>a.realce?p:a,P[0]); if(m.realce>.001){ contorno.setAttribute('d',traco(m.q)); contorno.style.opacity=m.realce; } else contorno.style.opacity=0; }
-  function descanso(){ P.forEach(p=>{ p.b.style.visibility=''; p.b.style.willChange=''; p.b.tabIndex=0; p.b.style.cursor=''; }); vincos.style.opacity=1; folha(0); }
+  function descanso(){ P.forEach(p=>{ p.b.style.visibility=''; p.b.style.willChange=''; p.b.tabIndex=0; p.b.style.cursor=''; }); vincos.style.opacity=1; folha(base); }
   const tela=()=>[[0,0],[W,0],[W,H],[0,H]];
   function cheio(p){ P.forEach(o=>{ o.b.style.visibility=o===p?'':'hidden'; o.b.style.willChange=''; o.b.tabIndex=-1; }); p.b.style.cursor='default'; p.b.style.zIndex=10; por(p,tela(),tela(),0,0,1); vincos.style.opacity=0; contorno.style.opacity=0; }
   // realce do painel sob o dedo ou o cursor, e a onda que o cursor faz na folha
-  function mover(){ if(quadro||ocupado||aberto>=0) return; const passo=()=>{ quadro=0; if(ocupado||aberto>=0) return; let vivo=false; for(const p of P){ const d=p.alvo-p.realce; if(Math.abs(d)>.004){ p.realce+=d*.26; vivo=true; } else p.realce=p.alvo; } const o=(mouse?1:0)-onda; if(Math.abs(o)>.01){ onda+=o*.14; vivo=true; } else onda=mouse?1:0; folha(0); if(vivo) quadro=requestAnimationFrame(passo); }; quadro=requestAnimationFrame(passo); }
+  function mover(){ if(quadro||ocupado||aberto>=0) return; const passo=()=>{ quadro=0; if(ocupado||aberto>=0) return; let vivo=false; for(const p of P){ const d=p.alvo-p.realce; if(Math.abs(d)>.004){ p.realce+=d*.26; vivo=true; } else p.realce=p.alvo; } const o=(mouse?1:0)-onda; if(Math.abs(o)>.01){ onda+=o*.14; vivo=true; } else onda=mouse?1:0; folha(base); if(vivo) quadro=requestAnimationFrame(passo); }; quadro=requestAnimationFrame(passo); }
   raiz.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return; mouse=[e.clientX,e.clientY]; mover(); }); raiz.addEventListener('pointerleave',()=>{ mouse=null; mover(); });
 
   function rodar(ms,f){ ocupado=true; cancelAnimationFrame(quadro); quadro=0; P.forEach(p=>p.b.style.willChange='transform'); return new Promise(ok=>{ let t0=0; const g=t=>{ if(!t0) t0=t; const k=Math.min(1,(t-t0)/ms); f(k); if(k<1) requestAnimationFrame(g); else { ocupado=false; ok(); } }; requestAnimationFrame(g); }); }
@@ -84,16 +86,16 @@ window.QuasarMosaico=function(raiz,op){
     await rodar(980,t=>folha(k=>{ const u=lim((t-atraso[k])/.7,0,1), e=sai(u); return (1-e)-Math.sin(Math.PI*lim((u-.55)/.45,0,1))*.012; })); descanso(); }
 
   // o painel sai da folha. e=0 no lugar, e=1 tela cheia; os outros se dobram para trás
-  function saida(p,t,ida){ const V=flat.map((_,k)=>vertice(k,0)), alvo=tela(), dist=p.q0.map((a,k)=>Math.hypot(a[0]-alvo[k][0],a[1]-alvo[k][1])), maior=Math.max(...dist)||1;
+  function saida(p,t,ida){ const V=flat.map((_,k)=>vertice(k,base)), alvo=tela(), dist=p.q0.map((a,k)=>Math.hypot(a[0]-alvo[k][0],a[1]-alvo[k][1])), maior=Math.max(...dist)||1;
     const solta=sai(lim(t/.24,0,1)), q=[], uv=[]; const c=[0,1].map(e=>p.q0.reduce((s,a)=>s+a[e],0)/4);
     for(let k=0;k<4;k++){ const at=.1+(1-dist[k]/maior)*.17, e=vaiVem(lim((t-at)/(.98-.27),0,1)), z=1+.075*solta, a=[c[0]+(p.q0[k][0]-c[0])*z,c[1]+(p.q0[k][1]-c[1])*z]; q.push([mix(a[0],alvo[k][0],e),mix(a[1],alvo[k][1],e)]); uv.push([mix(p.uv[k][0],alvo[k][0],e),mix(p.uv[k][1],alvo[k][1],e)]); }
     const n=vaiVem(lim((t-.16)/.78,0,1)); p.b.style.zIndex=10; por(p,uv,q,p.t0*(1-solta),1-n,n); contorno.setAttribute('d',traco(q)); contorno.style.opacity=solta*(1-lim((t-.55)/.3,0,1));
     let d=''; for(const o of P){ if(o===p) continue; const dx=o.centro[0]-p.centro[0], dy=o.centro[1]-p.centro[1], l=Math.hypot(dx,dy)||1, at=.04+lim(l/Math.hypot(W,H),0,1)*.22, e=lim((t-at)/.6,0,1), g=e*e*(3-2*e), ang=g*1.2*(dx===0?(o.col?1:-1):Math.sign(dx)), ca=Math.cos(ang), sa=Math.sin(ang), m=[0,1,2].map(x=>o.v.reduce((s,k)=>s+V[k][x],0)/4);
       const v=o.v.map(k=>{ const x=V[k][0]-m[0], y=V[k][1]-m[1], z=V[k][2]-m[2]; return [m[0]+x*ca+z*sa+dx/l*g*W*.2,m[1]+y+dy/l*g*H*.12,m[2]-x*sa+z*ca-g*D*.55]; }), r=v.map(proj); por(o,o.uv,r,lim(Math.max(o.t,tinta(v)*.7)+g*.3,0,.9),1,0); o.b.style.zIndex=1; if(g<.35) d+=traco(r); }
     vinco.setAttribute('d',d); vincos.style.opacity=1-lim(t/.3,0,1); }
-  async function abrir(id){ const p=P.find(x=>x.s.id===id); if(!p||ocupado||aberto>=0) return; aberto=p.i; volta=p; mouse=null; onda=0; p.q0=(p.q||p.v.map(k=>proj(vertice(k,0)))).map(a=>a.slice()); p.t0=p.t*(1-p.realce*.85); P.forEach(o=>{ o.realce=0; o.alvo=0; }); if(op.aoComecar) op.aoComecar(id);
+  async function abrir(id){ const p=P.find(x=>x.s.id===id); if(!p||ocupado||aberto>=0) return; aberto=p.i; volta=p; mouse=null; onda=0; p.q0=(p.q||p.v.map(k=>proj(vertice(k,base)))).map(a=>a.slice()); p.t0=p.t*(1-p.realce*.85); P.forEach(o=>{ o.realce=0; o.alvo=0; }); if(op.aoComecar) op.aoComecar(id);
     if(!calmo()){ let avisou=false; await rodar(860,t=>{ saida(p,t); if(t>.72&&!avisou){ avisou=true; if(op.aoAbrir) op.aoAbrir(id); } }); if(!avisou&&op.aoAbrir) op.aoAbrir(id); } else { raiz.animate([{opacity:.4},{opacity:1}],{duration:180}); if(op.aoAbrir) op.aoAbrir(id); }
-    cheio(p); }
+    base=0; cheio(p); }
   async function voltar(){ if(ocupado||aberto<0) return; const p=P[aberto]; if(op.aoVoltar) op.aoVoltar(p.s.id); P.forEach(o=>o.b.style.visibility=''); p.q0=p.v.map(k=>proj(vertice(k,0))); p.t0=p.t; if(!calmo()) await rodar(680,t=>saida(p,1-t)); aberto=-1; descanso(); p.b.focus({preventScroll:true}); P.forEach(o=>o.alvo=0); }
 
   // o foco num painel que passa da borda não pode rolar a folha
@@ -101,9 +103,11 @@ window.QuasarMosaico=function(raiz,op){
   // setas do teclado e do controle da TV andam pela folha
   raiz.addEventListener('keydown',e=>{ const n={ArrowLeft:-1,ArrowRight:1,ArrowUp:-C,ArrowDown:C}[e.key]; if(!n||aberto>=0) return; const i=P.findIndex(p=>p.b===document.activeElement), k=i+n; if(i<0||k<0||k>=P.length||(Math.abs(n)===1&&((k/C)|0)!==((i/C)|0))) return; e.preventDefault(); P[k].b.focus({preventScroll:true}); });
   let espera; addEventListener('resize',()=>{ clearTimeout(espera); espera=setTimeout(()=>{ if(!ocupado) medir(); },90); });
-  P.forEach(p=>p.img.addEventListener('load',()=>{ if(!ocupado) { recorte(p); if(aberto<0) folha(0); } }));
+  P.forEach(p=>p.img.addEventListener('load',()=>{ if(!ocupado) { recorte(p); if(aberto<0) folha(base); } }));
   medir(); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ if(!ocupado) medir(); });
   const prontas=()=>Promise.all(P.map(p=>p.img.decode().catch(()=>{})));
-  return {desdobrar,abrir,voltar,medir,prontas,get aberta(){ return aberto<0?null:P[aberto].s.id; },get ocupada(){ return ocupado; },_ver(t,id){ const p=P.find(x=>x.s.id===id); p.q0=p.v.map(k=>proj(vertice(k,0))); p.t0=p.t; ocupado=true; saida(p,t); },_folha(f){ ocupado=true; folha(f); }};
+  // quanto a folha está dobrada enquanto outra coisa cobre o mosaico (0 aberta, 1 fechada)
+  const dobrar=f=>{ if(aberto>=0) return; base=lim(f,0,1); if(!ocupado) mover(); };
+  return {dobrar,desdobrar,abrir,voltar,medir,prontas,get aberta(){ return aberto<0?null:P[aberto].s.id; },get ocupada(){ return ocupado; },_ver(t,id){ const p=P.find(x=>x.s.id===id); p.q0=p.v.map(k=>proj(vertice(k,0))); p.t0=p.t; ocupado=true; saida(p,t); },_folha(f){ ocupado=true; folha(f); }};
 };
 })();

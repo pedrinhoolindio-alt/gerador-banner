@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#04070d">
-<title>Quasar Studio: Início em mosaico</title>
+<title>Quasar Studio: Início em mosaico, com amostras</title>
 <link rel="stylesheet" href="mosaico.css">
+<link rel="stylesheet" href="amostras.css">
 <style>
 @font-face{font-family:Archivo;src:url(letras/archivo.woff2) format("woff2");font-weight:450 800;font-stretch:100% 116%;font-display:swap}
 @font-face{font-family:"Barlow Condensed";src:url(letras/barlow.woff2) format("woff2");font-weight:900;font-style:italic;font-display:swap}
@@ -15,25 +16,31 @@
 html,body{height:100%;overflow:hidden;background:#04070d;color:var(--texto);font:500 clamp(15px,min(1.06vw,1.95vh),34px)/1.4 Archivo,system-ui,sans-serif;overscroll-behavior:none}
 #fundo{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transition:filter .5s ease-out}
 .folha #fundo{filter:brightness(.42)}
-#topo{position:fixed;inset:0 0 auto;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:max(.9em,env(safe-area-inset-top)) 1.2em 2.2em;background:linear-gradient(rgba(2,5,11,.82),rgba(2,5,11,0));pointer-events:none}
+#topo{position:fixed;inset:0 0 auto;z-index:40;display:flex;justify-content:space-between;align-items:center;padding:max(.9em,env(safe-area-inset-top)) 1.2em 2.2em;background:linear-gradient(rgba(2,5,11,.82),rgba(2,5,11,0));pointer-events:none}
 #topo strong{font-weight:760;font-stretch:112%;font-size:1.2em;letter-spacing:-.02em}
 button.simples{pointer-events:auto;min-height:44px;padding:0 1.15em;border:1px solid rgba(214,230,250,.28);border-radius:99px;background:rgba(4,9,18,.66);color:var(--texto);font:600 1em Archivo,system-ui,sans-serif;cursor:pointer}
 button.simples:focus-visible{outline:3px solid var(--claro);outline-offset:2px}
-#secao{position:fixed;inset:50% 0 0;z-index:15;padding:1em 0 max(1.2em,env(safe-area-inset-bottom));visibility:hidden;pointer-events:none}
+#secao{position:fixed;inset:50% 0 0;z-index:35;padding:1em 0 max(1.2em,env(safe-area-inset-bottom));visibility:hidden;pointer-events:none}
 .dentro #secao{visibility:visible;pointer-events:auto}
 #secao p{padding:0 5vw;max-width:36em;color:var(--apoio);font-size:1.06em}
 #fila{display:flex;gap:.9em;margin-top:1.1em;padding:0 5vw;overflow-x:auto;scrollbar-width:none;height:calc(100% - 4em)}#fila:empty{display:none}
 #fila img{height:100%;border-radius:8px;flex:none}
 .folha #voltar,#voltar{display:none}.dentro #voltar{display:block}.dentro #sair{display:none}
-.mosaico::before{content:"";position:absolute;inset:0;background:#02050b;opacity:0}
+#inicio{position:fixed;inset:0;overflow:hidden auto;overscroll-behavior:none;scrollbar-width:none}#inicio::-webkit-scrollbar{display:none}
+#inicio .mosaico{position:sticky;inset:auto;top:0;width:100%;height:100%}
+/* a folha das amostras sai de cena enquanto uma seção está aberta */
+#amostras{transition:transform .42s cubic-bezier(.16,.9,.24,1),visibility 0s}
+body:not(.folha) #amostras,.indo #amostras{transform:translateY(100vh);visibility:hidden;transition:transform .42s cubic-bezier(.5,0,.8,.4),visibility 0s .42s}
+.indo #inicio{overflow:hidden}
 </style>
 </head>
 <body>
 <img id="fundo" alt="" src="img/campo.webp">
-<main id="mosaico" aria-label="Início"></main>
+<div id="inicio"><main id="mosaico" aria-label="Início"></main><section id="amostras" aria-label="Amostras prontas"></section></div>
 <div id="topo"><strong>Quasar Studio</strong><button class="simples" id="sair" type="button">Ver de novo</button><button class="simples" id="voltar" type="button">Voltar</button></div>
 <section id="secao" aria-live="polite"><p></p><div id="fila"></div></section>
 <script src="mosaico.js"></script>
+<script src="amostras.js"></script>
 <script>
 const $=i=>document.getElementById(i), B=document.body, par=new URLSearchParams(location.search);
 const sec=(id,nome,o)=>({id,nome,img:`img/${id}.webp`,imgPe:`img/${id}-pe.webp`,...o});
@@ -47,11 +54,30 @@ const SECOES=[
 const TEXTO={futebol:'Escolha um banner. Ele já está pronto para baixar.',filmes:'Cartazes prontos dos títulos em destaque.',nba:'O confronto da rodada e a lista de jogos do dia.',lutas:'O cartaz do combate, com os dois lutadores, a data e o horário.',marca:'Seu logo e seu telefone em todos os banners.',banners:'Tudo o que você já fez, para baixar de novo.'};
 const FILA={futebol:['flamengo-palmeiras','villa-leeds','lista','newcastle-city','hull-liverpool','spurs-bournemouth','ipswich-brentford']};
 const calmo=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const m=QuasarMosaico($('mosaico'),{secoes:SECOES,
-  aoAbrir(id){ $('secao').querySelector('p').textContent=TEXTO[id]; $('fila').innerHTML=(FILA[id]||[]).map(b=>`<img alt="Banner ${b.replace('-',' x ')}" src="img/b-${b}.webp">`).join(''); $('fila').scrollLeft=0; B.classList.add('dentro'); if(!calmo){ $('secao').querySelector('p').animate([{opacity:0,transform:'translateX(-24px)'},{opacity:1,transform:'none'}],{duration:340,easing:'cubic-bezier(.16,.9,.24,1)'}); [...$('fila').children].slice(0,5).forEach((f,i)=>f.animate([{opacity:0,transform:`translateX(${90+i*50}px) rotateY(-38deg)`},{opacity:1,transform:'none'}],{duration:520,delay:40+i*55,easing:'cubic-bezier(.16,.9,.24,1)',fill:'backwards'})); } setTimeout(()=>$('voltar').focus({preventScroll:true}),60); },
-  aoVoltar(){ B.classList.remove('dentro'); } });
-$('voltar').onclick=()=>m.voltar(); addEventListener('keydown',e=>{ if(e.key==='Escape') m.voltar(); });
-const chegar=()=>{ $('mosaico').hidden=true; B.classList.remove('folha'); setTimeout(()=>{ $('mosaico').hidden=false; B.classList.add('folha'); m.desdobrar(); },calmo?0:500); };
+const am=(id,nome,tipo,l,a,o)=>({nome,tipo,l,a,img:id,...o}), AMOSTRAS=[
+  am('amostras/supercopa.webp','Flamengo x Palmeiras','Futebol, vídeo',1080,1920,{video:'amostras/supercopa-p.mp4',videoGrande:'amostras/supercopa.mp4'}),
+  am('img/b-villa-leeds.webp','Aston Villa x Leeds','Futebol',640,800),
+  am('amostras/orbita.webp','A última órbita','Filmes e séries, título inventado',428,760),
+  am('img/b-lista.webp','Jogos do dia','Futebol, lista',640,800),
+  am('img/b-hull-liverpool.webp','Hull x Liverpool','Futebol',640,800),
+  am('amostras/guardiao.webp','O guardião da montanha','Filmes e séries, título inventado',608,760),
+  am('amostras/duelo.webp','Duelo de escudos','Futebol',508,903),
+  am('img/b-ipswich-brentford.webp','Ipswich x Brentford','Futebol',640,800),
+  am('amostras/mare.webp','Maré alta','Filmes e séries, título inventado',609,760),
+  am('img/b-newcastle-city.webp','Newcastle x Man City','Futebol',640,800),
+  am('img/b-spurs-bournemouth.webp','Spurs x Bournemouth','Futebol',640,800),
+  am('img/b-flamengo-palmeiras.webp','Flamengo x Palmeiras','Futebol',640,800) ];
+const rem=()=>parseFloat(getComputedStyle(document.documentElement).fontSize);
+// o voltar do celular fecha o que estiver aberto, em vez de sair da página
+let passo=0; const entra=()=>{ passo=1; history.pushState({q:1},''); }, deixa=()=>{ if(passo){ passo=0; history.back(); } }; addEventListener('popstate',()=>{ if(!passo) return; passo=0; if(a.aberta>=0) a.fechar(); else m.voltar(); });
+const m=QuasarMosaico($('mosaico'),{secoes:SECOES, folgaBase:()=>3.1*rem(),
+  aoComecar(){ B.classList.add('indo'); entra(); },
+  aoAbrir(id){ $('inicio').scrollTop=0; $('secao').querySelector('p').textContent=TEXTO[id]; $('fila').innerHTML=(FILA[id]||[]).map(b=>`<img alt="Banner ${b.replace('-',' x ')}" src="img/b-${b}.webp">`).join(''); $('fila').scrollLeft=0; B.classList.add('dentro'); if(!calmo){ $('secao').querySelector('p').animate([{opacity:0,transform:'translateX(-24px)'},{opacity:1,transform:'none'}],{duration:340,easing:'cubic-bezier(.16,.9,.24,1)'}); [...$('fila').children].slice(0,5).forEach((f,i)=>f.animate([{opacity:0,transform:`translateX(${90+i*50}px) rotateY(-38deg)`},{opacity:1,transform:'none'}],{duration:520,delay:40+i*55,easing:'cubic-bezier(.16,.9,.24,1)',fill:'backwards'})); } setTimeout(()=>$('voltar').focus({preventScroll:true}),60); },
+  aoVoltar(){ B.classList.remove('dentro','indo'); deixa(); } });
+const a=QuasarAmostras($('amostras'),{itens:AMOSTRAS,rolagem:$('inicio'),aoAbrir:entra,aoFechar:deixa});
+$('inicio').addEventListener('scroll',()=>{ const i=$('inicio'); m.dobrar(.26*i.scrollTop/Math.max(1,i.scrollHeight-i.clientHeight)); },{passive:true});
+$('voltar').onclick=()=>m.voltar(); addEventListener('keydown',e=>{ if(e.key==='Escape'){ if(a.aberta>=0) a.fechar(); else m.voltar(); } });
+const chegar=()=>{ $('inicio').scrollTop=0; $('mosaico').hidden=true; B.classList.remove('folha'); setTimeout(()=>{ $('mosaico').hidden=false; B.classList.add('folha'); m.desdobrar(); },calmo?0:500); };
 $('sair').onclick=()=>{ if(!m.ocupada) chegar(); };
 const pe=()=>innerWidth/innerHeight<.92; $('fundo').src=pe()?'img/campo-pe.webp':'img/campo.webp';
 m.prontas().then(()=>{ const q=par.get('ver'), t=+par.get('t'); if(!q) return chegar(); B.classList.add('folha'); if(q==='folha') m._folha(t); else m._ver(t,q); }); // ver e t: quadro parado, só para conferência
