@@ -141,3 +141,4 @@ body:not([data-tela=fila]) #aviso,.pe #aviso{bottom:auto;top:12px;transform:tran
 .pe #opcoes.campos,.pe #opcoes.cores{grid-template-rows:none;padding-bottom:10px;margin-bottom:calc(var(--ab) + var(--hb) + 12px)}.pe #opcoes.campos .foto,.pe #opcoes.cores .foto{flex:none}
 .pe #opcoes.campos>.cor{width:auto}.pe #opcoes.campos .opcao span{white-space:normal}
 .pe #opcoes.campos .opcao,.pe #opcoes.cores .opcao{min-height:min-content}.pe #opcoes.campos{grid-auto-rows:max-content}#opcoes.campos .ficha.opcao,.linhaFichas+.ficha{white-space:normal}
+#peca.desenhando{background:#10161e}
