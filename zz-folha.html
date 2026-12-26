@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>folha</title><style>body{margin:0;background:#000;color:#fff;font:12px monospace}iframe{position:fixed;left:-3000px;width:1366px;height:650px}canvas{display:block}pre{margin:0;white-space:pre-wrap}</style><iframe src="index.html?sec=marca"></iframe><canvas id="cv"></canvas><pre id="t">esperando</pre>
+<script>
+const q=new URLSearchParams(location.search), espera=ms=>new Promise(r=>setTimeout(r,ms)), T=document.getElementById('t');
+(async()=>{ const J=document.querySelector('iframe').contentWindow; while(!(J.eval&&(()=>{try{return J.eval('window.pronta&&typeof Fontes')}catch(e){}})())) await espera(200);
+  const E=s=>J.eval(s), Fo=E('Fontes'), Bn=E('Banner'), item=E('itemDeJogo'), esp=q.get('esp'), f=q.get('f')||'feed', pg=+(q.get('p')||0), n=+(q.get('n')||40); let js=[];
+  if(esp) for(const d of q.get('dias').split(',')) js.push(...(await (esp==='nba'?Fo.jogos(d,'nba'):Fo.jogos(d)).catch(()=>[]))); else for(const e of await Fo.eventos()) js.push(...(await Fo.lutas(e).catch(()=>[])));
+  T.textContent=js.length+' no total'; js=js.slice(pg*n,pg*n+n); const its=js.map((j,i)=>item(j,i)); const fot=E('fotografar'); for(let i=0;i<its.length;i+=8) await Promise.all(its.slice(i,i+8).map(x=>fot(x)));
+  const cols=+(q.get('c')||10), w=+(q.get('w')||180), h=Math.round(w*(f==='story'?16/9:f==='quadrado'?1:1.25)), cv=document.getElementById('cv'); cv.width=cols*w; cv.height=Math.ceil(its.length/cols)*h; const c=cv.getContext('2d'), o=[], pintar=E('pintar');
+  for(let i=0;i<its.length;i++){ const it=its[i]; try{ const r=await pintar({tipo:it.tipo,d:it.d,formato:f,pagina:0,menor:[w*2,h*2],q:.9}); c.drawImage(await createImageBitmap(r.blob),i%cols*w,(i/cols|0)*h,w,h); }catch(e){ o.push(it.nome+' ERRO '+e.message); }
+    const d={}; for(const k of ['casa','fora']){ const u=it.d[k].foto; d[k]={foto:u?await Fo.imagem(u):null}; } const m=[]; for(const z of ['story','feed','quadrado']){ const F0=Bn.FORMATOS[z], F=Bn.util.semEsticar(F0,d); m.push(z[0]+':'+['casa','fora'].map(k=>{ const im=d[k].foto; if(!im) return '-'; const me=Bn.medir(im), k2=F.cabeca.alt/me.alt; return Math.round(F.cabeca.topo+((im.naturalHeight||im.height)-me.topo)*k2-F.some[1]); }).join('/')+' r'+Math.round(F.cabeca.alt)); } o.push(it.nome+' '+m.join(' ')); T.textContent=o.join(' | '); }
+  document.title='pronto'; T.textContent+=' FIM'; })().catch(e=>{ T.textContent='ERRO '+e.stack; });
+</script>
