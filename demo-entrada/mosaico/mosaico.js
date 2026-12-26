@@ -47,7 +47,7 @@ window.QuasarMosaico=function(raiz,op){
     const [fx,fy,fh]=(pe?p.s.focoPe:p.s.foco)||[.5,.4,.8], iw=nw*k, ih=nh*k, esc=Math.max(bh/(fh*ih),bw/iw,bh/ih), uw=bw/esc, uh=bh/esc, vx=(Math.max(x0,0)+Math.min(x1,W))/2-x0, vy=(Math.max(y0,0)+Math.min(y1,H))/2-y0, ux=lim(dx+fx*iw-vx/esc,dx,dx+iw-uw), uy=lim(dy+fy*ih-vy/esc,dy,dy+ih-uh);
     const im=p.img.style; im.left=dx+'px'; im.top=dy+'px'; im.width=iw+'px'; im.height=ih+'px';
     p.uv=q.map(a=>[ux+(a[0]-x0)/esc,uy+(a[1]-y0)/esc]); p.esc=esc; p.centro=[(x0+x1)/2,(y0+y1)/2];
-    const px=v=>v.toFixed(1)+'px', cx=v=>ux+uw*v+W, cy=v=>uy+uh*v+H;
+    const px=v=>v.toFixed(1)+'px', cx=v=>ux+uw*v+W*.2, cy=v=>uy+uh*v+H*.2;
     p.dobra.style.background=`linear-gradient(to bottom,rgba(2,5,11,0) ${px(cy(.46))},rgba(2,5,11,.5) ${px(cy(.76))},rgba(2,5,11,.86) ${px(cy(.97))}),`+(p.par?`linear-gradient(97deg,rgba(168,208,255,.17) ${px(cx(0))},rgba(168,208,255,0) ${px(cx(.32))},rgba(2,5,11,0) ${px(cx(.62))},rgba(2,5,11,.46) ${px(cx(1))})`:`linear-gradient(83deg,rgba(2,5,11,.42) ${px(cx(0))},rgba(2,5,11,0) ${px(cx(.36))},rgba(168,208,255,0) ${px(cx(.7))},rgba(168,208,255,.17) ${px(cx(1))})`);
     // nome: no canto de baixo do painel; aberto, vira o título da seção
     const folga=pe?Math.max(14,W*.04):Math.max(20,W*.016), esq=Math.max(q[0][0],q[3][0],0)+folga, dir=Math.min(q[1][0],q[2][0],W)-folga*.6, base=Math.min(q[2][1],q[3][1],H)-folga*(p.lin===R-1?1.5:1.1);
