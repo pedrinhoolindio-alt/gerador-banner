@@ -96,8 +96,10 @@ window.QuasarMosaico=function(raiz,op){
     cheio(p); }
   async function voltar(){ if(ocupado||aberto<0) return; const p=P[aberto]; if(op.aoVoltar) op.aoVoltar(p.s.id); P.forEach(o=>o.b.style.visibility=''); p.q0=p.v.map(k=>proj(vertice(k,0))); p.t0=p.t; if(!calmo()) await rodar(680,t=>saida(p,1-t)); aberto=-1; descanso(); p.b.focus({preventScroll:true}); P.forEach(o=>o.alvo=0); }
 
+  // o foco num painel que passa da borda não pode rolar a folha
+  raiz.addEventListener('scroll',()=>{ raiz.scrollLeft=raiz.scrollTop=0; });
   // setas do teclado e do controle da TV andam pela folha
-  raiz.addEventListener('keydown',e=>{ const n={ArrowLeft:-1,ArrowRight:1,ArrowUp:-C,ArrowDown:C}[e.key]; if(!n||aberto>=0) return; const i=P.findIndex(p=>p.b===document.activeElement), k=i+n; if(i<0||k<0||k>=P.length||(Math.abs(n)===1&&((k/C)|0)!==((i/C)|0))) return; e.preventDefault(); P[k].b.focus(); });
+  raiz.addEventListener('keydown',e=>{ const n={ArrowLeft:-1,ArrowRight:1,ArrowUp:-C,ArrowDown:C}[e.key]; if(!n||aberto>=0) return; const i=P.findIndex(p=>p.b===document.activeElement), k=i+n; if(i<0||k<0||k>=P.length||(Math.abs(n)===1&&((k/C)|0)!==((i/C)|0))) return; e.preventDefault(); P[k].b.focus({preventScroll:true}); });
   let espera; addEventListener('resize',()=>{ clearTimeout(espera); espera=setTimeout(()=>{ if(!ocupado) medir(); },90); });
   P.forEach(p=>p.img.addEventListener('load',()=>{ if(!ocupado) { recorte(p); if(aberto<0) folha(0); } }));
   medir(); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ if(!ocupado) medir(); });
