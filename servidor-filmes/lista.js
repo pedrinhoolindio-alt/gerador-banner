@@ -22,7 +22,7 @@ export function abrirLista(env, buscarWeb = fetch) {
     throw new Error('lista'); } // sem o endereço na mensagem
   const origemDaImagem = u => { try { const x = new URL(String(u)); return hosts.includes(x.hostname) ? (bases.some(b => new URL(b).host === x.host) ? 'servidor da própria lista' : 'servidor da própria lista, em outra porta') : daLista(x.hostname) ? 'outro endereço do dono da lista' : ehNumero(x.hostname) ? 'endereço numérico' : CONHECIDOS.test(x.hostname) ? x.hostname : 'outro site, nome escondido'; } catch (e) { return ''; } };
   // imagem de fora: o endereço dela, com a marca "fora:". Imagem guardada no servidor da lista: só o caminho, para o endereço da lista não aparecer.
-  // do TMDB vai só o nome do arquivo, com a marca "tmdb:". Pelas marcas o index.js tira todas as capas de quem não é dono
+  // do TMDB vai só o nome do arquivo, com a marca "tmdb:". Pelas marcas o index.js tira todas as capas de quem não tem login ativo
   const TMDB = 'https://image.tmdb.org/t/p/';
   function imagem(u) { if (typeof u === 'string' && u.startsWith(TMDB)) { const f = u.slice(u.indexOf('/', TMDB.length)); return /^\/[\w-]{5,60}\.(jpg|png|webp)$/i.test(f) && !vaza(f) ? 'tmdb:' + f : null; } let x; try { x = new URL(String(u || '')); } catch (e) { return null; } if (!/^https?:$/.test(x.protocol) || x.username || x.password || vaza(x.href)) return null;
     if (hosts.includes(x.hostname)) return caminhoServe(x.pathname) ? 'lista:' + x.pathname : null; if (daLista(x.hostname) || ehNumero(x.hostname)) return null;

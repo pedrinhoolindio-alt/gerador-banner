@@ -4,14 +4,14 @@ import { abrirLista } from './lista.js';
 const HORA = 3600, memoria = new Map(), NUM = /^\d{1,9}$/;
 // Entre um pedido e outro só ficam guardados textos prontos. Promessa ou conexão de um pedido não pode ser usada por outro: a Cloudflare derruba os dois.
 
-// As capas só saem para o login de dono. Quem decide é o Supabase, a cada passe; aqui só há a chave pública dele.
-const BASE = 'https://hwstdgykminhggfrkwhn.supabase.co', CHAVE = 'sb_publishable_uS_gYshRI2hjRAgMetdw3A_5vjgBnvi', donos = new Map();
+// As capas saem para quem entrou com um login ativo (dono ou clientes). Quem decide é o Supabase, a cada passe; aqui só há a chave pública dele.
+const BASE = 'https://hwstdgykminhggfrkwhn.supabase.co', CHAVE = 'sb_publishable_uS_gYshRI2hjRAgMetdw3A_5vjgBnvi', liberados = new Map();
 const semCapas = corpo => corpo.replace(/"(?:tmdb:\/|lista:\/|fora:http)[^"]*"/g, 'null');
 async function perguntar(passe) { const h = { apikey: CHAVE, Authorization: 'Bearer ' + passe }, pega = async caminho => { const r = await fetch(BASE + caminho, { headers: h, signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error('nao'); return r.json(); };
-  const { id } = await pega('/auth/v1/user'); if (!/^[0-9a-f-]{36}$/.test(id || '')) return false; const [q] = await pega('/rest/v1/clientes?select=papel,ativo&id=eq.' + id); return !!q && q.papel === 'dono' && q.ativo === true; }
-async function ehDono(request) { const m = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(request.headers.get('Authorization') || ''); if (!m || m[1].length > 4000) return false;
-  try { const resumo = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])))].map(b => b.toString(16).padStart(2, '0')).join(''), v = donos.get(resumo); if (v && v.ate > Date.now()) return v.sim;
-    const sim = await perguntar(m[1]).catch(() => false); donos.set(resumo, { sim, ate: Date.now() + 60000 }); if (donos.size > 50) donos.delete(donos.keys().next().value); return sim; } catch (e) { return false; } }
+  const { id } = await pega('/auth/v1/user'); if (!/^[0-9a-f-]{36}$/.test(id || '')) return false; const [q] = await pega('/rest/v1/clientes?select=ativo&id=eq.' + id); return !!q && q.ativo === true; }
+async function ehLiberado(request) { const m = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(request.headers.get('Authorization') || ''); if (!m || m[1].length > 4000) return false;
+  try { const resumo = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])))].map(b => b.toString(16).padStart(2, '0')).join(''), v = liberados.get(resumo); if (v && v.ate > Date.now()) return v.sim;
+    const sim = await perguntar(m[1]).catch(() => false); liberados.set(resumo, { sim, ate: Date.now() + 60000 }); if (liberados.size > 200) liberados.delete(liberados.keys().next().value); return sim; } catch (e) { return false; } }
 
 
 export default {
@@ -40,9 +40,9 @@ export default {
       const guardado = typeof caches !== 'undefined' && caches.default, ficha = new Request('https://memoria.quasar/lista6/' + chave), guardar = corpo => { memoria.set(chave, { corpo, ate: Date.now() + vale * 1000 }); if (memoria.size > 200) memoria.delete(memoria.keys().next().value); return corpo; };
       try { const r = guardado && await guardado.match(ficha); if (r) return guardar(await r.text()); } catch (e) {}
       const corpo = guardar(JSON.stringify({ itens: await buscar() })); if (guardado) { const g = guardado.put(ficha, new Response(corpo, { headers: { 'Cache-Control': `public, max-age=${vale}` } })).catch(() => 0); ctx && ctx.waitUntil ? ctx.waitUntil(g) : await g; } return corpo; }
-    const chave = partes.join('/'), antiga = memoria.get(chave), dono = await ehDono(request);
-    // o dono recebe as capas e nada fica guardado no caminho; os outros recebem a lista sem elas
-    const entregar = (corpo, vale) => dono ? resposta('{"capas":true,' + corpo.slice(1), 200, 0) : resposta(semCapas(corpo), 200, request.headers.has('Authorization') ? 0 : vale);
+    const chave = partes.join('/'), antiga = memoria.get(chave), liberado = await ehLiberado(request);
+    // quem tem login ativo recebe as capas e nada fica guardado no caminho; os outros recebem a lista sem elas
+    const entregar = (corpo, vale) => liberado ? resposta('{"capas":true,' + corpo.slice(1), 200, 0) : resposta(semCapas(corpo), 200, request.headers.has('Authorization') ? 0 : vale);
     try { return entregar(await guardada(chave, vale, buscar), vale); } catch (e) { return antiga ? entregar(antiga.corpo, 60) : resposta({ erro: 'catalogo', por: [lista.motivo.ultimo, lista.motivo.porta].filter(Boolean).join(', ') }, 502); } // só o motivo, sem endereço
   }
 };
