@@ -27,7 +27,7 @@ export default {
 
     // três memórias: a deste processo, a da Cloudflare e a do navegador (pelo Cache-Control). Dois pedidos iguais ao mesmo tempo viram um só
     async function guardada(chave, vale, buscar) { const tem = memoria.get(chave); if (tem && tem.ate > Date.now()) return tem.corpo;
-      const guardado = typeof caches !== 'undefined' && caches.default, ficha = new Request('https://memoria.quasar/lista/' + chave), guardar = corpo => { memoria.set(chave, { corpo, ate: Date.now() + vale * 1000 }); if (memoria.size > 200) memoria.delete(memoria.keys().next().value); return corpo; };
+      const guardado = typeof caches !== 'undefined' && caches.default, ficha = new Request('https://memoria.quasar/lista2/' + chave), guardar = corpo => { memoria.set(chave, { corpo, ate: Date.now() + vale * 1000 }); if (memoria.size > 200) memoria.delete(memoria.keys().next().value); return corpo; };
       try { const r = guardado && await guardado.match(ficha); if (r) return guardar(await r.text()); } catch (e) {}
       let p = andando.get(chave); if (!p) { p = buscar().then(itens => JSON.stringify({ itens })).finally(() => andando.delete(chave)); andando.set(chave, p); }
       const corpo = guardar(await p); if (guardado) { const g = guardado.put(ficha, new Response(corpo, { headers: { 'Cache-Control': `public, max-age=${vale}` } })).catch(() => 0); ctx && ctx.waitUntil ? ctx.waitUntil(g) : await g; } return corpo; }

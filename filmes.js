@@ -68,5 +68,19 @@ const Filmes=(()=>{
     {id:'mare',titulo:'Maré Alta',tipo:'Filme',genero:'Aventura',ano:2024,dur:'2h15',cor:'#48b8d8',sinopse:'Para salvar o vilarejo, um faroleiro e uma capitã partem atrás de um navio que não aparece em mapa nenhum.'},
     {id:'montanha',titulo:'O Guardião da Montanha',tipo:'Série',genero:'Fantasia',ano:2025,dur:'1 temporada',cor:'#5fe0c0',sinopse:'O último guardião precisa ensinar uma menina a voar antes que o inverno chegue ao castelo.'} ];
   const arte=(f,W,H,foco)=>{ const cv=Banner.util.tela(W,H), c=cv.getContext('2d'); PINTAR[f.id](c,cv.width,cv.height,foco); return cv; };
-  return {LISTA,arte};
+  // título sem imagem liberada: a luz do projetor na sala escura, na cor do gênero. O lugar da luz muda de um título para o outro
+  const COR_GENERO=[[/terror|horror/i,'#ff2f3f'],[/a[çc][ãa]o/i,'#ff7a1f'],[/com[eé]dia/i,'#ffc02e'],[/fic|sci/i,'#22c8ff'],[/suspense|mist/i,'#8d6bff'],[/crime|policial/i,'#e0455a'],[/drama/i,'#4c8dff'],[/romance/i,'#ff5fa2'],[/aventura|faroeste/i,'#ffa23a'],[/anima|fam|infan/i,'#3fd98a'],[/anime/i,'#ff4fd0'],[/guerra/i,'#c9a25a'],[/doc|naciona|reality/i,'#35d0b5'],[/fantas/i,'#a06bff'],[/m[uú]sic/i,'#e85bff']];
+  const corDoGenero=g=>(COR_GENERO.find(x=>x[0].test(g||''))||[0,'#3d9bff'])[1];
+  function sala(f,W,H){ const cv=novaTela(W,H), c=cv.getContext('2d'), k=corDoGenero(f.genero), [R,G,B]=[1,3,5].map(i=>parseInt(k.slice(i,i+2),16)), q=(a,m=1)=>`rgba(${R*m|0},${G*m|0},${B*m|0},${a})`; let s=7; for(const l of f.titulo||'') s=(s*31+l.charCodeAt(0))%2147483646+1; const r=sorte(s); r(); const pe=H>W*.9, x=W*((pe?.34:.52)+r()*(pe?.32:.30)), y=H*(.19+r()*.07), u=Math.max(W,H)/100;
+    c.fillStyle=lin(c,0,0,W*.3,H,[[0,q(1,.20)],[.45,q(1,.10)],[1,'#04050a']]); c.fillRect(0,0,W,H); luz(c,x,y,u*80,[[0,q(.55)],[.35,q(.20)],[1,q(0)]]);
+    // cones de luz que abrem na direção de quem olha, com poeira dentro
+    c.save(); c.globalCompositeOperation='lighter'; c.translate(x,y); const giro=(r()-.5)*.5; for(let i=0;i<13;i++){ const a=giro+Math.PI*(.10+.80*(i+.5)/13)+(r()-.5)*.08, l=u*(70+r()*60), z=.035+r()*.075, g=c.createRadialGradient(0,0,u*2,0,0,l); g.addColorStop(0,`rgba(255,255,255,${.12+r()*.22})`); g.addColorStop(.25,q(.10+r()*.16)); g.addColorStop(1,q(0)); c.fillStyle=g; c.beginPath(); c.moveTo(0,0); c.lineTo(Math.cos(a-z)*l,Math.sin(a-z)*l); c.lineTo(Math.cos(a+z)*l,Math.sin(a+z)*l); c.fill(); } c.restore();
+    nevoa(c,W,H,y+u*26,u*26,q('A',.9),.20,s%900+2); nevoa(c,W,H,H*.82,u*18,q('A',.5),.22,s%700+3);
+    c.save(); c.globalCompositeOperation='lighter'; for(let i=0;i<150;i++){ const a=giro+Math.PI*(.08+.84*r()), d=u*(6+Math.pow(r(),.7)*95), t=u*(.08+Math.pow(r(),5)*.9), X=x+Math.cos(a)*d, Y=y+Math.sin(a)*d; c.fillStyle=r()>.5?`rgba(255,255,255,${.15+r()*.55})`:q(.25+r()*.6); c.beginPath(); c.arc(X,Y,t,0,7); c.fill(); } c.restore();
+    // a lente: anéis de vidro e o risco de luz de cinema
+    c.save(); c.translate(x,y); for(const [d,a] of [[9.2,.30],[7.4,.55],[5.6,.9]]){ c.lineWidth=u*.34; c.strokeStyle=q(a); c.shadowColor=k; c.shadowBlur=u*2; c.beginPath(); c.arc(0,0,u*d,0,7); c.stroke(); } c.restore();
+    luz(c,x,y,u*17,[[0,'rgba(255,255,255,1)'],[.16,'rgba(255,255,255,.92)'],[.34,q(.60)],[1,q(0)]]); c.save(); c.globalCompositeOperation='lighter'; c.translate(x,y); c.scale(1,.016); c.fillStyle=rad(c,0,0,u*90,[[0,'rgba(255,255,255,.95)'],[.3,q(.7)],[1,q(0)]]); c.fillRect(-u*90,-u*90,u*180,u*180); c.restore();
+    for(const [n,d,a] of [[.36,3.2,.16],[.62,5.4,.10],[.86,2.2,.22]]){ const X=x+(W*.5-x)*n*2,Y=y+(H*.5-y)*n*1.6; luz(c,X,Y,u*d,[[0,q(a)],[.8,q(a*1.2)],[1,q(0)]]); }
+    return cv; }
+  return {sala,corDoGenero,LISTA,arte};
 })();

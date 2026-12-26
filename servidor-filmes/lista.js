@@ -1,7 +1,7 @@
 // Lê o catálogo de filmes e séries da lista do Quasar Play e devolve só o que o banner usa.
 // Endereço, usuário e senha vêm de segredos (LISTA_ENDERECO, LISTA_USUARIO, LISTA_SENHA). Nada daqui devolve link de vídeo nem canal ao vivo.
 const FORA = /adult|\bxxx\b|\+ ?18|18 ?\+|\bhot\b|er[oó]tic|porn|\bsexo?\b|canais|24 ?h/i;
-const MARCAS = /\s*[\[(](?:l|leg|legendad[oa]s?|dub|dublad[oa]s?|dual|nacional|4k|uhd|fhd|hd|hdr|sdr|cam|h\.?26[45]|h[ií]brido|cinema|\d{3,4}p)(?:[ ./|-][^\])]*)?[\])]/gi, FIM = /\s+(?:4k|uhd|fhd|hd|hdr|legendad[oa]|dublad[oa]|dual|cam)$/i;
+const MARCAS = /\s*[\[(](?:l|pt-?pt|pt-?br|leg|legendad[oa]s?|dub|dublad[oa]s?|dual|nacional|4k|uhd|fhd|hd|hdr|sdr|cam|h\.?26[45]|h[ií]brido|cinema|\d{3,4}p)(?:[ ./|-][^\])]*)?[\])]/gi, FIM = /\s+(?:4k|uhd|fhd|hd|hdr|legendad[oa]|dublad[oa]|dual|cam)$/i;
 const texto = (v, n) => (v == null ? '' : String(v)).replace(/<[^>]*>/g, ' ').replace(/https?:\/\/\S+/gi, '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 // "Nome do filme (2026) [L] 4K" vira título e ano
@@ -32,7 +32,8 @@ export function abrirLista(env, buscarWeb = fetch) {
     return x.href; }
   const caminhoServe = p => /^\/[\w\-./%~+@ ]{1,300}\.(jpe?g|png|webp)$/i.test(p) && !p.includes('..') && !/%2e|%2f|%5c/i.test(p) && !vaza(p);
   const nota = i => { const n = parseFloat(String(i.rating ?? '').replace(',', '.')) || (parseFloat(i.rating_5based) || 0) * 2; return n > 0 && n <= 10 ? Math.round(n * 10) / 10 : 0; };
-  const genero = g => texto(Array.isArray(g) ? g[0] : g, 80).split(/[,/|&]| e /)[0].trim().slice(0, 28), fundoDe = i => imagem(Array.isArray(i.backdrop_path) ? i.backdrop_path[0] : i.backdrop_path), dataDe = i => { const d = texto(i.releaseDate || i.releasedate || i.release_date, 12); return /^(19|20)\d\d/.test(d) ? d : ''; };
+  const GENEROS = { 'sci-fi': 'Ficção científica', 'science fiction': 'Ficção científica', 'sci-fi & fantasy': 'Ficção e fantasia', action: 'Ação', 'action & adventure': 'Ação e aventura', adventure: 'Aventura', comedy: 'Comédia', horror: 'Terror', thriller: 'Suspense', mystery: 'Mistério', romance: 'Romance', family: 'Família', kids: 'Infantil', animation: 'Animação', documentary: 'Documentário', war: 'Guerra', western: 'Faroeste', music: 'Música', history: 'História', fantasy: 'Fantasia', cinema: '', series: '', serie: '', 'séries': '', filme: '', filmes: '' };
+  const genero = g => { const l = texto(Array.isArray(g) ? g.join(', ') : g, 160).split(/[,/|]/).map(x => x.trim()).filter(Boolean); for (const x of l) { const k = x.toLowerCase(), t = k in GENEROS ? GENEROS[k] : x.split(/ & | e /)[0].slice(0, 28); if (t) return t; } return ''; }, fundoDe = i => imagem(Array.isArray(i.backdrop_path) ? i.backdrop_path[0] : i.backdrop_path), dataDe = i => { const d = texto(i.releaseDate || i.releasedate || i.release_date, 12); return /^(19|20)\d\d/.test(d) ? d : ''; };
   function curto(x, serie) { const n = nomeLimpo(x.name || x.title), data = dataDe(x); return { id: +(serie ? x.series_id : x.stream_id) || 0, tipo: serie ? 'serie' : 'filme', titulo: n.titulo, ano: n.ano || data.slice(0, 4), genero: genero(x.genre), nota: nota(x), cartaz: imagem(x.stream_icon || x.cover), entrou: +(x.added || x.last_modified) || 0 }; }
   const ehSerie = t => t === 'serie';
   const categorias = async () => (await Promise.all(['filme', 'serie'].map(async t => { const l = await pedir(ehSerie(t) ? 'get_series_categories' : 'get_vod_categories'); return (Array.isArray(l) ? l : []).map(c => ({ id: String(c.category_id), tipo: t, nome: texto(c.category_name, 60) })).filter(c => /^\d{1,9}$/.test(c.id) && c.nome && !FORA.test(c.nome)); }))).flat();
