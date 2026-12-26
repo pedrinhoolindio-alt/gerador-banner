@@ -13,7 +13,9 @@ const Inicio=(()=>{ const raiz=$('inicio'); let m=null, a=null, pronto=null, che
     a=QuasarAmostras($('amostras'),{itens:AMOSTRAS,rolagem:raiz,aoAbrir:historia,aoFechar:historia}); contar(); raiz.addEventListener('scroll',()=>m.dobrar(.26*raiz.scrollTop/Math.max(1,raiz.scrollHeight-raiz.clientHeight)),{passive:true}); o.pronto(); })()); }
   // a seção aparece por cima do painel, que ainda termina de crescer
   function entrar(id){ raiz.scrollTop=0; est.sec=id; est.foco=0; est.tocou=false; marcarSecao(); cenaDaSecao(); montarSecao(); B.style.setProperty('--sentido',1); B.classList.add('entrando'); B.offsetWidth; requestAnimationFrame(()=>B.classList.remove('entrando')); adiantar(); historia(); setTimeout(()=>{ const f=$('s_'+id); f&&!B.classList.contains('pe')&&f.focus({preventScroll:true}); f&&f.blur(); },80); }
-  async function chegar(){ await montar(); await QuasarAbertura.chegou; chegou=true; }
+  async function chegar(){ await montar(); await QuasarAbertura.chegou; chegou=true; adiantarFilmes(); }
+  // com o Início parado na tela, a lista de novidades e as primeiras capas já vão chegando, sem pressa. Quem pediu economia de dados fica de fora
+  async function adiantarFilmes(){ if(!Catalogo.ligado()||(navigator.connection||{}).saveData) return; await dorme(500); await new Promise(r=>window.requestIdleCallback?requestIdleCallback(r,{timeout:2500}):setTimeout(r,300)); if(est.sec!=='inicio'||Catalogo.cat.estado) return; await abrirFilmes('Novidades'); if(est.sec==='inicio') Catalogo.cat.itens.slice(0,4).forEach(i=>{ if(i.f.cartazMeio){ const m=new Image; m.crossOrigin='anonymous'; m.fetchPriority='low'; m.src=i.f.cartazMeio; } }); }
   // quem já está em outra seção (link direto): o mosaico fica pronto atrás, com o painel dela aberto
   async function atras(id){ B.classList.add('dentro','indo'); await montar(); B.classList.add('chegou'); chegou=true; if(est.sec!=='inicio') m.por(est.sec); }
   async function abrir(id){ await montar(); if(!m.ocupada) m.abrir(id); }
