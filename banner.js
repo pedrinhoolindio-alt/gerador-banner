@@ -56,14 +56,16 @@ const Banner = (() => {
     let topo=-1; for(let y=0;y<h&&topo<0;y++){ let n=0; for(let x=0;x<w;x++) if(op(x,y)) n++; if(n>=3) topo=y; }
     const larguras=[], centros=[]; let a=0,b=w-1,ombro=h;
     for(let y=Math.max(0,topo);y<h;y++){
-      let m=null; for(let x=0;x<w;x++) if(op(x,y)){ const i=x; while(x<w&&op(x,y)) x++; if(x>a&&i<=b&&(!m||x-i>m[1]-m[0])) m=[i,x]; }
+      let m=null; const ts=[]; for(let x=0;x<w;x++) if(op(x,y)){ const i=x; while(x<w&&op(x,y)) x++; const u=ts[ts.length-1]; if(u&&i-u[1]<=w*.04) u[1]=x; else ts.push([i,x]); }
+      for(const t of ts) if(t[1]>a&&t[0]<=b&&(!m||t[1]-t[0]>m[1]-m[0])) m=t;
       if(!m) break;
       const l=m[1]-m[0], ord=[...larguras].sort((p,q)=>p-q), med=ord[ord.length>>1]||l;
-      if(larguras.length>10 && l>med*1.7){ ombro=y; break; }
+      if(larguras.length>10 && l>med*1.7){ if(y-topo>=l*.62){ ombro=y; break; } larguras.length=centros.length=0; } // antes disso é fio de cabelo, não ombro
       larguras.push(l); centros.push((m[0]+m[1])/2); [a,b]=m;
     }
     const usa=larguras.slice(0,Math.max(4,Math.round(larguras.length*.75)));
-    const lc=Math.max(...usa,1), hc=lc*1.34;
+    const f=ombro<h?Math.round((ombro-topo)*.65):0, queixo=f?[...larguras.slice(Math.max(0,f-3),f+4)].sort((p,q)=>p-q)[3]||0:0; // largura do rosto embaixo
+    const lc=Math.min(Math.max(...usa,1),queixo?queixo*1.4:1e9), hc=lc*1.34; // cabelo volumoso não conta como rosto
     const meio=centros.slice(0,Math.round(centros.length*.7)||1).reduce((s,v)=>s+v,0)/(Math.round(centros.length*.7)||1);
     const bom=recorte&&ombro<h&&hc>h*.05&&hc<h*.62;
     return img._med={ topo:Math.max(0,topo)/k, alt:(bom?hc:h*.34)/k, cx:(bom?meio:w/2)/k, recorte };

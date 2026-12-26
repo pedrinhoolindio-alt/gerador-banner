@@ -1,11 +1,13 @@
 const $=id=>document.getElementById(id), ler=(k,p)=>{ try{ return JSON.parse(localStorage.getItem('gb2m_'+k))??p; }catch(e){ return p; } }, gravar=(k,v)=>{ try{ localStorage.setItem('gb2m_'+k,JSON.stringify(v)); }catch(e){} };
-let d=null, atual=null, formato='story', vez=0, estadio=null, extras=null, efeitos=null, fontesOk=null, cards=[];
+let d=null, atual=null, formato='story', vez=0, estadio=null, extras=null, fontesOk=null, cards=[];
 const el=(t,p={},...f)=>{ const e=Object.assign(document.createElement(t),p); e.append(...f); return e; };
 
 function preparar(){ fontesOk=fontesOk||Promise.all(['900 expanded 60px Archivo','600 expanded 40px Archivo','500 expanded 40px Archivo','700 40px Archivo'].map(f=>document.fonts.load(f,'AÇ7').catch(()=>0)));
   estadio=estadio||Fontes.imagem((window.PRONTO||{}).estadio||SITES.estadio); extras=extras||Promise.all(SITES.fundosExtras.map(async f=>[f.nome,await Fontes.imagem(f.url)])).then(l=>l.forEach(f=>Banner.novoFundo(...f)));
-  efeitos=efeitos||Promise.all(SITES.efeitosExtras.map(async f=>[f.nome,await Fontes.imagem(f.url)])).then(l=>l.forEach(f=>Banner.novoEfeito(...f)));
-  return Promise.all([fontesOk,estadio,extras,efeitos]); }
+  return Promise.all([fontesOk,estadio,extras]); }
+SITES.efeitos.forEach(o=>Banner.novoEfeito(o.nome,null,o));
+// Os efeitos abrem só quando pedidos, para a página carregar rápido
+async function proximoEfeito(e){ e.efeito=(e.efeito+1)%Banner.EFEITOS.length; const f=Banner.EFEITOS[e.efeito]; if(f.url&&!f.pronto){ const i=await Fontes.imagem(f.url); if(i) Banner.novoEfeito(f.nome,i,f.opcoes); } return f.nome; }
 const pintar=()=>{ if(d) Banner.desenhar($('cv'),d,formato); };
 let quadro=0; const repintar=()=>{ cancelAnimationFrame(quadro); quadro=requestAnimationFrame(pintar); };
 const cliente={logo:null,telefone:''}; // um só para todos os banners
@@ -17,14 +19,14 @@ async function abrirDia(iso){
   try{ const js=await Fontes.jogos(iso); if(v!==vez) return;
     $('avisoJogos').textContent=js.length?`${js.length} ${js.length===1?'jogo':'jogos'}`:'Nenhum jogo nos campeonatos acompanhados nesta data. Escolha outro dia ou monte o confronto abaixo.';
     $('lista').append(...js.map(j=>novoCard(j).no));
-    const c=[...cards]; await Promise.all([0,1].map(async()=>{ while(c.length&&v===vez) await montar(c.shift(),v); }));
+    const c=[...cards]; await Promise.all([0,1,2,3].map(async()=>{ while(c.length&&v===vez) await montar(c.shift(),v); }));
   }catch(e){ if(v===vez) $('avisoJogos').textContent='Não consegui buscar os jogos agora. Confira a internet e toque no dia de novo.'; }
 }
 function novoCard(j){
   const c={jogo:j,d:null,pronto:false}, F=Banner.FORMATOS[formato]; c.img=el('img',{alt:`${j.casa.nome} x ${j.fora.nome}`,width:F.w,height:F.h}); c.st=el('p',{className:'st',textContent:'Na fila'});
   const b=(t,f,cl='')=>{ const x=el('button',{textContent:t,disabled:true,className:cl}); x.onclick=f; return x; };
   const av=t=>{ if(t) c.st.textContent=t; else situacao(c); };
-  c.bts=[b('Outro fundo',()=>{ c.d.fundo=(c.d.fundo+1)%Banner.FUNDOS.length; mostrar(c); }),b('Outro modelo',()=>{ trocarModelo(c.d); mostrar(c); }),b('Outro efeito',()=>{ c.d.efeito=(c.d.efeito+1)%Banner.EFEITOS.length; mostrar(c); }),b('Baixar',()=>baixar(c.d,[formato],av),'cheio'),b('Os 3 formatos',()=>baixar(c.d,Object.keys(Banner.FORMATOS),av)),b('Ajustar',()=>abrirAjuste(c))];
+  c.bts=[b('Outro fundo',()=>{ c.d.fundo=(c.d.fundo+1)%Banner.FUNDOS.length; mostrar(c); }),b('Outro modelo',()=>{ trocarModelo(c.d); mostrar(c); }),b('Outro efeito',async()=>{ await proximoEfeito(c.d); mostrar(c); }),b('Baixar',()=>baixar(c.d,[formato],av),'cheio'),b('Os 3 formatos',()=>baixar(c.d,Object.keys(Banner.FORMATOS),av)),b('Ajustar',()=>abrirAjuste(c))];
   c.no=el('article',{className:'card'},el('h3',{textContent:j.comp}),c.img,c.st,el('div',{className:'fila'},...c.bts)); cards.push(c); return c;
 }
 const trocarModelo=e=>{ const l=Banner.modelosPara(e), i=l.findIndex(m=>m.id===e.modelo); e.modelo=l[(i+1)%l.length].id; return Banner.MODELOS.find(m=>m.id===e.modelo).nome; };
@@ -56,7 +58,7 @@ function coresDiferentes(d){ const n=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),1
 async function abrirAjuste(c){ atual=c; d=c.d; posicao=scrollY; $('telaJogos').hidden=true; $('telaBanner').hidden=false; scrollTo(0,0); $('aviso').textContent=''; preencher(); pintar();
   for(const k of ['casa','fora']) destaque(d[k],false).then(()=>{ if(atual===c){ opcoes(k); if(d[k].foto) repintar(); } }); }
 let posicao=0; $('voltar').onclick=()=>{ const c=atual; atual=null; mover(null); $('telaBanner').hidden=true; $('telaJogos').hidden=false; if(c){ mostrar(c); situacao(c); } scrollTo(0,posicao); };
-$('efeito').onclick=()=>{ d.efeito=(d.efeito+1)%Banner.EFEITOS.length; pintar(); $('aviso').textContent=Banner.EFEITOS[d.efeito].nome; };
+$('efeito').onclick=async()=>{ $('aviso').textContent=await proximoEfeito(d); pintar(); };
 $('meuEfeito').onchange=async()=>{ const f=$('meuEfeito').files[0]; if(!f) return; const i=await Fontes.imagem(URL.createObjectURL(f)); if(!i){ $('aviso').textContent='Essa imagem não abriu.'; return; } Banner.novoEfeito('Meu efeito',i); d.efeito=Banner.EFEITOS.length-1; $('aviso').textContent='Efeito aplicado.'; pintar(); };
 $('meuFundo').onchange=async()=>{ const f=$('meuFundo').files[0]; if(!f) return; const i=await Fontes.imagem(URL.createObjectURL(f)); if(!i){ $('aviso').textContent='Essa imagem não abriu.'; return; } Banner.novoFundo('Meu fundo',i); d.fundo=Banner.FUNDOS.length-1; $('aviso').textContent='Fundo aplicado.'; pintar(); };
 $('modelo').onclick=()=>{ $('aviso').textContent=`Modelo ${trocarModelo(d)}`; pintar(); };

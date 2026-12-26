@@ -8,7 +8,8 @@ const SITES = {
   ponte:    'https://wsrv.nl/?output=png&url=',                       // só quando a imagem não abre direto
   estadio:  'https://images.unsplash.com/photo-1489944440615-453fc2b6a9a9?w=1900&q=80&fm=jpg', // foto de Mario Klassen
   fundosExtras: [],                                                   // pack de fundos: { nome:'Gramado', url:'fundos/gramado.jpg' }
-  efeitosExtras: [],                                                  // efeitos (cinza sobre preto): { nome:'Raios', url:'efeitos/raios.jpg' }
+  // efeitos: imagens do Pedro, cinza sobre preto. noLugar troca um efeito desenhado; topo prende em cima; claro puxa para o branco
+  efeitos: [{nome:'Fumaça',url:'efeitos/fumaca.webp',claro:.1,forca:.25},{nome:'Faíscas',url:'efeitos/faiscas.webp',claro:.35},{nome:'Poeira',url:'efeitos/poeira.webp',claro:.2,forca:.8},{nome:'Papel picado',url:'efeitos/papel-picado.webp',claro:.45},{nome:'Refletores',url:'efeitos/refletores.webp',noLugar:'Reflexo de luz',topo:true,claro:.4},{nome:'Raios',url:'efeitos/raios.webp',claro:.5}],
   recorteIA:{ biblioteca:'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.1', modelo:'Xenova/modnet' },
 };
 // Campeonatos acompanhados, na ordem em que aparecem
