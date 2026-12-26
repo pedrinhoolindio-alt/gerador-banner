@@ -28,7 +28,8 @@
   const escuro=new Map();
   function apagado(img){ if(escuro.has(img)) return escuro.get(img); let r=false; try{ const n=48, c=U.ctxDe(U.tela(n,n)); U.caber(c,img,n/2,n/2,n,n,false); const p=c.getImageData(0,0,n,n).data; let tot=0, b=0; // olha só a borda do desenho
       for(let y=0;y<n;y++) for(let x=0;x<n;x++){ const i=(y*n+x)*4; if(p[i+3]<150) continue; const viz=[[1,0],[-1,0],[0,1],[0,-1]].some(([u,v])=>{ const X=x+u*2,Y=y+v*2; return X<0||Y<0||X>=n||Y>=n||p[(Y*n+X)*4+3]<60; }); if(!viz) continue; tot++; if(.3*p[i]+.59*p[i+1]+.11*p[i+2]<78) b++; } r=tot>0&&b/tot>.30; }catch(e){} escuro.set(img,r); return r; }
-  function escudo(ctx,img,cx,cy,z,k){ if(!img) return; const g=ctx.createRadialGradient(cx,cy,0,cx,cy,z*.72); g.addColorStop(0,U.cor(k,.22)); g.addColorStop(1,U.cor(k,0)); ctx.fillStyle=g; ctx.fillRect(cx-z*.72,cy-z*.72,z*1.44,z*1.44);
+  function escudo(ctx,img,cx,cy,z,k,nome,f){ if(!img){ const t=nome.replace(/[^\p{L} ]/gu,'').trim().slice(0,3).toUpperCase(); ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,z*.44,0,7); ctx.fillStyle='rgba(255,255,255,.06)'; ctx.fill(); ctx.strokeStyle='rgba(255,255,255,.35)'; ctx.lineWidth=Math.max(2,z*.02); ctx.stroke(); ctx.restore(); if(t) por(ctx,f,cabe(ctx,f,[t],z*.62,z*.24),t,cx,cy,{fill:'rgba(255,255,255,.8)'}); return; } // clube sem escudo na fonte: só as iniciais
+    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,z*.72); g.addColorStop(0,U.cor(k,.22)); g.addColorStop(1,U.cor(k,0)); ctx.fillStyle=g; ctx.fillRect(cx-z*.72,cy-z*.72,z*1.44,z*1.44);
     if(apagado(img)){ const e=Math.max(2,z*.026), s=Math.ceil(z+e*4), c=U.tela(s,s), x=U.ctxDe(c); U.caber(x,img,s/2,s/2,z-e*2,z-e*2,false); x.globalCompositeOperation='source-in'; x.fillStyle='#f3f5f4'; x.fillRect(0,0,s,s); for(let i=0;i<20;i++){ const a=i/20*Math.PI*2; ctx.drawImage(c,cx-s/2+Math.cos(a)*e,cy-s/2+Math.sin(a)*e); } U.caber(ctx,img,cx,cy,z-e*2,z-e*2,false); }
     else U.caber(ctx,img,cx,cy,z,z,false); }
 
@@ -47,7 +48,7 @@
     ctx.fillStyle='rgba(255,255,255,.07)'; ctx.fillRect(x,y,w,Math.max(2,h*.012)); ctx.restore();
     ctx.save(); luz(ctx,k,h*.12); g=ctx.createLinearGradient(x,y,x+w,y+h); g.addColorStop(0,U.cor(k,.95)); g.addColorStop(.25,U.cor(k,.30)); g.addColorStop(.75,U.cor(k,.30)); g.addColorStop(1,U.cor(k,.95)); ctx.strokeStyle=g; ctx.lineWidth=Math.max(2,h*.016); cartao(ctx,x,y,w,h,corte); ctx.stroke(); ctx.restore();
     ctx.save(); luz(ctx,k,h*.14); ctx.fillStyle=k; const bh=h*.34, be=h*.045; ctx.beginPath(); ctx.moveTo(x-1,cy-bh/2); ctx.lineTo(x+be,cy-bh/2+be); ctx.lineTo(x+be,cy+bh/2-be); ctx.lineTo(x-1,cy+bh/2); ctx.fill(); risco(ctx,xc,y+h*.10,xc,y+h*.90,k,Math.max(2,h*.014),.9); ctx.restore();
-    const c1=x+mg+h*.02+z/2, c2=xc-mg-z/2; escudo(ctx,j.casa.img,c1,cy,z,k); escudo(ctx,j.fora.img,c2,cy,z,k);
+    const c1=x+mg+h*.02+z/2, c2=xc-mg-z/2; escudo(ctx,j.casa.img,c1,cy,z,k,j.casa.nome,e.t); escudo(ctx,j.fora.img,c2,cy,z,k,j.fora.nome,e.t);
     // nomes no meio, um por linha, com o x na cor
     const a=c1+z/2+fg, m=(a+c2-z/2-fg)/2, n1=j.casa.nome.toUpperCase(), n2=j.fora.nome.toUpperCase(), s=Math.min(h*.172/altura(ctx,e.t),cabe(ctx,e.t,[n1,'X '+n2],lw,1e4)), al=altura(ctx,e.t)*s, vx=largura(ctx,e.t,s,'X '), w2=vx+largura(ctx,e.t,s,n2), vao=Math.max(al*1.40,h*.20), yn=y+h*.315;
     const fill=v=>q===3?vertical(ctx,v,al,[[0,'#ffffff'],[.48,'#c3cbd4'],[.52,'#87919d'],[1,'#f4f7fa']]):q===6?vertical(ctx,v,al,[[0,'#fff6d2'],[.5,'#ecc766'],[1,'#d8a843']]):BRANCO;
