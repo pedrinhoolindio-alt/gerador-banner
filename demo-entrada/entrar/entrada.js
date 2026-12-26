@@ -67,7 +67,7 @@
   // profundidade ao mexer o mouse, só no computador; ao entrar, o túnel volta ao lugar exato para o vídeo assumir sem salto
   let centrar=()=>{};
   if(matchMedia('(hover:hover) and (pointer:fine)').matches){ let x=0,y=0,ax=0,ay=0,vivo=0; const anda=()=>{ ax+=(x-ax)*.08; ay+=(y-ay)*.08; $('jogadores').style.translate=`${px(ax*-5)}px ${px(ay*-2)}px`; $('boca').style.translate=`${px(ax*-13)}px ${px(ay*-6)}px`; vivo=Math.abs(x-ax)+Math.abs(y-ay)>.004&&B.dataset.tela==='entrada'?requestAnimationFrame(anda):0; };
-    $('boca').style.cssText+=';transition:scale .7s ease'; const abre=()=>$('boca').style.scale='1.022'; abre(); centrar=()=>{ x=y=0; $('boca').style.scale='1'; vivo||=requestAnimationFrame(anda); }; addEventListener('pointermove',e=>{ if(calmo()||B.dataset.tela!=='entrada'||B.dataset.fase) return; abre(); x=e.clientX/innerWidth*2-1; y=e.clientY/innerHeight*2-1; vivo||=requestAnimationFrame(anda); },{passive:true}); }
+    const lentes=(b,p)=>{ $('boca').style.scale=b; $('placa').style.scale=p; }; ['boca','placa'].forEach(i=>$(i).style.transition='scale .7s ease'); const abre=()=>lentes('1.022','1.045'); abre(); centrar=()=>{ x=y=0; lentes('1','1'); vivo||=requestAnimationFrame(anda); }; addEventListener('pointermove',e=>{ if(calmo()||B.dataset.tela!=='entrada'||B.dataset.fase) return; abre(); x=e.clientX/innerWidth*2-1; y=e.clientY/innerHeight*2-1; vivo||=requestAnimationFrame(anda); },{passive:true}); }
 
   // ---------- estados ----------
   const recado=(id,t,dica)=>{ const r=$(id); r.textContent=t; r.classList.toggle('dica',!!dica); };
@@ -103,7 +103,7 @@
   async function chegar(){ fila(); const video=!calmo()&&await tocar(); if(B.dataset.fase!=='liberado') return corrida.pause(); ['ap0','ap1','ap2'].forEach(i=>$(i).style.opacity='');
     if(calmo()){ B.dataset.tela='voo'; const c=[$('cena'),$('entrada')].map(e=>e.animate([{opacity:1},{opacity:0}],{duration:220,fill:'both'})); await Promise.all(c.map(a=>a.finished)); c.forEach(a=>a.cancel()); return pousar(); }
     const prontas=$('gramado').firstChild&&$('boca').firstChild; if(prontas) $('cena').classList.add('fundo3');
-    const P=pe(), e=geo.em||16, de=$('logoIngresso').getBoundingClientRect(); B.dataset.tela='voo'; $('pular').hidden=false;
+    const P=pe(), e=geo.em||16, de=(()=>{ const r=document.createRange(); r.selectNodeContents($('logoIngresso')); return (r.getBoundingClientRect?r:$('logoIngresso')).getBoundingClientRect(); })(); B.dataset.tela='voo'; $('pular').hidden=false;
     const A=(el,q,o)=>{ const a=(typeof el==='string'?$(el):el).animate(q,{fill:'both',easing:'linear',...o}); anims.push(a); return a; };
     // 1. a luz corre no picote e o canhoto é destacado
     const S=geo.s, l=geo.larg; A('corte',[{transform:`${geo.corte} scale(${l*.5},${S*.02})`,opacity:1},{transform:`${geo.corte} scale(${l},${S})`,opacity:1,offset:.5,easing:'ease-out'},{transform:`${geo.corte} scale(${l*2.1},${S*1.12})`,opacity:0}],{duration:460,easing:'cubic-bezier(.3,0,.2,1)'});
@@ -131,7 +131,7 @@
     const z=t+d-190; [['ap1','cl1',0],['ap2','cl2',150]].forEach(([a,c,q])=>{ A(a,[{opacity:1},{opacity:.1,offset:.12},{opacity:.75,offset:.3},{opacity:.05,offset:.42},{opacity:0}],{delay:z+q,duration:330}); A(c,[{opacity:0},{opacity:.9,offset:.14},{opacity:.2,offset:.32},{opacity:.75,offset:.44},{opacity:0}],{delay:z+q,duration:620}); });
     A('ap0',[{opacity:1},{opacity:0}],{delay:z+280,duration:180}); A('chao',[{opacity:0},{opacity:1}],{delay:z+200,duration:420});
     // 4. chegam o título e os banners; a logo sai do ingresso e pousa no topo
-    const ate=$('logoTopo').getBoundingClientRect(), k=de.width/ate.width; A('logoTopo',!de.width?[{opacity:0},{opacity:1}]:[{transform:`translate(${de.left-ate.left}px,${de.top+de.height/2-ate.top-ate.height/2}px) scale(${k})`},{transform:'none'}],{delay:170,duration:900,easing:'cubic-bezier(.5,0,.15,1)'});
+    const ate=$('logoTopo').getBoundingClientRect(), k=de.width/ate.width; A('logoTopo',P||!de.width?[{opacity:0},{opacity:1}]:[{transform:`translate(${de.left-ate.left}px,${de.top+de.height/2-ate.top-ate.height/2}px) scale(${k})`},{transform:'none'}],P?{delay:z+240,duration:260}:{delay:170,duration:900,easing:'cubic-bezier(.5,0,.15,1)'});
     A('sair',[{opacity:0},{opacity:1}],{delay:z+300,duration:240}); const ch='cubic-bezier(.16,.9,.24,1)'; [$('tituloDia'),$('tituloDia').nextElementSibling].forEach((x,i)=>A(x,[{opacity:0,transform:'translateY(34px)'},{opacity:1,transform:'none'}],{delay:z+260+i*50,duration:380,easing:ch}));
     [...$('caminhos').children].forEach((x,i)=>A(x,[{opacity:0,transform:'translateY(40px)'},{opacity:1,transform:'none'}],{delay:z+320+i*70,duration:420,easing:ch}));
     const minhas=anims; Promise.all(anims.map(a=>a.finished)).then(()=>{ if(anims===minhas&&B.dataset.tela==='voo') pousar(); }).catch(()=>{}); }

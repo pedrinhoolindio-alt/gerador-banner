@@ -46,8 +46,8 @@ window.QuasarMosaico=function(raiz,op){
     const nw=p.img.naturalWidth||(pe?640:1536), nh=p.img.naturalHeight||1024, k=Math.max(W/nw,H/nh), [ox,oy]=p.pos.split(' ').map(t=>parseFloat(t)/100), dx=(W-nw*k)*ox, dy=(H-nh*k)*oy;
     const [fx,fy,fh]=(pe?p.s.focoPe:p.s.foco)||[.5,.4,.8], esc=Math.max(bh/(fh*nh*k),bw/W,bh/H), uw=bw/esc, uh=bh/esc, ux=lim(dx+fx*nw*k-uw/2,0,W-uw), uy=lim(dy+fy*nh*k-uh/2,0,H-uh);
     p.uv=q.map(a=>[ux+(a[0]-x0)/esc,uy+(a[1]-y0)/esc]); p.esc=esc; p.centro=[(x0+x1)/2,(y0+y1)/2];
-    const d=p.dobra.style; d.left=ux+'px'; d.top=uy+'px'; d.width=uw+'px'; d.height=uh+'px';
-    d.background=`linear-gradient(to top,rgba(2,5,11,.88) 4%,rgba(2,5,11,.5) 24%,rgba(2,5,11,0) 52%),linear-gradient(${p.par?100:260}deg,rgba(2,5,11,.5),rgba(2,5,11,0) 34%,rgba(168,208,255,0) 66%,rgba(168,208,255,.16))`;
+    const px=v=>v.toFixed(1)+'px', cx=v=>ux+uw*v, cy=v=>uy+uh*v;
+    p.dobra.style.background=`linear-gradient(to bottom,rgba(2,5,11,0) ${px(cy(.46))},rgba(2,5,11,.5) ${px(cy(.76))},rgba(2,5,11,.86) ${px(cy(.97))}),`+(p.par?`linear-gradient(97deg,rgba(168,208,255,.17) ${px(cx(0))},rgba(168,208,255,0) ${px(cx(.32))},rgba(2,5,11,0) ${px(cx(.62))},rgba(2,5,11,.46) ${px(cx(1))})`:`linear-gradient(83deg,rgba(2,5,11,.42) ${px(cx(0))},rgba(2,5,11,0) ${px(cx(.36))},rgba(168,208,255,0) ${px(cx(.7))},rgba(168,208,255,.17) ${px(cx(1))})`);
     // nome: no canto de baixo do painel; aberto, vira o título da seção
     const folga=pe?Math.max(14,W*.04):Math.max(20,W*.016), esq=Math.max(q[0][0],q[3][0],0)+folga, dir=Math.min(q[1][0],q[2][0],W)-folga*.6, base=Math.min(q[2][1],q[3][1],H)-folga*(p.lin===R-1?1.5:1.1);
     const n=p.nome, corpo=pe?lim(W*.092,28,54):lim(Math.min(W*.032,H*.062),26,92), t=op.titulo?op.titulo(pe,W,H):{x:pe?W*.05:W*.045,y:H*.5,corpo:pe?lim(W*.17,52,104):lim(Math.min(W*.07,H*.14),56,190)};
@@ -60,7 +60,7 @@ window.QuasarMosaico=function(raiz,op){
   function vertice(k,f){ const [x,y]=flat[k], i=k%(C+1), j=(k/(C+1))|0, s=(i%2?1:-1)*.62+(j%2?.38:-.38), kx=1-f*.93, ky=1-f*.34, on=mouse&&onda?Math.exp(-((x-mouse[0])**2+(y-mouse[1])**2)/(W*W*.03))*onda:0;
     return [W/2+(x-W/2)*kx,H/2+(y-H/2)*ky,s*A*(1+f*3.2)-f*D*.25+on*A*1.1]; }
   function luz(v){ const a=[v[2][0]-v[0][0],v[2][1]-v[0][1],v[2][2]-v[0][2]], b=[v[3][0]-v[1][0],v[3][1]-v[1][1],v[3][2]-v[1][2]], n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], m=Math.hypot(...n)||1; return (-.52*n[0]-.42*n[1]+.74*Math.abs(n[2]))/m; }
-  const tinta=v=>lim((.8-luz(v))*1.25,0,.8);
+  const tinta=v=>lim((.76-luz(v))*1.05,0,.8);
   const traco=q=>'M'+q.map(a=>a[0].toFixed(1)+' '+a[1].toFixed(1)).join('L')+'Z';
   function por(p,uv,para,sombra,dobra,nome){ const b=p.b.style; b.transform=matriz(uv,para); b.clipPath=b.webkitClipPath=`polygon(${uv.map(a=>a[0].toFixed(2)+'px '+a[1].toFixed(2)+'px').join(',')})`; p.sombra.style.opacity=sombra.toFixed(3); p.dobra.style.opacity=dobra; const d=p.nomeDe, t=p.nomePara; p.nome.style.transform=`translate(${mix(d[0],t[0],nome)}px,${mix(d[1],t[1],nome)}px) scale(${mix(d[2],t[2],nome)})`; if(p.nota) p.nota.style.opacity=1-lim(nome*3,0,1); }
   // folha inteira, com o quanto cada vértice está fechado

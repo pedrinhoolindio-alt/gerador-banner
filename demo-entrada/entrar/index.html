@@ -39,11 +39,11 @@ button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:p
 #penumbra{inset:-1px;background:#02040a;opacity:0;animation:clareia .9s linear both}@keyframes clareia{0%,18%{opacity:.62}20%,26%{opacity:.2}28%,52%{opacity:.5}54%,100%{opacity:0}}
 
 /* ---------- ingresso ---------- */
-#entrada{position:fixed;inset:0;overflow:hidden auto;display:grid;align-items:center;justify-items:start;padding:1.4em max(1.2em,calc((50vw - 42.5em)/2))}
+#entrada{position:fixed;inset:0;overflow:hidden auto;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;justify-items:start;padding:1.4em max(1.2em,calc((50vw - 42.5em)/2))}
 .pe #entrada{align-items:end;justify-items:center;padding:4em .75em .75em}
 #porta{position:relative;width:42.5em;max-width:100%}
 .pe #porta{width:27em}
-#porta::before{content:"";position:absolute;inset:-9%;background:radial-gradient(closest-side,rgba(0,0,0,.62),rgba(0,0,0,0));pointer-events:none}
+#porta::before{content:"";position:absolute;inset:-9% -9% 0;background:radial-gradient(closest-side,rgba(0,0,0,.62),rgba(0,0,0,0));pointer-events:none}
 #ingresso{position:relative;animation:sobe .5s var(--curva) both}@keyframes sobe{from{transform:translateY(1.4em)}}
 .parte{position:relative}#canhoto{position:absolute;inset:0;z-index:1;pointer-events:none}
 .papel{position:absolute;inset:0}
@@ -84,7 +84,7 @@ h1{font:italic 900 2.75em/.95 "Barlow Condensed",Archivo,sans-serif;text-transfo
 #barras{position:relative;height:5.4em;overflow:hidden}#barras svg{width:100%;height:100%;display:block}#barras rect{fill:#fff;opacity:.3;transition:opacity .18s}#barras rect.on{opacity:1}
 #barras::after{content:"";position:absolute;inset:0 auto 0 0;width:34%;background:linear-gradient(90deg,rgba(255,211,122,0),rgba(255,211,122,.95) 92%,#fff);transform:translateX(-110%)}
 [data-fase=conferindo] #barras::after{animation:le .85s ease-in-out both}@keyframes le{to{transform:translateX(320%)}}
-#corte{position:absolute;left:0;top:0;width:280px;height:1000px;transform-origin:50% 50%;opacity:0;pointer-events:none;z-index:2}
+#corte{position:absolute;left:0;top:0;width:280px;height:1000px;transform-origin:50% 50%;opacity:0;pointer-events:none;z-index:2;display:none}[data-tela=voo] #corte{display:block}[data-tela=voo] #entrada{overflow:hidden}
 .treme{animation:treme .32s linear}@keyframes treme{20%{transform:translateX(-9px)}45%{transform:translateX(7px)}70%{transform:translateX(-4px)}}
 
 /* em pé: o canhoto vira a faixa de cima */
@@ -106,7 +106,7 @@ h1{font:italic 900 2.75em/.95 "Barlow Condensed",Archivo,sans-serif;text-transfo
 #brilho{background:radial-gradient(60% 60% at 74% 48%,#fff,rgba(150,205,255,.75) 34%,rgba(47,125,255,0));opacity:0;pointer-events:none}.pe #brilho{background:radial-gradient(90% 50% at 53% 31%,#fff,rgba(150,205,255,.75) 34%,rgba(47,125,255,0))}
 #chao{position:absolute;inset:0;background:linear-gradient(0deg,rgba(3,6,12,.94) 6%,rgba(3,6,12,.60) 44%,rgba(3,6,12,0) 68%,rgba(3,6,12,.0) 84%,rgba(3,6,12,.6))}
 #chegada{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:max(1.6em,3.4vh)}
-#chegada>*{padding-inline:max(1.2em,4vw)}
+#chegada>*{padding-inline:max(20px,4vw)}
 #topo{position:absolute;inset:0 0 auto;height:4.4em;display:flex;align-items:center;justify-content:space-between;gap:1em}#topo .logo{font-size:1.2em;transform-origin:0 50%}
 .vazio{height:2.75em;padding:0 1.1em;border-radius:99px;font-weight:600;background:rgba(8,12,18,.66);box-shadow:inset 0 0 0 1px rgba(255,255,255,.34)}.vazio:hover{background:rgba(255,255,255,.16)}
 #chegada h2{font-weight:700;font-stretch:112%;letter-spacing:-.022em;line-height:1.05;font-size:clamp(1.9em,4.4vw,3.2em)}#chegada h2+p{color:#dbe3ea;margin:.5em 0 1.1em}
@@ -126,8 +126,8 @@ a.vazio{display:inline-flex;align-items:center;color:inherit;text-decoration:non
 #listaClientes{list-style:none;padding:0}#listaClientes li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.7em 1em;padding:.9em 0;border-top:1px solid rgba(255,255,255,.13)}.quem{flex:1 1 15em;overflow-wrap:anywhere}.quem b,.quem span,.quem small{display:block}.quem span{color:#c3ced9}.quem small{font-size:.88em;color:#dbe3ea;margin-top:.15em}.quem i{display:inline-block;width:.6em;height:.6em;border-radius:50%;margin-right:.45em;background:#ffb21f}.quem i.sim{background:#3ddc84}.quem i.nao{background:#ff7d74}
 #vazioClientes{color:#c3ced9}button:disabled{opacity:.55;cursor:default}
 #nota{position:relative;margin-top:.8em;color:#c3ced9;font-size:.92em;text-wrap:balance;text-shadow:0 1px 6px #000}.pe #nota{text-align:center}.digitando.pe #nota{display:none}
-#tituloDia{outline:0}[data-tela=voo] .miolo .logo{visibility:hidden}
-[data-tela=campo] #entrada,[data-tela=campo] #cena{visibility:hidden}[data-tela=entrada] #chegada{visibility:hidden}[data-tela=campo] #campo,[data-tela=voo] #campo{visibility:visible}
+#tituloDia{outline:0}[data-tela=voo]:not(.pe) .miolo .logo{visibility:hidden}
+[data-tela=campo] #entrada{visibility:hidden}[data-tela=campo] #cena{display:none}[data-tela=entrada] #chegada{visibility:hidden}[data-tela=campo] #campo,[data-tela=voo] #campo{visibility:visible}
 @media (prefers-reduced-motion:reduce){.fio::before,#ingresso,.lampada,#penumbra{animation:none}*{transition-duration:.01s!important}}
 .parado .fio::before,.parado #ingresso{animation:none}
 </style>
