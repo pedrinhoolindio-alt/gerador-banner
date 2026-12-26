@@ -1,0 +1,4 @@
+<!doctype html><meta charset=utf-8><title>Foto</title><style>body{margin:0;overflow:hidden}img{position:absolute;top:0;width:700px;height:700px;object-fit:contain}</style><script>
+// ?f=fff&a=arquivo&b=arquivo : duas fotos de corpo inteiro no tamanho do arquivo, sobre fundo liso, para conferir recorte e bordas
+const q=new URLSearchParams(location.search); addEventListener('load',()=>{ document.body.style.background='#'+(q.get('f')||'fff'); ['a','b'].forEach((k,i)=>{ if(!q.get(k)) return; const m=new Image; m.onload=()=>document.title+=' '+m.naturalWidth+'x'+m.naturalHeight; m.src='https://r2.thesportsdb.com/images/media/player/'+(q.get('t')||'render')+'/'+q.get(k)+'.png'; m.style.left=i*700+'px'; document.body.append(m); }); });
+</script><body>
