@@ -18,7 +18,12 @@ function doQuadrado(q){ const [x0,y0]=q[0],[x1,y1]=q[1],[x2,y2]=q[2],[x3,y3]=q[3
   return [x1-x0+g*x1,x3-x0+h*x3,x0,y1-y0+g*y1,y3-y0+h*y3,y0,g,h,1]; }
 const inversa=m=>{ const [a,b,c,d,e,f,g,h,i]=m; return [e*i-f*h,c*h-b*i,b*f-c*e,f*g-d*i,a*i-c*g,c*d-a*f,d*h-e*g,b*g-a*h,a*e-b*d]; };
 const vezes=(a,b)=>{ const r=[]; for(let i=0;i<3;i++) for(let j=0;j<3;j++) r.push(a[i*3]*b[j]+a[i*3+1]*b[3+j]+a[i*3+2]*b[6+j]); return r; };
-function matriz(de,para){ const m=vezes(doQuadrado(para),inversa(doQuadrado(de))), k=1/m[8], n=m.map(v=>+(v*k).toFixed(8)); return `matrix3d(${n[0]},${n[3]},0,${n[6]},${n[1]},${n[4]},0,${n[7]},0,0,1,0,${n[2]},${n[5]},0,1)`; }
+// com a folha quase fechada um painel pode ficar dobrado sobre si mesmo, e aí não existe matriz que sirva: ele saía como um borrão atravessando a tela.
+// Nesses instantes os cantos chegam só o necessário para perto de um paralelogramo.
+function firme(q){ const bom=q=>{ const m=doQuadrado(q), w=[1,1+m[6],1+m[6]+m[7],1+m[7]], a=Math.min(...w), vira=[0,1,2,3].every(k=>{ const [x,y]=q[k], [r,s]=q[(k+1)%4], [o,p]=q[(k+3)%4]; return (r-x)*(p-y)-(s-y)*(o-x)>4; }); return vira&&a>0&&Math.max(...w)/a<9; }; if(bom(q)) return q;
+  const e=i=>[0,1,2,3].map(k=>q[k][i]), [c,u,v]=[[1,1,1,1],[-1,1,1,-1],[-1,-1,1,1]].map(s=>[0,1].map(i=>e(i).reduce((t,x,k)=>t+x*s[k],0)/4)), _=u[0]<2&&(u[0]=2,u[1]=lim(u[1],-2,2)), p=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[0,1].map(i=>c[i]+a*u[i]+b*v[i])); let a=0,b=1; for(let n=0;n<9;n++){ const m=(a+b)/2; if(bom(q.map((x,k)=>[mix(x[0],p[k][0],m),mix(x[1],p[k][1],m)]))) b=m; else a=m; } return q.map((x,k)=>[mix(x[0],p[k][0],b),mix(x[1],p[k][1],b)]); }
+// a conta é acertada pelo meio do painel, não pelo canto da tela, que pode ficar atrás do olho
+function matriz(de,para){ const m=vezes(doQuadrado(firme(para)),inversa(doQuadrado(de))), k=4/de.reduce((s,a)=>s+m[6]*a[0]+m[7]*a[1]+m[8],0), n=m.map(v=>+(v*k).toFixed(8)); return `matrix3d(${n[0]},${n[3]},0,${n[6]},${n[1]},${n[4]},0,${n[7]},0,0,1,0,${n[2]},${n[5]},0,${n[8]})`; }
 
 window.QuasarMosaico=function(raiz,op){
   const S=op.secoes, calmo=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -51,7 +56,7 @@ window.QuasarMosaico=function(raiz,op){
     const nw=p.img.naturalWidth||(pe?640:1536), nh=p.img.naturalHeight||1024, k=Math.max(W/nw,H/nh), [ox,oy]=p.pos.split(' ').map(t=>parseFloat(t)/100), dx=(W-nw*k)*ox, dy=(H-nh*k)*oy;
     const [fx,fy,fh]=(pe?p.s.focoPe:p.s.foco)||[.5,.4,.8], iw=nw*k, ih=nh*k, esc=Math.max(bh/(fh*ih),bw/iw,bh/ih), uw=bw/esc, uh=bh/esc, vx=(Math.max(x0,0)+Math.min(x1,W))/2-x0, vy=(Math.max(y0,0)+Math.min(y1,H))/2-y0, ux=lim(dx+fx*iw-vx/esc,dx,dx+iw-uw), uy=lim(dy+fy*ih-vy/esc,dy,dy+ih-uh);
     const im=p.img.style; im.left=dx+'px'; im.top=dy+'px'; im.width=iw+'px'; im.height=ih+'px';
-    p.uv=q.map(a=>[ux+(a[0]-x0)/esc,uy+(a[1]-y0)/esc]); p.esc=esc; p.centro=[(x0+x1)/2,(y0+y1)/2];
+    p.uv=q.map(a=>[ux+(a[0]-x0)/esc,uy+(a[1]-y0)/esc]); p.esc=esc; p.caixa=[x0,y0,bw,bh]; p.uvo=[ux,uy]; p.centro=[(x0+x1)/2,(y0+y1)/2];
     const px=v=>v.toFixed(1)+'px', cx=v=>ux+uw*v+W*.2, cy=v=>uy+uh*v+H*.2;
     p.dobra.style.background=`linear-gradient(to bottom,rgba(2,5,11,0) ${px(cy(.46))},rgba(2,5,11,.5) ${px(cy(.76))},rgba(2,5,11,.86) ${px(cy(.97))}),`+(p.par?`linear-gradient(97deg,rgba(168,208,255,.17) ${px(cx(0))},rgba(168,208,255,0) ${px(cx(.32))},rgba(2,5,11,0) ${px(cx(.62))},rgba(2,5,11,.46) ${px(cx(1))})`:`linear-gradient(83deg,rgba(2,5,11,.42) ${px(cx(0))},rgba(2,5,11,0) ${px(cx(.36))},rgba(168,208,255,0) ${px(cx(.7))},rgba(168,208,255,.17) ${px(cx(1))})`);
     // nome: no canto de baixo do painel; aberto, vira o título da seção
@@ -81,16 +86,29 @@ window.QuasarMosaico=function(raiz,op){
   const tela=()=>[[0,0],[W,0],[W,H],[0,H]];
   function cheio(p){ P.forEach(o=>{ o.b.style.visibility=o===p?'':'hidden'; o.b.style.willChange=''; o.b.tabIndex=-1; }); p.b.style.cursor='default'; p.b.style.zIndex=10; por(p,tela(),tela(),0,0,1); vincos.style.opacity=0; contorno.style.opacity=0; }
   // realce do painel sob o dedo ou o cursor, e a onda que o cursor faz na folha
-  function mover(){ if(quadro||ocupado||aberto>=0) return; const passo=()=>{ quadro=0; if(ocupado||aberto>=0) return; let vivo=false; for(const p of P){ const d=p.alvo-p.realce; if(Math.abs(d)>.004){ p.realce+=d*.26; vivo=true; } else p.realce=p.alvo; } const o=(mouse?1:0)-onda; if(Math.abs(o)>.01){ onda+=o*.14; vivo=true; } else onda=mouse?1:0; folha(base); if(vivo) quadro=requestAnimationFrame(passo); }; quadro=requestAnimationFrame(passo); }
+  function mover(){ if(!ocupado) tirarCartas(); if(quadro||ocupado||aberto>=0) return; const passo=()=>{ quadro=0; if(ocupado||aberto>=0) return; let vivo=false; for(const p of P){ const d=p.alvo-p.realce; if(Math.abs(d)>.004){ p.realce+=d*.26; vivo=true; } else p.realce=p.alvo; } const o=(mouse?1:0)-onda; if(Math.abs(o)>.01){ onda+=o*.14; vivo=true; } else onda=mouse?1:0; folha(base); if(vivo) quadro=requestAnimationFrame(passo); }; quadro=requestAnimationFrame(passo); }
   raiz.addEventListener('pointermove',e=>{ if(e.pointerType!=='mouse') return; mouse=[e.clientX,e.clientY]; mover(); }); raiz.addEventListener('pointerleave',()=>{ mouse=null; mover(); });
 
   function rodar(ms,f){ ocupado=true; cancelAnimationFrame(quadro); quadro=0; P.forEach(p=>p.b.style.willChange='transform'); return new Promise(ok=>{ let t0=0, ant=0, lentas=0; const g=t=>{ if(!t0) t0=t; if(ant&&t-ant>220) lentas++; ant=t; const k=lentas>1?1:Math.min(1,(t-t0)/ms); /* aparelho que não acompanha o movimento vai direto para o fim */ f(k); if(k<1) requestAnimationFrame(g); else { ocupado=false; ok(); } }; requestAnimationFrame(g); }); }
 
-  // chegada: a sanfona fechada se abre do meio para os lados
+  // ---------- chegada: a sanfona fechada se abre do meio para os lados ----------
+  // Cada painel vira uma carta do tamanho dele, desenhada uma vez só, com cópias do que o painel já tem. O caminho inteiro é calculado antes e entregue pronto ao navegador, que só move
+  // e clareia as cartas, um passo pronto por vez (120 por segundo): carregar programas e fotos ao mesmo tempo não faz a folha engasgar. No fim, o mosaico de verdade já está parado por baixo.
+  let cartas=null; const doisQuadros=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  function tirarCartas(ms){ const c=cartas; if(!c) return; cartas=null; if(!ms) return c.remove(); c.animate([{opacity:1},{opacity:0}],{duration:ms,easing:'ease-out',fill:'forwards'}).finished.catch(()=>0).then(()=>c.remove()); }
+  function carta(p){ const [x0,y0,bw,bh]=p.caixa, [ux,uy]=p.uvo, e=p.esc, q=p.v.map(k=>[flat[k][0]-x0,flat[k][1]-y0]), novo=(o,c)=>{ const n=document.createElement(o); if(c) n.className=c; return n; }, el=novo('div','mz-carta'), luzes=novo('div','mz-luz'), corte=novo('div','mz-corte'), chapa=novo('div','mz-chapa'), fio=vincos.cloneNode(false), img=p.img.cloneNode(), base=novo('div','mz-base'), m=[0,1].map(e=>q.reduce((s,a)=>s+a[e],0)/4);
+    el.style.cssText=`width:${bw}px;height:${bh}px;left:${-m[0]}px;top:${-m[1]}px;transform-origin:${m[0]}px ${m[1]}px`; corte.style.clipPath=corte.style.webkitClipPath=base.style.clipPath=base.style.webkitClipPath=`polygon(${q.map(a=>a[0].toFixed(2)+'px '+a[1].toFixed(2)+'px').join(',')})`; chapa.style.cssText=`width:${W}px;height:${H}px;transform:translate(${-ux*e}px,${-uy*e}px) scale(${e})`; img.decoding='sync'; const dobra=p.dobra.cloneNode(); dobra.style.opacity=1;
+    const t=vinco.cloneNode(); t.setAttribute('d',traco(q)); t.style.strokeOpacity=Math.min(2.4,1/(1-tinta(p.v.map(k=>vertice(k,base))))); fio.style.opacity=1; fio.append(t); chapa.append(img,dobra); corte.append(chapa,fio); luzes.append(corte); el.append(base,luzes);
+    const copia=(o,[x,y,k])=>{ const n=o.cloneNode(true); n.style.transform=`translate(${(x-ux)*e}px,${(y-uy)*e}px) scale(${k*e})`; el.append(n); }; copia(p.nome,p.nomeDe); if(p.selo&&p.seloDe) copia(p.selo,p.seloDe); return {el,luzes,q:q.map(a=>[a[0]-m[0],a[1]-m[1]])}; }
   async function desdobrar(){ medir(); aberto=-1; if(calmo()){ descanso(); raiz.animate([{opacity:0},{opacity:1}],{duration:200}); return; }
-    const atraso=flat.map((a,k)=>{ const i=k%(C+1), j=(k/(C+1))|0; return Math.abs(i-C/2)/(C/2)*.16+j/R*.14; });
-    raiz.animate([{opacity:0},{opacity:1}],{duration:160});
-    await rodar(pe?820:980,t=>folha(k=>{ const u=lim((t-atraso[k])/.7,0,1), e=sai(u); return (1-e)-Math.sin(Math.PI*lim((u-.55)/.45,0,1))*.012; })); descanso(); }
+    ocupado=true; cancelAnimationFrame(quadro); quadro=0; const some=()=>{ P.forEach(p=>p.b.style.visibility='hidden'); vincos.style.opacity=contorno.style.opacity=0; }; some();
+    const ms=pe?820:980, N=Math.ceil(ms*.12), atraso=flat.map((a,k)=>{ const i=k%(C+1), j=(k/(C+1))|0; return Math.abs(i-C/2)/(C/2)*.16+j/R*.14; }), fecho=t=>k=>{ const u=lim((t-atraso[k])/.7,0,1), e=sai(u); return (1-e)-Math.sin(Math.PI*lim((u-.55)/.45,0,1))*.012; };
+    try{ const borrada=adiar; if(!borrada) await Promise.race([prontas(),new Promise(r=>setTimeout(r,250))]); P.forEach(p=>recorte(p));
+      const cs=P.map(carta), K=cs.map(()=>[[],[]]); for(let n=0;n<=N;n++){ const f=fecho(n/N), V=flat.map((_,k)=>vertice(k,f(k))), Q=V.map(proj); P.forEach((p,i)=>{ K[i][0].push({easing:'steps(1,end)',transform:matriz(cs[i].q,p.v.map(k=>Q[k]))}); K[i][1].push({opacity:1-tinta(p.v.map(k=>V[k]))}); }); }
+      const caixa=document.createElement('div'); caixa.className='mz-cartas'; caixa.setAttribute('aria-hidden','true'); caixa.append(...cs.map(c=>c.el)); raiz.append(caixa); cartas=caixa; const o={duration:ms,fill:'both',easing:'linear'};
+      const an=cs.flatMap((c,i)=>[c.el.animate(K[i][0],o),c.luzes.animate(K[i][1],o)]); raiz.animate([{opacity:0},{opacity:1}],{duration:160}); await Promise.race([Promise.all(an.map(a=>a.finished)),new Promise(r=>setTimeout(r,ms+1500))]);
+      ocupado=false; medir(); if(!borrada) doisQuadros().then(()=>cartas===caixa&&tirarCartas(140)); }
+    catch(e){ console.warn(e); ocupado=false; tirarCartas(); medir(); } }
 
   // o painel sai da folha. e=0 no lugar, e=1 tela cheia; os outros se dobram para trás
   function saida(p,t,ida){ const V=flat.map((_,k)=>vertice(k,base)), alvo=tela(), dist=p.q0.map((a,k)=>Math.hypot(a[0]-alvo[k][0],a[1]-alvo[k][1])), maior=Math.max(...dist)||1;
@@ -100,11 +118,11 @@ window.QuasarMosaico=function(raiz,op){
     let d=''; for(const o of P){ if(o===p) continue; const dx=o.centro[0]-p.centro[0], dy=o.centro[1]-p.centro[1], l=Math.hypot(dx,dy)||1, at=.04+lim(l/Math.hypot(W,H),0,1)*.22, e=lim((t-at)/.6,0,1), g=e*e*(3-2*e), ang=g*1.2*(dx===0?(o.col?1:-1):Math.sign(dx)), ca=Math.cos(ang), sa=Math.sin(ang), m=[0,1,2].map(x=>o.v.reduce((s,k)=>s+V[k][x],0)/4);
       const v=o.v.map(k=>{ const x=V[k][0]-m[0], y=V[k][1]-m[1], z=V[k][2]-m[2]; return [m[0]+x*ca+z*sa+dx/l*g*W*.2,m[1]+y+dy/l*g*H*.12,m[2]-x*sa+z*ca-g*D*.55]; }), r=v.map(proj); por(o,o.uv,r,lim(Math.max(o.t,tinta(v)*.7)+g*.3,0,.9),1,0); o.b.style.zIndex=1; if(g<.35) d+=traco(r); }
     vinco.setAttribute('d',d); vincos.style.opacity=1-lim(t/.3,0,1); }
-  async function abrir(id){ const p=P.find(x=>x.s.id===id); if(!p||ocupado||aberto>=0) return; aberto=p.i; volta=p; mouse=null; onda=0; p.q0=(p.q||p.v.map(k=>proj(vertice(k,base)))).map(a=>a.slice()); p.t0=p.t*(1-p.realce*.85); P.forEach(o=>{ o.realce=0; o.alvo=0; }); if(op.aoComecar) op.aoComecar(id);
+  async function abrir(id){ const p=P.find(x=>x.s.id===id); if(!p||ocupado||aberto>=0) return; tirarCartas(); aberto=p.i; volta=p; mouse=null; onda=0; p.q0=(p.q||p.v.map(k=>proj(vertice(k,base)))).map(a=>a.slice()); p.t0=p.t*(1-p.realce*.85); P.forEach(o=>{ o.realce=0; o.alvo=0; }); if(op.aoComecar) op.aoComecar(id);
     if(!calmo()){ let avisou=false; await rodar(860,t=>{ saida(p,t); if(t>.72&&!avisou){ avisou=true; if(op.aoAbrir) op.aoAbrir(id); } }); if(!avisou&&op.aoAbrir) op.aoAbrir(id); } else { raiz.animate([{opacity:.4},{opacity:1}],{duration:180}); if(op.aoAbrir) op.aoAbrir(id); }
     base=0; cheio(p); if(op.aoCheio) op.aoCheio(id); }
   // deixa outro painel aberto sem movimento: quem andou de seção em seção volta pelo painel certo
-  function abertoEm(id){ const p=P.find(x=>x.s.id===id); if(!p||ocupado) return; cancelAnimationFrame(quadro); quadro=0; P.forEach(o=>{ o.realce=0; o.alvo=0; }); base=0; aberto=p.i; cheio(p); }
+  function abertoEm(id){ const p=P.find(x=>x.s.id===id); if(!p||ocupado) return; tirarCartas(); cancelAnimationFrame(quadro); quadro=0; P.forEach(o=>{ o.realce=0; o.alvo=0; }); base=0; aberto=p.i; cheio(p); }
   // muda a linha pequena embaixo do nome
   function notar(id,t){ const p=P.find(x=>x.s.id===id); if(!p||p.s.nota===t) return; p.s.nota=t; let n=p.nome.querySelector('.mz-nota'); if(!t){ n&&n.remove(); } else { if(!n){ n=document.createElement('small'); n.className='mz-nota'; p.nome.append(n); } n.textContent=t; } if(!ocupado&&W>1) medir(); }
   async function voltar(){ if(ocupado||aberto<0) return; const p=P[aberto]; if(op.aoVoltar) op.aoVoltar(p.s.id); P.forEach(o=>o.b.style.visibility=''); p.q0=p.v.map(k=>proj(vertice(k,0))); p.t0=p.t; if(!calmo()) await rodar(680,t=>saida(p,1-t)); aberto=-1; descanso(); p.b.focus({preventScroll:true}); P.forEach(o=>o.alvo=0); }
@@ -116,8 +134,8 @@ window.QuasarMosaico=function(raiz,op){
   let espera; addEventListener('resize',()=>{ clearTimeout(espera); espera=setTimeout(()=>{ if(!ocupado) medir(); },90); });
   P.forEach(p=>p.img.addEventListener('load',()=>{ if(!ocupado) { recorte(p); if(aberto<0) folha(base); } }));
   medir(); if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{ if(!ocupado) medir(); });
-  // enquanto a folha se abre fica a cópia minúscula; a foto grande entra depois, para o aparelho não desenhar tudo duas vezes no meio do movimento
-  const nitidas=()=>{ if(!adiar) return; adiar=false; P.forEach(p=>{ if(p.src) p.img.src=p.src; }); };
+  // enquanto a folha se abre fica a cópia minúscula; a foto grande entra depois, por baixo das cartas, e aparece aos poucos quando elas somem
+  const nitidas=()=>{ if(!adiar) return; adiar=false; P.forEach(p=>{ if(p.src) p.img.src=p.src; }); if(!ocupado&&cartas) prontas().then(doisQuadros).then(()=>tirarCartas(320)); };
   const prontas=()=>Promise.all(P.map(p=>p.img.decode().catch(()=>{})));
   // quanto a folha está dobrada enquanto outra coisa cobre o mosaico (0 aberta, 1 fechada)
   const dobrar=f=>{ if(aberto>=0) return; base=lim(f,0,1); if(!ocupado) mover(); };
