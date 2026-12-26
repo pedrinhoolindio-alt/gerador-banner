@@ -30,7 +30,7 @@ const Catalogo=(()=>{
     prontos.set(id,it); return it; }
   // fora da busca, vêm antes os títulos deste ano e do passado com nota boa e já firmada (nota quase 10 costuma ter poucos votos), e filme e série se alternam
   const recente=r=>+r.ano>=new Date().getFullYear()-1?(r.nota>=6.2&&r.nota<=8.9?2:1):0;
-  const juntar=(ls,n=TOPO,novas)=>{ const t=new Set(), l=ls.flat().sort((a,b)=>(novas?recente(b)-recente(a):0)||b.entrou-a.entrou).filter(r=>{ const k=r.tipo+sem(r.titulo); return !t.has(k)&&t.add(k); }), f=l.filter(r=>r.tipo!=='serie'), s=l.filter(r=>r.tipo==='serie'), o=[]; while((f.length||s.length)&&o.length<n){ o.push(...f.splice(0,2),...s.splice(0,1)); } return o.slice(0,n).map(item); };
+  const juntar=(ls,n=TOPO,novas)=>{ const t=new Set(), l=ls.flat().sort((a,b)=>(novas?recente(b)-recente(a):0)||b.entrou-a.entrou).filter(r=>{ const k=r.tipo+(sem(r.titulo).replace(/[^\p{L}\p{N}]+/gu,'')||r.titulo); return !t.has(k)&&t.add(k); }), f=l.filter(r=>r.tipo!=='serie'), s=l.filter(r=>r.tipo==='serie'), o=[]; while((f.length||s.length)&&o.length<n){ o.push(...f.splice(0,2),...s.splice(0,1)); } return o.slice(0,n).map(item); };
   // as linhas vêm quase cruas do servidor: limpamos só as que vão aparecer
   let limpar=null; const limpador=()=>limpar||(limpar=import('./servidor-filmes/limpar.js').catch(e=>{ limpar=null; throw e; }));
   const abrir=async(c,fresco,quais)=>{ const [l,{abrirLinha}]=await Promise.all([pegar(`categoria/${c.tipo}/${c.id}`,fresco===true),limpador()]); return (quais?l.filter(quais):[...l].sort((a,b)=>b[3]-a[3]).slice(0,160)).map(x=>abrirLinha(x,c.tipo)).filter(r=>r.titulo); }, dos=re=>['filme','serie'].flatMap(t=>categorias.filter(c=>c.tipo===t&&re.test(c.nome)).slice(0,3));
