@@ -17,11 +17,17 @@
 
   // ---------- chegada ----------
   function saudar(){ const d=eu.papel==='dono'; $('tituloDia').textContent=`Bem-vindo, ${eu.nome.split(/\s+/)[0]}`; $('abrirClientes').hidden=!d; $('chegadaTexto').textContent=d?'Abra o gerador ou cuide de quem pode entrar.':'Abrindo o gerador.'; }
-  T.chegou=()=>{ if(eu?.papel!=='dono') setTimeout(()=>location.assign(DESTINO),350); };
+  let indo=false; const ir=()=>{ if(indo) return; indo=true; location.assign(DESTINO); };
+  T.vai=()=>{ T.passagem=eu&&eu.papel!=='dono'?ir:null; adiantar(); };
+  T.chegou=()=>{ if(eu?.papel!=='dono') ir(); };
+  // com o acesso liberado, baixa o gerador enquanto a animação passa: quando ela acaba, ele já está no aparelho
+  let adiantou=false; async function adiantar(){ if(adiantou) return; adiantou=true; try{ const base=new URL(DESTINO,location.href), le=async u=>{ const r=await fetch(u,{credentials:'same-origin'}); if(!r.ok) throw 0; return r.text(); }, D=new DOMParser().parseFromString(await le(base),'text/html');
+    const us=[...D.querySelectorAll('link[rel=stylesheet],link[rel=preload],script[src]')].filter(l=>!l.media||matchMedia(l.media).matches).map(l=>new URL(l.getAttribute('href')||l.getAttribute('src'),base)).filter(u=>u.origin===base.origin), ab=us.find(u=>/\/abertura\.js$/.test(u.pathname));
+    us.forEach(u=>u!==ab&&fetch(u).catch(()=>0)); if(ab) for(const n of (/PARTES='([\w -]+)'/.exec(await le(ab))||['',''])[1].split(' ')) if(n) fetch(new URL(n+'.js'+ab.search,base),{priority:'low'}).catch(()=>0); }catch{ adiantou=false; } }
   T.saiu=()=>{ A.sair(); eu=null; mostrar(false); };
   addEventListener('pageshow',e=>{ if(e.persisted) location.reload(); });
   // quem já entrou neste aparelho não digita de novo
-  if(!codigo&&A.temSessao()){ T.ocupar(true); A.quem().then(c=>{ eu=c; saudar(); if(c.papel==='dono') T.direto(); else location.replace(DESTINO); },e=>{ T.ocupar(false); if(e.tipo!=='sessao') T.recusar(dizer(e),false); }); }
+  if(!codigo&&A.temSessao()){ T.ocupar(true); A.quem().then(c=>{ eu=c; saudar(); if(c.papel==='dono'){ T.direto(); adiantar(); } else location.replace(DESTINO); },e=>{ T.ocupar(false); if(e.tipo!=='sessao') T.recusar(dizer(e),false); }); }
 
   // ---------- clientes, só para o dono ----------
   const novo=(t,o={},...f)=>{ const e=Object.assign(document.createElement(t),o); e.append(...f); return e; };

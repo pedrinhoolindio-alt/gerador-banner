@@ -57,10 +57,10 @@
   // ---------- vídeo da corrida ----------
   // Baixa só depois do login na tela; se não chegar a tempo, vale a animação do túnel.
   const VIDEOS={deitado:'video/corrida.mp4',pe:'video/corrida-pe.mp4'}, CORRIDA={inicio:.08,dura:2.85,ritmo:1.2}; // segundos do vídeo que entram e velocidade
-  const corrida=$('corrida'); let videoDe='', videoOk=false, videoVem=null;
+  const corrida=$('corrida'); let videoDe='', videoOk=false, videoVem=null, parar=new AbortController();
   function porVideo(url,nome){ if(videoDe===nome) return Promise.resolve(videoOk); videoDe=nome; videoOk=false; if(!url) return Promise.resolve(false); return new Promise(ok=>{ const fim=v=>{ videoOk=v; ok(v); }; corrida.oncanplaythrough=corrida.onloadeddata=corrida.onloadedmetadata=()=>fim(true); // o arquivo já está inteiro na memória
      corrida.onerror=()=>fim(false); corrida.preload='auto'; corrida.src=url; corrida.load(); }); }
-  async function buscarVideo(){ const q=pe()?'pe':'deitado', a=VIDEOS[q]; if(!a||calmo()||navigator.connection?.saveData) return; try{ const r=await fetch(a); if(!r.ok) return; const b=await r.blob(); if(q===(pe()?'pe':'deitado')) await porVideo(URL.createObjectURL(b),q); }catch{ /* fica a animação do túnel */ } }
+  async function buscarVideo(){ const q=pe()?'pe':'deitado', a=VIDEOS[q]; if(!a||calmo()||navigator.connection?.saveData) return; try{ const r=await fetch(a,{signal:parar.signal,priority:'low'}); if(!r.ok) return; const b=await r.blob(); if(q===(pe()?'pe':'deitado')) await porVideo(URL.createObjectURL(b),q); }catch{ /* fica a animação do túnel */ } }
   // toca já no primeiro quadro; devolve falso se o aparelho não deixar
   async function tocar(){ if(!videoOk) return false; try{ corrida.muted=true; corrida.playbackRate=CORRIDA.ritmo; corrida.currentTime=CORRIDA.inicio; await Promise.race([corrida.play(),espera(700).then(()=>{ throw 0; })]); return true; }catch{ corrida.pause(); return false; } }
 
@@ -77,7 +77,8 @@
   function tremer(){ if(calmo()) return; const p=$('porta'); p.classList.remove('treme'); p.offsetWidth; p.classList.add('treme'); }
   function conferir(){ limpar(); const e=$('email').value.trim(), s=$('senha').value; let foco=''; if(!s){ erro('senha','rSenha','Digite a senha.'); foco='senha'; } if(!e){ erro('email','rEmail','Digite o e-mail.'); foco='email'; } else if(!emailOk(e)){ erro('email','rEmail','E-mail incompleto. Confira o @ e o final.'); foco='email'; } if(foco) $(foco).focus(); return !foco; }
   let vez=0; // cada tentativa tem um número: trocar de estado no meio cancela a anterior
-  async function entrar(){ if(B.dataset.fase||B.dataset.tela!=='entrada') return; const v=++vez; const pronto=preparar(); fase('conferindo'); const [certo]=await Promise.all([T.conferir(),espera(calmo()?350:850)]); if(v!==vez) return; if(!certo){ fase(''); return tremer(); } fase('liberado'); acender(99); await Promise.race([pronto,espera(6000)]); if(videoVem&&!calmo()) await Promise.race([videoVem,espera(1800)]); await espera(calmo()?350:260); if(v!==vez) return; document.activeElement?.blur(); chegar(); }
+  async function entrar(){ if(B.dataset.fase||B.dataset.tela!=='entrada') return; const v=++vez; const pronto=preparar(); fase('conferindo'); const [certo]=await Promise.all([T.conferir(),espera(calmo()?350:450)]); if(v!==vez) return; if(!certo){ fase(''); return tremer(); } fase('liberado'); acender(99); await Promise.all([Promise.race([Promise.all([pronto,videoVem]),espera(1200)]),espera(calmo()?350:260)]); if(!videoOk) parar.abort(); T.vai?.(); // o vídeo que não chegou não disputa a internet com o gerador
+    if(v!==vez) return; document.activeElement?.blur(); chegar(); }
   $('ingresso').addEventListener('submit',e=>{ e.preventDefault(); const v=T.validar(); if(v===null?!$('acesso').classList.contains('fora')&&conferir():v) entrar(); });
   $('ingresso').addEventListener('input',e=>{ if(e.target.type==='checkbox') return; progresso(); if(e.target.hasAttribute('aria-invalid')){ e.target.removeAttribute('aria-invalid'); recado(e.target.getAttribute('aria-describedby'),''); } });
   $('email').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!$('senha').value){ e.preventDefault(); $('senha').focus(); } });
@@ -134,6 +135,7 @@
     const ate=$('logoTopo').getBoundingClientRect(), k=de.width/ate.width; A('logoTopo',P||!de.width?[{opacity:0},{opacity:1}]:[{transform:`translate(${de.left-ate.left}px,${de.top+de.height/2-ate.top-ate.height/2}px) scale(${k})`},{transform:'none'}],P?{delay:z+240,duration:260}:{delay:170,duration:900,easing:'cubic-bezier(.5,0,.15,1)'});
     A('sair',[{opacity:0},{opacity:1}],{delay:z+300,duration:240}); const ch='cubic-bezier(.16,.9,.24,1)'; [$('tituloDia'),$('tituloDia').nextElementSibling].forEach((x,i)=>A(x,[{opacity:0,transform:'translateY(34px)'},{opacity:1,transform:'none'}],{delay:z+260+i*50,duration:380,easing:ch}));
     [...$('caminhos').children].forEach((x,i)=>A(x,[{opacity:0,transform:'translateY(40px)'},{opacity:1,transform:'none'}],{delay:z+320+i*70,duration:420,easing:ch}));
+    if(T.passagem) anims.push(Object.assign($('nota').animate([{},{}],{delay:0,duration:t+d-60}),{onfinish:()=>T.passagem()})); // cliente: o gerador abre enquanto a luz do campo ainda está na tela
     const minhas=anims; Promise.all(anims.map(a=>a.finished)).then(()=>{ if(anims===minhas&&B.dataset.tela==='voo') pousar(); }).catch(()=>{}); }
   const pular=()=>{ if(B.dataset.tela==='voo'&&anims.length) anims.forEach(a=>a.finish()); };
   addEventListener('pointerdown',pular); addEventListener('keydown',e=>{ if(B.dataset.tela==='voo'&&!e.repeat) pular(); });
