@@ -41,7 +41,7 @@ const filtrosDe={ futebol:()=>{ const c=campeonatos(); return [...(c.length>1?['
 const pronto={}, ordem=[], versao=it=>`${it.id}|${it.v}|${it.pagina||0}|${cliente.v||0}`;
 const pedido=(it,o)=>({tipo:it.tipo,d:it.d,chave:`${it.id}|${it.v}`,pagina:it.pagina||0,...o});
 const capa=(it,p=0)=>pedir(`capa|${versao(it)}`,()=>urlDe(pedido(it,{formato:'feed',menor:[432,540],q:.86})),p,it);
-const peca=(it,f,p=5)=>pedir(`peca|${versao(it)}|${f}`,()=>urlDe(pedido(it,{formato:f,q:.9})),p,it);
+const peca=(it,f,p=5)=>pedir(`peca|${versao(it)}|${f}`,()=>urlDe(pedido(it,{formato:f,q:.95})),p,it);
 const cenaChave=it=>`cena|${it.id}|${it.tipo==='jogo'?[it.d.fundo,it.d.fundoMeu?1:0,it.d.casa.foto,it.d.fora.foto,it.d.casa.cor,it.d.fora.cor,it.d.colorido,it.d.luzTimes]:''}|${PE}`;
 const cena=(it,p=3)=>it.tipo==='lista'?Promise.resolve(null):pedir(cenaChave(it),()=>urlDe(pedido(it,{cena:PE?'pe':'larga',q:.85})),p,it);
 const vale=(k,it)=>k.startsWith('cena')?k===cenaChave(it):k.startsWith('mini')||k.includes(`|${versao(it)}`);

@@ -86,6 +86,25 @@ const Banner = (() => {
     c.putImageData(im,0,0);
   }
 
+  // Aumentar a foto sem perder nitidez. O aumento do navegador amolece as bordas; aqui cada ponto novo vem de seis vizinhos (Lanczos),
+  // e as bordas são firmadas só na luz, sem passar do claro e do escuro que já havia em volta. Não inventa nem muda nenhum traço do rosto.
+  function ampliar(c,img,x,y,k){ const A=larg(img), B=alt(img), W=c.canvas.width, H=c.canvas.height, x0=Math.max(0,Math.floor(x)), y0=Math.max(0,Math.floor(y)), w=Math.min(W,Math.ceil(x+A*k))-x0, h=Math.min(H,Math.ceil(y+B*k))-y0; if(k<1.12||w<2||h<2) return c.drawImage(img,x,y,A*k,B*k);
+    let s; try{ const o=ctxDe(tela(A,B)); o.drawImage(img,0,0,A,B); s=o.getImageData(0,0,A,B).data; }catch(e){ return c.drawImage(img,x,y,A*k,B*k); }
+    const L=t=>{ t=Math.abs(t); if(t<1e-4) return 1; if(t>=3) return 0; const p=Math.PI*t; return 3*Math.sin(p)*Math.sin(p/3)/(p*p); };
+    const pesos=(n,d0,o,max)=>{ const i=new Int32Array(n*6), v=new Float32Array(n*6); for(let q=0;q<n;q++){ const f=(q+d0+.5-o)/k-.5, b=Math.floor(f)-2; let t=0; for(let j=0;j<6;j++){ const l=L(f-b-j); v[q*6+j]=l; t+=l; i[q*6+j]=Math.max(0,Math.min(max-1,b+j)); } for(let j=0;j<6;j++) v[q*6+j]/=t; } return [i,v]; };
+    const [ix,vx]=pesos(w,x0,x,A), [iy,vy]=pesos(h,y0,y,B), l0=Math.min(...iy.subarray(0,6)), l1=Math.max(...iy.subarray((h-1)*6)), m=new Float32Array(w*(l1-l0+1)*4);
+    for(let r=l0;r<=l1;r++) for(let q=0,p=(r-l0)*w*4;q<w;q++,p+=4){ let R=0,G=0,Z=0,T=0; for(let j=q*6;j<q*6+6;j++){ const u=(r*A+ix[j])*4, a=s[u+3]*vx[j]; R+=s[u]*a; G+=s[u+1]*a; Z+=s[u+2]*a; T+=a; } m[p]=R; m[p+1]=G; m[p+2]=Z; m[p+3]=T; }
+    const im=c.createImageData(w,h), d=im.data, Y=new Float32Array(w*h);
+    for(let r=0;r<h;r++) for(let q=0;q<w;q++){ let R=0,G=0,Z=0,T=0; for(let j=0;j<6;j++){ const u=((iy[r*6+j]-l0)*w+q)*4, v=vy[r*6+j]; R+=m[u]*v; G+=m[u+1]*v; Z+=m[u+2]*v; T+=m[u+3]*v; } const u=(r*w+q)*4; if(T<=1) continue; let a=T>255?1:T/255; if(k>1.25){ a=Math.max(0,Math.min(1,(a-.16)/.68)); a=a*a*(3-2*a); } a*=255; /* contorno do recorte mais firme */ d[u]=R/T; d[u+1]=G/T; d[u+2]=Z/T; d[u+3]=a; Y[r*w+q]=.3*d[u]+.59*d[u+1]+.11*d[u+2]; }
+    firmar(d,Y,w,h,k); const t=tela(w,h); ctxDe(t).putImageData(im,0,0); c.drawImage(t,x0,y0); }
+  function firmar(d,Y,w,h,k){ const n=w*h, r=Math.max(1,Math.round(k*.8)), forca=Math.min(1,.35+k*.27), b=new Float32Array(Y), lo=new Float32Array(Y), hi=new Float32Array(Y), t=new Float32Array(n);
+    // média, menor e maior luz em volta de cada ponto, primeiro na linha e depois na coluna
+    const passar=(o,f)=>{ for(const [p,q,e] of [[1,w,h],[w,h,w]]) { t.set(o); for(let l=0;l<e;l++){ const z=p===1?l*w:l; for(let i=0;i<q;i++){ let v=f===0?0:t[z+i*p]; for(let j=-r;j<=r;j++){ const u=t[z+Math.max(0,Math.min(q-1,i+j))*p]; if(f===0) v+=u; else if(f<0?u<v:u>v) v=u; } o[z+i*p]=f===0?v/(2*r+1):v; } } } };
+    passar(b,0); passar(b,0); passar(lo,-1); passar(hi,1);
+    for(let i=0,u=0;i<n;i++,u+=4){ if(d[u+3]<200) continue; const y=Y[i], D=y-b[i], sobra=3, z=Math.min(1,Math.max(0,(Math.abs(D)-1.5)/6)); let v=y+D*forca*z*z*(3-2*z); /* diferença pequena é pele e grão da foto: fica como está */ v=Math.max(lo[i]-sobra,Math.min(hi[i]+sobra,v)); const g=v-y; d[u]+=g; d[u+1]+=g; d[u+2]+=g; } }
+
+  // Foto pequena demais: os dois jogadores diminuem juntos, no máximo 16%, para a foto não ser esticada além do que aguenta
+  function semEsticar(F,d){ let k=0; for(const l of [d.casa,d.fora]) if(l.foto) k=Math.max(k,F.cabeca.alt/medir(l.foto).alt); const f=k>2.3?Math.max(.84,2.3/k):1; return f===1?F:{...F,cabeca:{topo:F.cabeca.topo+F.cabeca.alt*(1-f)*.6,alt:F.cabeca.alt*f}}; }
   function jogador(ctx,F,lado,L){
     const img=lado.foto; if(!img){ if(lado.escudo){ ctx.save(); ctx.globalAlpha=.16; caber(ctx,lado.escudo,L==='E'?F.xE-40:F.xD+40,F.cabeca.topo+F.cabeca.alt*.85,F.cabeca.alt*1.7,F.cabeca.alt*1.7,false); ctx.restore(); } return; }
     // o jogador já tratado fica guardado: trocar fundo, texto ou marca não refaz a foto
@@ -94,15 +113,15 @@ const Banner = (() => {
     const fator=F.cabeca.alt/m.alt*(aj.zoom||1), W=F.w, H=F.h;
     const x=(esq?F.xE:F.xD)-m.cx*fator+(aj.x||0)*W/100, y=F.cabeca.topo-m.topo*fator+(aj.y||0)*H/100;
     const cv=tela(W,H), c=ctxDe(cv);
-    c.drawImage(img,x,y,larg(img)*fator,alt(img)*fator); tratar(cv);
+    ampliar(c,img,x,y,fator); tratar(cv);
     const luz=corDeLuz(lado.cor); c.globalCompositeOperation='source-atop';
     let g=c.createLinearGradient(esq?0:W,0,esq?W*.5:W*.5,0); // luz lateral na cor do time
     g.addColorStop(0,cor(luz,.42)); g.addColorStop(.45,cor(luz,.08)); g.addColorStop(1,cor(luz,0));
     c.globalAlpha=.8; c.fillStyle=g; c.fillRect(0,F.cabeca.topo+F.cabeca.alt,W,H); c.globalAlpha=1;
-    contorno(cv,esq?-1:1,misturar(luz,'#ffffff',.30),F.cabeca.alt*.055,.95); // luz de estádio na borda de fora, na cor do time
+    contorno(cv,esq?-1:1,misturar(luz,'#ffffff',.30),F.cabeca.alt*.034,.85); // luz de estádio na borda de fora, na cor do time
     contorno(cv,esq?1:-1,lado.luzCena||'#ffffff',F.cabeca.alt*.030,lado.luzCena?.75:.38); // e a luz da cena na borda de dentro
     g=c.createLinearGradient(0,F.cabeca.topo+F.cabeca.alt*1.15,0,F.some[1]); // escurece para baixo
-    g.addColorStop(0,'rgba(6,8,11,0)'); g.addColorStop(.6,'rgba(6,8,11,.34)'); g.addColorStop(1,'rgba(6,8,11,.85)');
+    const fd=noite(lado.cor); g.addColorStop(0,cor(fd,0)); g.addColorStop(.6,cor(fd,.16)); g.addColorStop(1,cor(fd,.50));
     c.fillStyle=g; c.fillRect(0,0,W,H);
     c.globalCompositeOperation='destination-in'; // some no estádio
     const fim=Math.min(F.some[1],y+alt(img)*fator-6), ini=Math.min(F.some[0],fim-150);
@@ -164,7 +183,11 @@ const Banner = (() => {
     ctx.save(); ctx.globalCompositeOperation='overlay'; ctx.globalAlpha=.55; ctx.drawImage(t.canvas,0,0); ctx.globalCompositeOperation='screen'; ctx.globalAlpha=.08; ctx.drawImage(t.canvas,0,0); ctx.restore(); HALO=true;
     g=ctx.createRadialGradient(W/2,F.cabeca?F.cabeca.topo+F.cabeca.alt*.7:H*.3,0,W/2,H*.36,W*.8); g.addColorStop(0,'rgba(255,255,255,.13)'); g.addColorStop(1,'rgba(255,255,255,0)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); }
   // Escurece de cima para baixo para o texto: preto no fundo escuro, tom fechado da própria cor no colorido
-  function chao(ctx,F,d,y0,paradas){ const W=F.w,H=F.h; let g; const c=ctxDe(tela(W,H)); if(d.colorido){ g=c.createLinearGradient(0,0,W,0); const a=funda(d.casa.cor),b=funda(d.fora.cor); g.addColorStop(0,a); g.addColorStop(.4,a); g.addColorStop(.6,b); g.addColorStop(1,b); c.fillStyle=g; } else c.fillStyle='#06070a';
+  // Tom de noite na cor do time: escuro para o texto aparecer, mas com cor
+  const noite=hex=>{ const [r,g,b]=rgb(corDeLuz(hex)), m=Math.max(r,g,b,1), k=46/m; return '#'+[r*k+5,g*k+7,b*k+12].map(v=>Math.round(Math.min(255,v)).toString(16).padStart(2,'0')).join(''); };
+  // Sombra macia só atrás das letras, no lugar de uma faixa preta na base inteira
+  function sombraDoTexto(ctx,W,y0,y1,a=.46){ const h=y1-y0; ctx.save(); ctx.translate(W/2,(y0+y1)/2); ctx.scale(W*.60,h*.74); const g=ctx.createRadialGradient(0,0,0,0,0,1); g.addColorStop(0,`rgba(3,5,9,${a})`); g.addColorStop(.55,`rgba(3,5,9,${a*.78})`); g.addColorStop(1,'rgba(3,5,9,0)'); ctx.fillStyle=g; ctx.fillRect(-1,-1,2,2); ctx.restore(); }
+  function chao(ctx,F,d,y0,paradas){ const W=F.w,H=F.h; let g; const c=ctxDe(tela(W,H)); if(d.colorido){ g=c.createLinearGradient(0,0,W,0); const a=funda(d.casa.cor),b=funda(d.fora.cor); g.addColorStop(0,a); g.addColorStop(.4,a); g.addColorStop(.6,b); g.addColorStop(1,b); c.fillStyle=g; } else { g=c.createLinearGradient(0,0,W,0); const a=noite(d.casa.cor),b=noite(d.fora.cor); g.addColorStop(0,a); g.addColorStop(.38,a); g.addColorStop(.62,b); g.addColorStop(1,b); c.fillStyle=g; }
     c.fillRect(0,0,W,H); c.globalCompositeOperation='destination-in'; g=c.createLinearGradient(0,y0,0,H); paradas.forEach(([p,a])=>g.addColorStop(p,`rgba(0,0,0,${a})`)); c.fillStyle=g; c.fillRect(0,0,W,H); ctx.drawImage(c.canvas,0,0); }
   // Fio claro em volta do escudo, para não sumir em fundo parecido. O escudo entra como veio.
   function comFio(ctx,img,cx,cy,w,h,e=Math.max(2,Math.min(w,h)*.026)){ const s=Math.ceil(Math.max(w,h)+e*4), c=tela(s,s), x=ctxDe(c); caber(x,img,s/2,s/2,w-e*2,h-e*2,false); x.globalCompositeOperation='source-in'; x.fillStyle='#f3f5f4'; x.fillRect(0,0,s,s);
@@ -198,7 +221,7 @@ const Banner = (() => {
     if(n===4) lados((c,k)=>{ g=ctx.createLinearGradient(k?W:0,0,W/2,0); g.addColorStop(0,cor(c,.62)); g.addColorStop(1,cor(c,.10)); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); ctx.fillStyle='rgba(4,5,8,.55)'; const q=W/38;
         for(let l=0;l*q*.87<H;l++) for(let x=(l%2)*q/2;x<W+q;x+=q){ const p=Math.abs(x-W/2)/(W/2); ctx.beginPath(); ctx.arc(x,l*q*.87,q*(.50-.34*p),0,7); ctx.fill(); } });
     if(n===5&&e){ pedaco(ctx,e,[.62,.50,.30,.42],[0,0,W,H*.8],.75,[0,.4]); lados((c)=>{ ctx.globalCompositeOperation='multiply'; ctx.fillStyle=cor(c,.75); ctx.fillRect(0,0,W,H); }); }
-    if(n>5){ const {img,o}=EXTRAS[n-6], i=estadioCinza(img,o.luz||1.1), s=o.sobe||0, k=Math.max(W/i.width,H*.86/i.height/(1-s)), w=W/k/i.width, h=H*.86/k/i.height; pedaco(ctx,i,[(1-w)/2,s+(1-s-h)*(o.corte??.22),w,h],[0,0,W,H*.86],o.forca||.95,[0,.35]); // corta para caber, guardando a parte de cima
+    if(n>5){ const {img,o}=EXTRAS[n-6], i=estadioCinza(img,o.luz||1.1), s=o.sobe||0, k=Math.max(W/i.width,H/i.height/(1-s)), w=W/k/i.width, h=H/k/i.height; pedaco(ctx,i,[(1-w)/2,s+(1-s-h)*(o.corte??.22),w,h],[0,0,W,H],o.forca||.95,[0,.001]); // corta para caber, guardando a parte de cima
       ctx.globalCompositeOperation='multiply'; const t=ctx.createLinearGradient(0,0,W,0); t.addColorStop(0,cor(E,1)); t.addColorStop(.40,'#d8d8d8'); t.addColorStop(.60,'#d8d8d8'); t.addColorStop(1,cor(D,1)); ctx.fillStyle=t; ctx.fillRect(0,0,W,H); ctx.globalCompositeOperation='source-over'; }
     g=ctx.createLinearGradient(0,0,0,H*F.teto); g.addColorStop(0,`rgba(5,6,9,${n===1?0:.25})`); g.addColorStop(1,`rgba(5,6,9,${[.72,.25,.15,.35,.3,.4][n]??.3})`); ctx.fillStyle=g; ctx.fillRect(0,0,W,H*F.teto+1); ctx.fillStyle=`rgba(5,6,9,${[0,0,.15,.35,.3,.3][n]??.08})`; ctx.fillRect(0,H*F.teto,W,H);
     ctx.globalCompositeOperation='screen';
@@ -207,15 +230,29 @@ const Banner = (() => {
     const a=[.80,.70,.35,.45,.40,.55][n]??.75; brilho(ctx,-W*.04,F.some[0]*1.04,W*.74,E,a,W,H); brilho(ctx,W*1.04,F.some[0]*1.04,W*.74,D,a,W,H);
     ctx.globalCompositeOperation='source-over';
   }
+  // Acende o gramado da base: a própria imagem do fundo, somada a ela mesma dos jogadores para baixo, com a luz de cada time de um lado
+  function acender(ctx,F,d,n=2,a=.80){ const W=F.w,H=F.h,t=tela(W,H),c=ctxDe(t),y0=F.some[0]-F.cabeca.alt*.5,E=corDeLuz(d.casa.cor),D=corDeLuz(d.fora.cor); c.drawImage(ctx.canvas,0,0); c.globalCompositeOperation='multiply'; let g=c.createLinearGradient(0,0,W,0); g.addColorStop(0,misturar(E,'#ffffff',.30)); g.addColorStop(.46,'#ffffff'); g.addColorStop(.54,'#ffffff'); g.addColorStop(1,misturar(D,'#ffffff',.30)); c.fillStyle=g; c.fillRect(0,0,W,H);
+    c.globalCompositeOperation='destination-in'; g=c.createLinearGradient(0,y0,0,F.some[1]); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'#000'); c.fillStyle=g; c.fillRect(0,0,W,H); ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.globalAlpha=a; for(let i=0;i<n;i++) ctx.drawImage(t,0,0); ctx.restore(); }
   function frente(ctx,F,d){ // névoa colorida por cima da base dos jogadores + base escura para o texto
     const W=F.w,H=F.h,E=corDeLuz(d.casa.cor),D=corDeLuz(d.fora.cor);
     ctx.globalAlpha=temCor(d)?.35:1; ctx.globalCompositeOperation='multiply'; let g=ctx.createLinearGradient(0,0,W,0);
     g.addColorStop(0,cor(E,1)); g.addColorStop(.42,'#cfcfcf'); g.addColorStop(.58,'#cfcfcf'); g.addColorStop(1,cor(D,1));
     const m=tela(W,H),c=ctxDe(m); c.fillStyle=g; c.fillRect(0,0,W,H); c.globalCompositeOperation='destination-in';
-    const v=c.createLinearGradient(0,F.some[0]-F.cabeca.alt*.55,0,F.some[1]); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,.8)'); c.fillStyle=v; c.fillRect(0,0,W,H);
+    const v=c.createLinearGradient(0,F.some[0]-F.cabeca.alt*.55,0,F.some[1]); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,.40)'); c.fillStyle=v; c.fillRect(0,0,W,H);
     ctx.drawImage(m,0,0); ctx.globalCompositeOperation='source-over'; ctx.globalAlpha=1;
-    chao(ctx,F,d,F.some[0],temCor(d)?[[0,0],[.30,.30],[.62,.60],[1,.84]]:d.colorido?[[0,0],[.34,.42],[.72,.74],[1,.86]]:[[0,0],[.34,.50],[.72,.86],[1,.97]]);
+    chao(ctx,F,d,F.some[0],temCor(d)?[[0,0],[.30,.16],[.62,.26],[1,.30]]:d.colorido?[[0,0],[.34,.26],[.72,.40],[1,.42]]:[[0,0],[.34,.10],[.72,.16],[1,.20]]);
   }
+
+  // Luz e profundidade: entra depois dos jogadores e antes de escudos e textos, que ficam por cima com a cor limpa.
+  // Beirada mais escura, grão de filme só na cena, luz dos times no gramado e brasas desfocadas perto da câmera (nunca sobre o rosto).
+  function acabamento(ctx,F,d){ const W=F.w,H=F.h,E=corDeLuz(d.casa.cor),D=corDeLuz(d.fora.cor), y0=F.some[1], cl=d.colorido?.62:temCor(d)?.92:1;
+    const g=ctx.createRadialGradient(W/2,H*.46,Math.min(W,H)*.46,W/2,H*.5,Math.max(W,H)*.74); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.26)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    ctx.save(); ctx.globalCompositeOperation='screen'; const lz=(x,y,rx,ry,k,a)=>{ ctx.save(); ctx.translate(x,y); ctx.scale(rx,ry); const q=ctx.createRadialGradient(0,0,0,0,0,1); q.addColorStop(0,cor(k,a)); q.addColorStop(.4,cor(k,a*.48)); q.addColorStop(1,cor(k,0)); ctx.fillStyle=q; ctx.fillRect(-1,-1,2,2); ctx.restore(); };
+    const viva=k=>{ const [r,g,b]=rgb(k), M=Math.max(r,g,b,1); return .30+.70*Math.min(1,(M-Math.min(r,g,b))/M*1.6); }, vE=viva(E)*cl, vD=viva(D)*cl; // time branco, cinza ou preto ilumina menos: senão vira neblina
+    const ch=H-y0; lz(0,y0+ch*.62,W*.80,ch*.80,E,vE); lz(W,y0+ch*.62,W*.80,ch*.80,D,vD); lz(W*.10,H,W*.66,ch*.42,E,.42*vE); lz(W*.90,H,W*.66,ch*.42,D,.42*vD); lz(W*.5,y0+ch*.02,W*.46,ch*.20,'#dfe9f5',.30*cl); // poças de luz no gramado
+    let s=(d.casa.nome||'').length*131+(d.fora.nome||'').length*17+29; const n=()=>(s=(s*16807)%2147483647)/2147483647; const rs=[[F.xE,1],[F.xD,1]].map(([x])=>[x,F.cabeca.topo+F.cabeca.alt*.5,F.cabeca.alt*.95]);
+    for(let i=0,p=0;i<60&&p<15;i++){ const x=n()*W, y=H*.06+n()*H*.80, r0=W*(.006+n()*n()*.030), k=x<W/2?E:D; if(rs.some(([a,b,q])=>Math.hypot(x-a,y-b)<q+r0)||(Math.abs(x-W/2)<W*.30&&y>y0-ch*.05)) continue; p++; const a=.16+n()*.30; const q=ctx.createRadialGradient(x,y,r0*.2,x,y,r0); q.addColorStop(0,cor(misturar(k,'#ffffff',.45),a)); q.addColorStop(.78,cor(misturar(k,'#ffffff',.25),a*.8)); q.addColorStop(1,cor(k,0)); ctx.fillStyle=q; ctx.beginPath(); ctx.arc(x,y,r0,0,7); ctx.fill(); }
+    ctx.restore(); sombraDoTexto(ctx,W,F.escudo?F.escudo.y+F.escudo.h*.30:H*.62,F.canais?F.canais.y+F.canais.s*1.2:H*.88); granulado(ctx,W,H); }
 
   // Escudo e logo entram como vieram da fonte: sem recolorir nem deformar.
   function caber(ctx,img,cx,cy,mw,mh,sombra=true){
@@ -235,7 +272,7 @@ const Banner = (() => {
   function granulado(ctx,W,H){
     if(!ruido){ ruido=tela(256,256); const c=ctxDe(ruido), im=c.createImageData(256,256); let s=7;
       for(let i=0;i<im.data.length;i+=4){ s=(s*16807)%2147483647; const v=s%256; im.data[i]=im.data[i+1]=im.data[i+2]=v; im.data[i+3]=255; } c.putImageData(im,0,0); }
-    ctx.save(); ctx.globalCompositeOperation='overlay'; ctx.globalAlpha=.13; ctx.fillStyle=ctx.createPattern(ruido,'repeat'); ctx.fillRect(0,0,W,H); ctx.restore();
+    ctx.save(); ctx.globalCompositeOperation='overlay'; ctx.globalAlpha=.07; ctx.fillStyle=ctx.createPattern(ruido,'repeat'); ctx.fillRect(0,0,W,H); ctx.restore();
   }
 
   // Cada modelo diz que fotos precisa. O jogo só oferece os modelos que as fotos permitem.
@@ -244,9 +281,9 @@ const Banner = (() => {
   const modelosPara=d=>MODELOS.filter(m=>temFotos(m,d));
   const desenhar=(cv,d,formato)=>{ const l=modelosPara(d); return (l.find(m=>m.id===d.modelo)||l[0]).desenhar(cv,d,formato); };
   function confronto(cv,d,formato){
-    const F=encher(folga(FORMATOS[formato],d.cliente),d.cliente), W=F.w, H=F.h, dest=d.destaque||'#d3121a', X=Banner.texto, q=d.nomes||0; cv.width=W; cv.height=H;
-    const ctx=ctxDe(cv); comecar(); rostos(F,d); cenaNoJogador(d); fundo(ctx,F,d); if(Banner.energia) Banner.energia.atras(ctx,F,d);
-    jogador(ctx,F,d.casa,'E'); jogador(ctx,F,d.fora,'D'); frente(ctx,F,d); Banner.aplicarEfeito(ctx,F,d);
+    const F=semEsticar(encher(folga(FORMATOS[formato],d.cliente),d.cliente),d), W=F.w, H=F.h, dest=d.destaque||'#d3121a', X=Banner.texto, q=d.nomes||0; cv.width=W; cv.height=H;
+    const ctx=ctxDe(cv); comecar(); rostos(F,d); cenaNoJogador(d); fundo(ctx,F,d); if(Banner.energia) Banner.energia.atras(ctx,F,d); if(!d.colorido||temCor(d)) acender(ctx,F,d,2,.72);
+    jogador(ctx,F,d.casa,'E'); jogador(ctx,F,d.fora,'D'); frente(ctx,F,d); Banner.aplicarEfeito(ctx,F,d); acabamento(ctx,F,d);
     if(d.compLogo) caber(ctx,d.compLogo,W/2,F.comp.y+F.comp.h/2,W*.24,F.comp.h);
     else X.campeonato(ctx,d.comp,W/2,F.comp.y+F.comp.h*.48,W*.44,F.comp.h*.66,{q});
     const outro=d.nomes>0, h0=Math.min(F.escudo.h*.52,W*.15), yN=F.escudo.y-F.escudo.h/2+F.escudo.h*.87, tamN=Math.max((d.casa.nome||'').length,(d.fora.nome||'').length), alto=[3,4,6].includes(q)&&tamN>(q===6?7:11), y0=(outro?yN+F.escudo.h*(alto?.0:.27):F.escudo.y+F.escudo.h*.52)-h0, xs=W/2-W*.032-h0*.5; // escudos nas pontas, ao lado da data: o peito e o patrocínio da camisa ficam à mostra
@@ -260,8 +297,7 @@ const Banner = (() => {
     ctx.fillStyle=dest; ctx.fillText('X',x0,y2+s*.343); ctx.fillStyle='#f3f3f1'; escrever(ctx,n2,x0+pre,y2+s*.343,e);
     X.apoio(ctx,X.locais(d),W/2,F.canais.y,W*.84,F.canais.s*.80,{q}); }
     zona(W*.36,F.comp.y,W*.28,F.comp.h); [-1,1].forEach(s=>zona(W/2+s*xs-h0*.52,y0,h0*1.04,h0)); zona(W*.06,y0+h0,W*.88,F.cliente.y-F.cliente.h*.75-y0-h0);
-    const g=ctx.createRadialGradient(W/2,H*.48,Math.min(W,H)*.45,W/2,H*.5,Math.max(W,H)*.72); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.42)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
-    granulado(ctx,W,H); patrocinadores(ctx,W,H,d.cliente,'#f4c33d'); fechar(ctx,x=>espacoCliente(x,F,{...(d.cliente||{}),q})); return cv; // a marca do cliente fica por cima, com a cor exata
+    patrocinadores(ctx,W,H,d.cliente,'#f4c33d'); fechar(ctx,x=>espacoCliente(x,F,{...(d.cliente||{}),q})); return cv; // a marca do cliente fica por cima, com a cor exata
   }
   // ---------- marca do cliente ----------
   // Cada tipo de banner guarda o próprio lugar (o app entrega em cliente.lugar), nos três formatos: fica guardado como parte do espaço livre de borda a borda,
@@ -325,5 +361,5 @@ const Banner = (() => {
     ls.forEach((t,i)=>{ ctx.fillText(t,x,F.canais.y+s*.33); x+=w[i]+gap; });
   }
   return { FORMATOS, FUNDOS, MODELOS, modelosPara, novoFundo, fundoExtra, desenhar, medir, marcarRosto,
-    util:{ tela, ctxDe, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, temCor, cenaNoJogador, contorno, brilho, caber, temCor, granulado, espacoCliente, linhaCanais, quebrar, comecar, halo:()=>{HALO=true;}, zona, rostos, cobre, lugares, chao, viva, funda, comFio, brasao, misturar, brilhoDe, medidaDe:limites, marcaSolta, porLogo, porTelefone, seloTel, fechar, semMarca, folga, patrocinadores } };
+    util:{ tela, ctxDe, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, temCor, cenaNoJogador, contorno, brilho, caber, temCor, granulado, espacoCliente, linhaCanais, quebrar, comecar, halo:()=>{HALO=true;}, zona, rostos, cobre, lugares, chao, semEsticar, noite, sombraDoTexto, acender, viva, funda, acabamento, comFio, brasao, misturar, brilhoDe, medidaDe:limites, marcaSolta, porLogo, porTelefone, seloTel, fechar, semMarca, folga, patrocinadores } };
 })();
