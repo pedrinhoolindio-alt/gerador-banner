@@ -10,7 +10,7 @@ const SITES = {
   corpo:    'https://r2.thesportsdb.com/images/media/player/render/',   // fotos de corpo inteiro (lista em fotos.js)
   recortesPorMinuto: 27,                                              // o plano grátis aceita 30
   filmes:   '',                                                       // endereço do intermediário (servidor-filmes), que lê o catálogo do Quasar Play. Vazio: mostra os exemplos
-  ponte:    'https://wsrv.nl/?output=png&url=',                       // só quando a imagem não abre direto
+  ponte:    'https://wsrv.nl/?output=webp&q=92&url=',                // entrega recortes e escudos no mesmo tamanho, com um quarto do peso; se falhar, a imagem abre direto do site dela
   estadio:  'img/estadio.webp',   // foto de Mario Klassen, no Unsplash
   // fundos: imagens do Pedro, em cinza. forca (0 a 1) segura os mais carregados; sobe tira um pedaço do alto; luz abaixo de 1 clareia
   fundos: [{nome:'Rede do gol',url:'fundos/rede.webp',luz:.95},{nome:'Faixas',url:'fundos/faixas.webp'},{nome:'Pinceladas',url:'fundos/pinceladas.webp',forca:.85},{nome:'Concreto',url:'fundos/concreto.webp',luz:.95},{nome:'Estádio à noite',url:'fundos/estadio-noite.webp',luz:.68,sobe:.06},{nome:'Torcida',url:'fundos/torcida.webp',luz:.62,sobe:.24},{nome:'Túnel',url:'fundos/tunel.webp',luz:.8},{nome:'Gramado',url:'fundos/gramado.webp',luz:.66,sobe:.16},{nome:'Estádio do alto',url:'fundos/estadio-alto.webp',luz:.72,sobe:.17},{nome:'Estádio com gol',url:'fundos/estadio-gol.webp',luz:.62,sobe:.2},
