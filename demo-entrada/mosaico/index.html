@@ -20,8 +20,7 @@ html,body{height:100%;overflow:hidden;background:#04070d;color:var(--texto);font
 button.simples{pointer-events:auto;min-height:44px;padding:0 1.15em;border:1px solid rgba(214,230,250,.28);border-radius:99px;background:rgba(4,9,18,.66);color:var(--texto);font:600 1em Archivo,system-ui,sans-serif;cursor:pointer}
 button.simples:focus-visible{outline:3px solid var(--claro);outline-offset:2px}
 #secao{position:fixed;inset:50% 0 0;z-index:15;padding:1em 0 max(1.2em,env(safe-area-inset-bottom));visibility:hidden;pointer-events:none}
-#secao::before{content:"";position:absolute;inset:-60% 0 0;z-index:-1;background:linear-gradient(rgba(2,5,11,0),rgba(2,5,11,.72) 45%,rgba(2,5,11,.94));opacity:0;transition:opacity .3s}
-.dentro #secao{visibility:visible;pointer-events:auto}.dentro #secao::before{opacity:1}
+.dentro #secao{visibility:visible;pointer-events:auto}
 #secao p{padding:0 5vw;max-width:36em;color:var(--apoio);font-size:1.06em}
 #fila{display:flex;gap:.9em;margin-top:1.1em;padding:0 5vw;overflow-x:auto;scrollbar-width:none;height:calc(100% - 4em)}#fila:empty{display:none}
 #fila img{height:100%;border-radius:8px;flex:none}

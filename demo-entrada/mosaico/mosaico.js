@@ -25,9 +25,9 @@ window.QuasarMosaico=function(raiz,op){
   const vinco=document.createElementNS(SVG,'path'), contorno=document.createElementNS(SVG,'path'); vinco.setAttribute('class','mz-vinco'); contorno.setAttribute('class','mz-contorno'); vincos.append(vinco);
   const frente=vincos.cloneNode(false); frente.append(contorno); frente.style.zIndex=12; contorno.style.opacity=0;
   S.forEach((s,i)=>{ const b=document.createElement('button'); b.type='button'; b.className='mz-painel'; b.dataset.id=s.id;
-    b.innerHTML='<img alt="" decoding="async" draggable="false"><span class="mz-dobra"></span><span class="mz-sombra"></span><span class="mz-nome"></span>';
-    const [img,dobra,sombra,nome]=b.children; nome.textContent=s.nome; if(s.nota){ const n=document.createElement('small'); n.className='mz-nota'; n.textContent=s.nota; nome.append(n); }
-    P.push({s,i,b,img,dobra,sombra,nome,realce:0,alvo:0}); raiz.append(b);
+    b.innerHTML='<img alt="" decoding="async" draggable="false"><span class="mz-dobra"></span><span class="mz-sombra"></span><span class="mz-veu"></span><span class="mz-nome"></span>';
+    const [img,dobra,sombra,veu,nome]=b.children; nome.textContent=s.nome; if(s.nota){ const n=document.createElement('small'); n.className='mz-nota'; n.textContent=s.nota; nome.append(n); }
+    P.push({s,i,b,img,dobra,sombra,veu,nome,realce:0,alvo:0}); raiz.append(b);
     const acende=v=>()=>{ P[i].alvo=v; mover(); };
     b.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse') acende(1)(); }); b.addEventListener('pointerdown',acende(1)); ['pointerleave','pointercancel','blur'].forEach(e=>b.addEventListener(e,acende(0)));
     b.addEventListener('focus',()=>{ if(b.matches(':focus-visible')) acende(1)(); });
@@ -63,7 +63,7 @@ window.QuasarMosaico=function(raiz,op){
   function luz(v){ const a=[v[2][0]-v[0][0],v[2][1]-v[0][1],v[2][2]-v[0][2]], b=[v[3][0]-v[1][0],v[3][1]-v[1][1],v[3][2]-v[1][2]], n=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]], m=Math.hypot(...n)||1; return (-.52*n[0]-.42*n[1]+.74*Math.abs(n[2]))/m; }
   const tinta=v=>lim((.76-luz(v))*1.05,0,.8);
   const traco=q=>'M'+q.map(a=>a[0].toFixed(1)+' '+a[1].toFixed(1)).join('L')+'Z';
-  function por(p,uv,para,sombra,dobra,nome){ const b=p.b.style; b.transform=matriz(uv,para); b.clipPath=b.webkitClipPath=`polygon(${uv.map(a=>a[0].toFixed(2)+'px '+a[1].toFixed(2)+'px').join(',')})`; p.sombra.style.opacity=sombra.toFixed(3); p.dobra.style.opacity=dobra; const d=p.nomeDe, t=p.nomePara; p.nome.style.transform=`translate(${mix(d[0],t[0],nome)}px,${mix(d[1],t[1],nome)}px) scale(${mix(d[2],t[2],nome)})`; if(p.nota) p.nota.style.opacity=1-lim(nome*3,0,1); }
+  function por(p,uv,para,sombra,dobra,nome){ const b=p.b.style; b.transform=matriz(uv,para); b.clipPath=b.webkitClipPath=`polygon(${uv.map(a=>a[0].toFixed(2)+'px '+a[1].toFixed(2)+'px').join(',')})`; p.sombra.style.opacity=sombra.toFixed(3); p.dobra.style.opacity=dobra; p.veu.style.opacity=nome; const d=p.nomeDe, t=p.nomePara; p.nome.style.transform=`translate(${mix(d[0],t[0],nome)}px,${mix(d[1],t[1],nome)}px) scale(${mix(d[2],t[2],nome)})`; if(p.nota) p.nota.style.opacity=1-lim(nome*3,0,1); }
   // folha inteira, com o quanto cada vértice está fechado
   function folha(f){ const V=flat.map((_,k)=>vertice(k,typeof f==='function'?f(k):f)), Q=V.map(proj); let d='';
     for(const p of P){ let v=p.v.map(k=>V[k]), q=p.v.map(k=>Q[k]); const r=p.realce; if(r>.001){ const c=[0,1].map(e=>q.reduce((s,a)=>s+a[e],0)/4), z=1+.055*r; q=q.map(a=>[c[0]+(a[0]-c[0])*z,c[1]+(a[1]-c[1])*z]); } p.q=q; p.t=tinta(v); por(p,p.uv,q,p.t*(1-r*.85),1-.25*r,0); p.b.style.zIndex=r>.001?7:1; if(r<=.001) d+=traco(q); }
