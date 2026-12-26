@@ -226,8 +226,8 @@ const Banner = (() => {
     jogador(ctx,F,d.casa,'E'); jogador(ctx,F,d.fora,'D'); frente(ctx,F,d); Banner.aplicarEfeito(ctx,F,d);
     if(d.compLogo) caber(ctx,d.compLogo,W/2,F.comp.y+F.comp.h/2,W*.24,F.comp.h);
     else X.campeonato(ctx,d.comp,W/2,F.comp.y+F.comp.h*.48,W*.44,F.comp.h*.66,{q});
-    const outro=d.nomes>0, k0=outro?.74:1, h0=F.escudo.h*k0, y0=F.escudo.y-F.escudo.h/2; // com outro estilo de nome, o escudo diminui e abre espaço
-    [['casa',-1],['fora',1]].forEach(([k,s])=>{ if(d[k].escudo) brasao(ctx,d,d[k].escudo,W/2+s*F.escudo.dx*(outro?.86:1),y0+h0/2,h0*1.04,h0); });
+    const outro=d.nomes>0, h0=Math.min(F.escudo.h*.58,W*.17), y0=F.escudo.y-F.escudo.h/2+F.escudo.h*(outro?.80:1.02)-h0, xs=W/2-W*.035-h0*.5; // escudos nas pontas, colados nos nomes: o peito e o patrocínio da camisa ficam à mostra
+    [['casa',-1],['fora',1]].forEach(([k,s])=>{ if(d[k].escudo) brasao(ctx,d,d[k].escudo,W/2+s*xs,y0+h0/2,h0*1.04,h0); });
     if(outro) Banner.nomes(ctx,F,d,y0+h0+F.escudo.h*.07,F.cliente.y-F.cliente.h*.80);
     else {     { const p=X.partes(d.quando); X.fila(ctx,[{ic:'data',t:p.dia},{ic:'hora',t:p.hora}],W/2,F.data.y-F.data.s*.1,W*.8,F.data.s*1.45,{q}); }
     const n1=(d.casa.nome||'').toUpperCase(), n2=(d.fora.nome||'').toUpperCase(); let s=F.nomeS;
@@ -236,15 +236,19 @@ const Banner = (() => {
     fonte(ctx,900,s); const e=-s*.035, tot=larguraTexto(ctx,'X '+n2,e), x0=W/2-tot/2, y2=F.nome1+Math.max(F.entre*s/F.nomeS,s*.86), pre=larguraTexto(ctx,'X ',e)+e;
     ctx.fillStyle=dest; ctx.fillText('X',x0,y2+s*.343); ctx.fillStyle='#f3f3f1'; escrever(ctx,n2,x0+pre,y2+s*.343,e);
     X.apoio(ctx,X.locais(d),W/2,F.canais.y,W*.84,F.canais.s*.80,{q}); }
-    zona(W*.36,F.comp.y,W*.28,F.comp.h); [-1,1].forEach(s=>zona(W/2+s*F.escudo.dx*(outro?.86:1)-h0*.52,y0,h0*1.04,h0)); zona(W*.06,y0+h0,W*.88,F.cliente.y-F.cliente.h*.75-y0-h0);
+    zona(W*.36,F.comp.y,W*.28,F.comp.h); [-1,1].forEach(s=>zona(W/2+s*xs-h0*.52,y0,h0*1.04,h0)); zona(W*.06,y0+h0,W*.88,F.cliente.y-F.cliente.h*.75-y0-h0);
     const g=ctx.createRadialGradient(W/2,H*.48,Math.min(W,H)*.45,W/2,H*.5,Math.max(W,H)*.72); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.42)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
-    granulado(ctx,W,H); espacoCliente(ctx,F,{...(d.cliente||{}),q}); patrocinadores(ctx,W,H,d.cliente,'#f4c33d'); return cv; // a marca do cliente fica por cima, com a cor exata
+    granulado(ctx,W,H); patrocinadores(ctx,W,H,d.cliente,'#f4c33d'); fechar(ctx,x=>espacoCliente(x,F,{...(d.cliente||{}),q})); return cv; // a marca do cliente fica por cima, com a cor exata
   }
   // ---------- marca do cliente ----------
-  // O lugar escolhido (arrastando) vale para todos os modelos e formatos: fica guardado como parte do espaço livre de borda a borda,
+  // Cada tipo de banner guarda o próprio lugar (o app entrega em cliente.lugar), nos três formatos: fica guardado como parte do espaço livre de borda a borda,
   // então uma logo encostada no canto continua no canto em Story, Feed e Quadrado. Cada modelo avisa as zonas que não podem ser cobertas.
   let ZONAS=[], LUGARES={}, HALO=false; // HALO: fundo colorido, a marca ganha sombra para não se misturar
   const comecar=()=>{ ZONAS=[]; LUGARES={}; HALO=false; }, zona=(x,y,w,h)=>ZONAS.push([x,y,w,h]), lugares=()=>LUGARES;
+  // A marca é sempre a última camada. fechar() guarda como redesenhar só ela, para arrastar e trocar de lugar sem refazer o banner.
+  let SO_BASE=false, ULTIMO=null;
+  const fechar=(ctx,marca)=>{ const z=ZONAS.slice(), h=HALO; ULTIMO={desenhar:x=>{ ZONAS=z.slice(); LUGARES={}; HALO=h; marca(x); return LUGARES; }}; if(!SO_BASE) ULTIMO.desenhar(ctx); };
+  const semMarca=f=>{ SO_BASE=true; try{ f(); }finally{ SO_BASE=false; } return ULTIMO; };
   const rostos=(F,d)=>[['casa',F.xE],['fora',F.xD]].forEach(([k,x])=>{ if(!d[k].foto) return; const a=d[k].ajuste||{}, z=F.cabeca.alt*(a.zoom||1); zona(x+(a.x||0)*F.w/100-z*.46,F.cabeca.topo+(a.y||0)*F.h/100-8,z*.92,z*1.12); });
   const cobre=(x,y,w,h,zs=ZONAS)=>zs.some(z=>x<z[0]+z[2]&&x+w>z[0]&&y<z[1]+z[3]&&y+h>z[1]);
   // Devolve onde desenhar, ou null para usar o lugar padrão. Se cobrir rosto, escudo ou texto, encosta no espaço livre mais próximo, diminuindo um pouco se precisar.
@@ -278,7 +282,8 @@ const Banner = (() => {
   }
   // ---------- faixa de patrocinadores (opcional) ----------
   // Ligada, o banner inteiro sobe um pouco: tudo que é altura encolhe na mesma proporção e a faixa ocupa o pé.
-  const temFaixa=c=>!!(c&&c.faixa&&(c.patroc||[]).length), alturaFaixa=H=>Math.round(H*(H>1600?.070:H>1200?.082:.088));
+  // Desligada a pedido do Pedro em 26/12. O código fica aqui, sem aparecer; para voltar, FAIXA_LIGADA=true e tirar o hidden da área na página.
+  const FAIXA_LIGADA=false, temFaixa=c=>FAIXA_LIGADA&&!!(c&&c.faixa&&(c.patroc||[]).length), alturaFaixa=H=>Math.round(H*(H>1600?.070:H>1200?.082:.088));
   function folga(F,c,H=F.h){ if(!temFaixa(c)) return F; const k=(H-alturaFaixa(H))/H, fixo=['x','xE','xD','dx','teto','w'], r=(o,topo)=>{ if(Array.isArray(o)) return o.map(v=>typeof v==='number'?v*k:v); const n={}; for(const [a,v] of Object.entries(o)) n[a]=typeof v==='number'?(fixo.includes(a)||(topo&&a==='h')?v:v*k):v&&typeof v==='object'?r(v):v; return n; }; return r(F,true); }
   function apagada(img){ if(img._tom) return img._tom; let r='normal'; try{ const c=ctxDe(tela(40,40)); caber(c,img,20,20,40,40,false); const p=c.getImageData(0,0,40,40).data; let n=0,l=0,vazio=0; for(let i=0;i<p.length;i+=4){ if(p[i+3]<120){ vazio++; continue; } n++; l+=.3*p[i]+.59*p[i+1]+.11*p[i+2]; } const b=limites(img), area=Math.min(b.w/b.h,b.h/b.w)*1600; if(n>area*.96) r='cheia'; else if(l/n<92) r='escura'; }catch(e){} return img._tom=r; } // cheia: sem transparência, entra num cartão; escura: ganha um fio claro
   function patrocinadores(ctx,W,H,c,k){ if(!temFaixa(c)) return; const h=alturaFaixa(H), y=H-h, ls=c.patroc.slice(0,8), n=ls.length, mg=W*.05, vao=W*.028, meio=y+h*.53; ctx.save(); ctx.fillStyle='rgba(5,6,9,.90)'; ctx.fillRect(0,y,W,h); const g=ctx.createLinearGradient(0,0,W,0); g.addColorStop(0,cor(k,0)); g.addColorStop(.5,k); g.addColorStop(1,cor(k,0)); ctx.shadowColor=k; ctx.shadowBlur=14; ctx.fillStyle=g; ctx.fillRect(0,y-1.5,W,3); ctx.restore();
@@ -293,5 +298,5 @@ const Banner = (() => {
     ls.forEach((t,i)=>{ ctx.fillText(t,x,F.canais.y+s*.33); x+=w[i]+gap; });
   }
   return { FORMATOS, FUNDOS, MODELOS, modelosPara, novoFundo, fundoExtra, desenhar, medir, marcarRosto,
-    util:{ tela, ctxDe, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, brilho, caber, granulado, espacoCliente, linhaCanais, quebrar, comecar, zona, rostos, cobre, lugares, chao, viva, funda, comFio, brasao, misturar, brilhoDe, medidaDe:limites, marcaSolta, porLogo, porTelefone, folga, patrocinadores } };
+    util:{ tela, ctxDe, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, brilho, caber, granulado, espacoCliente, linhaCanais, quebrar, comecar, zona, rostos, cobre, lugares, chao, viva, funda, comFio, brasao, misturar, brilhoDe, medidaDe:limites, marcaSolta, porLogo, porTelefone, seloTel, fechar, semMarca, folga, patrocinadores } };
 })();

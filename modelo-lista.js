@@ -20,10 +20,13 @@
 
   // Cor de apoio: dourado, ou a cor que a pessoa escolheu. A letra por cima fica escura ou clara conforme a cor
   let AC=OURO, SOBRE='#0b0d11', VIVO=false;
-  function titulo(ctx,W,y,s,q,e){ const t='JOGOS DO DIA', c=cabe(ctx,e.t,[t],W*.86,s), a=T.altura(ctx,e.t)*c, zw=largura(ctx,e.t,c,t)+s*.3; U.zona(W/2-zw/2,y-s*.6,zw,s*1.2);
-    if(q===2){ const w=largura(ctx,e.t,c*.86,t)+s*1.1; faixa(ctx,W/2-w/2,W/2+w/2,y,s*1.22,s*.2,AC); por(ctx,e.t,c*.86,t,W/2,y,{fill:SOBRE}); return; }
-    if(q===5){ const cv=U.tela(W,s*2.4), x=U.ctxDe(cv), w=largura(ctx,e.t,c*.86,t); pincel(x,W/2-w/2-s*.7,W/2+w/2+s*.7,s*1.2,s*1.5,'#c9141c',29); ctx.drawImage(cv,0,y-s*1.2); por(ctx,e.t,c*.86,t,W/2,y); return; }
-    solto(ctx,26,8,.75,z=>por(z,e.t,c,t,W/2,y,{fill:q===3?vertical(z,y,a,METAL):q===6?vertical(z,y,a,DOURADO):BRANCO,e:q===6?.03:0})); }
+  // com a logo no topo, o título encosta à esquerda e a logo fica à direita, na mesma altura
+  function titulo(ctx,W,y,s,q,e,esq){ const t='JOGOS DO DIA', cheio=q===2||q===5, c=cabe(ctx,e.t,[t],W*(esq?cheio?.42:.50:.86),s), a=T.altura(ctx,e.t)*c, w=largura(ctx,e.t,cheio?c*.86:c,t)+(q===2?s*1.1:q===5?s*1.4:0), cx=esq?W*.085+w/2:W/2; U.zona(cx-w/2,y-s*.6,w,s*1.2);
+    if(q===2){ faixa(ctx,cx-w/2,cx+w/2,y,s*1.22,s*.2,AC); por(ctx,e.t,c*.86,t,cx,y,{fill:SOBRE}); return cx; }
+    if(q===5){ const cv=U.tela(W,s*2.4), x=U.ctxDe(cv); pincel(x,cx-w/2,cx+w/2,s*1.2,s*1.5,'#c9141c',29); ctx.drawImage(cv,0,y-s*1.2); por(ctx,e.t,c*.86,t,cx,y); return cx; }
+    solto(ctx,26,8,.75,z=>por(z,e.t,c,t,cx,y,{fill:q===3?vertical(z,y,a,METAL):q===6?vertical(z,y,a,DOURADO):BRANCO,e:q===6?.03:0})); return cx; }
+  const temLogo=c=>!!c&&(!!c.guia||(!!c.logo&&!(((c.lugar||{}).logo||{}).x!=null)));
+  const vagaDaLogo=(W,P)=>({x:W*.915-W*.325,y:P.topo-P.tit*.10,w:W*.325,h:P.tit*2.05});
 
   // Escudo da mesma cor da faixa sumiria (Tottenham no azul, Liverpool no vermelho): ganha um disco claro ou escuro atrás. O escudo entra como veio.
   const medido=new Map();
@@ -56,16 +59,20 @@
 
   // d: { grupos:[{comp,logo,itens:[{casa,fora,hora}]}], data, cor, estadio, fundo, efeito, nomes, cliente }
   function desenhar(cv,d,formato,pag=0){
-    const F0=base(formato), F=U.folga(F0,d.cliente), P=U.folga(FS[formato],d.cliente,F0.h), X=Banner.texto, W=F.w, H=F.h, q=d.nomes||0, e=ESTILO[q], ps=paginas(d.grupos,formato), p=ps[Math.min(pag,ps.length-1)]||[]; cv.width=W; cv.height=H; AC=d.acento?(d.colorido?U.misturar(Banner.acesa(d.acento),'#ffffff',.72):Banner.acesa(d.acento)):OURO; VIVO=!!d.colorido; SOBRE=d.acento?Banner.sobre(AC):'#0b0d11'; const ctx=U.ctxDe(cv); U.comecar(); U.zona(W*.28,P.topo+P.tit*1.25,W*.44,P.tit*.5);
+    const F0=base(formato), F=U.folga(F0,d.cliente), P=U.folga(FS[formato],d.cliente,F0.h), X=Banner.texto, W=F.w, H=F.h, q=d.nomes||0, e=ESTILO[q], ps=paginas(d.grupos,formato), p=ps[Math.min(pag,ps.length-1)]||[]; cv.width=W; cv.height=H; AC=d.acento?(d.colorido?U.misturar(Banner.acesa(d.acento),'#ffffff',.72):Banner.acesa(d.acento)):OURO; VIVO=!!d.colorido; SOBRE=d.acento?Banner.sobre(AC):'#0b0d11'; const ctx=U.ctxDe(cv); U.comecar(); const esq=temLogo(d.cliente);
     const f={...d,casa:{cor:d.cor},fora:{cor:d.cor2||d.cor}}; U.fundo(ctx,F,f); Banner.aplicarEfeito(ctx,F,f);
     U.chao(ctx,F,f,0,d.colorido?[[0,.14],[.25,.20],[.75,.34],[1,.80]]:[[0,.38],[.25,.50],[.75,.62],[1,.94]]);
     if(Banner.energia) Banner.energia.atras(ctx,F,f,{lista:true});
-    titulo(ctx,W,P.topo+P.tit*.5,P.tit,q,e); const dt=d.data.toUpperCase(); X.fila(ctx,[{ic:'data',t:dt}],W/2,P.topo+P.tit*1.50,W*.7,P.tit*.56,{q,ac:AC});
-    if(ps.length>1){ const s=P.tit*.27, t=`${pag+1}/${ps.length}`, c=cabe(ctx,e.a,[t],W,s); por(ctx,e.a,c,t,W-W*.055,P.topo+P.tit*1.52,{ax:1,fill:AC}); }
+    const tx=titulo(ctx,W,P.topo+P.tit*.5,P.tit,q,e,esq), dt=d.data.toUpperCase(); X.fila(ctx,[{ic:'data',t:dt}],tx,P.topo+P.tit*1.50,W*(esq?.54:.7),P.tit*.56,{q,ac:AC}); U.zona(tx-W*.22,P.topo+P.tit*1.25,W*.44,P.tit*.5);
     const n=p.reduce((s,x)=>s+x.itens.length,0), ch=P.min*CAB*1.08, vao=P.min*VAO, livre=P.fim-P.ini-p.length*ch-(p.length-1)*vao, h=Math.min(livre/n,P.min*([0,4.6,3.6,2.5][n]||1.62)), alto=n*h+p.length*ch+(p.length-1)*vao, x0=W*.055, x1=W-x0; let y=P.ini+(P.fim-P.ini-alto)*.40;
     if(p.length) U.zona(x0,y,x1-x0,alto);
     for(const gr of p){ cabecalho(ctx,W,x0,x1,y+ch*.46,ch,gr,q,e); y+=ch; for(const j of gr.itens){ (h>P.min*1.9?cartao:linha)(ctx,W,x0,x1,y+h/2,h,j,q,e); y+=h; } y+=vao; }
-    X.apoio(ctx,[{ic:'hora',t:'HORÁRIO DE BRASÍLIA'}],W/2,(P.fim+F.cliente.y-F.cliente.h*.60)/2,W*.5,P.tit*.185,{q,ac:AC});
-    U.granulado(ctx,W,H); U.espacoCliente(ctx,F,{...(d.cliente||{}),q,ac:AC}); U.patrocinadores(ctx,W,H,d.cliente,AC); return cv; }
+    X.apoio(ctx,[{ic:'hora',t:'HORÁRIO DE BRASÍLIA'},{t:ps.length>1?`${pag+1}/${ps.length}`:''}],W/2,(P.fim+F.cliente.y-F.cliente.h*.60)/2,W*.5,P.tit*.185,{q,ac:AC});
+    U.granulado(ctx,W,H); U.patrocinadores(ctx,W,H,d.cliente,AC); const ac=AC;
+    U.fechar(ctx,z=>{ const c={...(d.cliente||{}),q,ac}, v=vagaDaLogo(W,P), L=c.lugar||{}; if(c.telefone&&!(L.telefone&&L.telefone.x!=null)) U.zona(W*.2,F.cliente.y-F.cliente.h*.5,W*.6,F.cliente.h); if(temLogo(c)) U.zona(v.x,v.y,v.w,v.h);
+      const f=U.marcaSolta(z,F,c), tel=f.tel||(c.guia&&!f.semTel?'(00) 00000-0000':'');
+      if(f.logo){ const b=U.medidaDe(f.logo), k=Math.min(v.w/b.w,v.h/b.h)*Math.min(1.12,(L.logo||{}).k||1), w=b.w*k, h=b.h*k; U.porLogo(z,f.logo,{x:v.x+v.w-w,y:v.y+v.h/2-h/2,w,h}); }
+      else if(c.guia&&!f.semLogo){ z.save(); z.strokeStyle='rgba(255,255,255,.55)'; z.lineWidth=3; z.setLineDash([12,9]); z.strokeRect(v.x,v.y,v.w,v.h); z.restore(); por(z,e.a,v.h*.24,'SUA LOGO',v.x+v.w/2,v.y+v.h/2,{fill:'rgba(255,255,255,.75)'}); }
+      if(tel){ const kt=Math.min(1.4,(L.telefone||{}).k||1), s=U.seloTel(z,F,c,tel,kt,W*.9); U.porTelefone(z,F,c,tel,W/2-s.w/2,F.cliente.y,kt,s.w+.5,false); } }); return cv; }
   Banner.lista={ desenhar, paginas };
 })();

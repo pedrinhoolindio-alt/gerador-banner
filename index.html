@@ -65,7 +65,7 @@ input[type=range]{padding:0;accent-color:var(--g)}input[type=color]{padding:4px}
 .alca:hover i,.alca:focus i,.alca.move i{opacity:1}@media (hover:none){.alca i{opacity:.9}}
 #pLista{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px}#pLista:empty{display:none}#pLista li{display:grid;gap:6px;justify-items:center;background:#12160f;border-radius:8px;padding:10px}#pLista img{height:54px;max-width:130px;object-fit:contain}#pLista .tirar{min-height:36px;padding:0 12px;font-size:14px}.pat{margin:26px 0 4px}
 .recado{position:absolute;left:8px;right:8px;bottom:8px;margin:0;padding:8px 10px;border-radius:8px;background:#10150f;color:#fff;font-size:14px;text-align:center;pointer-events:none}
-.mover .alca{display:none}
+.mover .alca{display:none}.fantasma{position:absolute;pointer-events:none;display:none}.movendo .fantasma{display:block}.movendo .alca{will-change:left,top}.guia{position:absolute;pointer-events:none;background:#ffd21f;z-index:1}.guia.v{top:0;bottom:0;width:2px;margin-left:-1px}.guia.h{left:0;right:0;height:2px;margin-top:-1px}.recado button{pointer-events:auto;min-height:36px;margin:6px 0 0;padding:4px 12px;font-size:14px;background:transparent;color:#ffd21f;border:1px solid #ffd21f66}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -80,7 +80,7 @@ input[type=range]{padding:0;accent-color:var(--g)}input[type=color]{padding:4px}
     <div class="fila tons" role="group" aria-label="Fundo"><button data-c="0" aria-pressed="true">Fundo escuro</button><button data-c="1">Fundo colorido</button></div>
     <p id="previa" hidden style="margin-top:12px">Prévia com dois jogos reais já carregados. A lista automática do dia entra quando o site for publicado.</p>
     <p id="avisoJogos" role="status" style="margin-top:14px"></p>
-    <p id="dicaMarca" hidden style="margin-top:10px">Arraste a logo ou o telefone no banner para mudar o lugar. Vale para todos.</p>
+    <p id="dicaMarca" hidden style="margin-top:10px">Arraste a logo ou o telefone no banner para mudar o lugar. Cada tipo de banner guarda o seu.</p>
     <div id="lista" class="grade"></div>
     <details id="mao"><summary>Montar outro confronto</summary>
       <label>Campeonato<select id="liga"></select></label>
@@ -95,12 +95,12 @@ input[type=range]{padding:0;accent-color:var(--g)}input[type=color]{padding:4px}
     <p class="sub">Redes que aparecem no rodapé do Jogos do dia:</p>
     <div class="dois"><label>Instagram<input id="r_instagram" placeholder="@seuperfil" autocomplete="off"></label><label>YouTube<input id="r_youtube" placeholder="@seucanal" autocomplete="off"></label><label>TikTok<input id="r_tiktok" placeholder="@seuperfil" autocomplete="off"></label><label>Facebook<input id="r_facebook" placeholder="sua página" autocomplete="off"></label></div>
     <div id="cPrevia"></div>
-    <div id="mAjustes" hidden><p class="sub">Para mudar o lugar, arraste a logo ou o telefone em qualquer banner. O lugar vale para todos, nos três formatos e nos próximos dias.</p>
-      <div class="fila"><button id="mMenor">Logo menor</button><button id="mMaior">Logo maior</button><button id="mPadrao" hidden>Voltar ao padrão</button></div>
-      <label class="marca"><input type="checkbox" id="mLivre">Deixar exatamente onde eu soltar, mesmo por cima de rosto ou texto</label><p id="mAviso" role="status"></p></div>
+    <div id="mAjustes" hidden><p class="sub">Para mudar o lugar, arraste a logo ou o telefone no banner. Cada tipo guarda o seu lugar: confronto, Duelo de escudos e Jogos do dia. Vale nos três formatos e nos próximos dias.</p>
+      <div class="fila"><button id="mMenor">Logo menor</button><button id="mMaior">Logo maior</button><button id="mPadrao" hidden>Voltar tudo ao padrão</button></div>
+      <label class="marca"><input type="checkbox" id="mLivre">Deixar exatamente onde eu soltar, mesmo por cima de rosto ou texto</label></div>
     <button id="cTirar" hidden style="margin-top:12px">Tirar a logo</button><p id="cAviso" role="status"></p>
-    <h3 class="pat">Patrocinadores</h3><label class="marca forte"><input type="checkbox" id="pLigar">Mostrar a faixa com as logos dos patrocinadores</label>
-    <div class="dois"><label>Logos, até 8<input type="file" accept="image/*" multiple id="pLogos"></label></div><ul id="pLista"></ul><p id="pAviso" role="status"></p></div></section>
+    <div id="areaFaixa" hidden><h3 class="pat">Patrocinadores</h3><label class="marca forte"><input type="checkbox" id="pLigar">Mostrar a faixa com as logos dos patrocinadores</label>
+    <div class="dois"><label>Logos, até 8<input type="file" accept="image/*" multiple id="pLogos"></label></div><ul id="pLista"></ul><p id="pAviso" role="status"></p></div></div></section>
 </main>
 </div>
 <div id="telaBanner" hidden><section><div class="dentro">

@@ -100,9 +100,10 @@
     let um=Math.min(...js.map(j=>cabe(ctx,e.t,[`${j.casa.nome} X ${j.fora.nome}`.toUpperCase()],lw,1e4))); if(um*altura(ctx,e.t)<h*.185) um=0;
     js.forEach((j,i)=>jogo(ctx,W,x,y0+i*passo,w,h,j,k,e,q,um));
     Banner.texto.apoio(ctx,[{ic:'hora',t:'HORÁRIO DE BRASÍLIA'},{t:ps.length>1?`${pag+1}/${ps.length}`:''}],W/2,Math.min(y0+n*passo+P.pe[1]*.36,P.fim+P.pe[1]*.30),W*.8,P.pe[1]*.42,{q,ac:k});
-    U.granulado(ctx,W,H); const c=d.cliente||{}; if(n) U.zona(x,y0,w,passo*n); const Lg=c.lugar||{}, soltoTel=Lg.telefone&&Lg.telefone.x!=null; if((c.telefone&&!soltoTel)||Object.values(c.redes||{}).some(Boolean)) U.zona(W*.08,P.pe[0]-P.pe[1]*.9,W*.84,P.pe[1]*1.8);
-    if(c.logo&&!(Lg.logo&&Lg.logo.x!=null)){ const v=vagaDaLogo(W,P); U.zona(v.cx-v.w/2,v.my-v.mh/2,v.w,v.mh); }
-    const f=U.marcaSolta(ctx,F,{...c,q,ac:k},F.cliente.s); marcaNoTopo(ctx,W,P,c,f,k,e); rodape(ctx,W,P,d,k,q,f); U.patrocinadores(ctx,W,H,d.cliente,k); return cv; }
+    U.granulado(ctx,W,H); if(n) U.zona(x,y0,w,passo*n); U.patrocinadores(ctx,W,H,d.cliente,k);
+    U.fechar(ctx,z=>{ const c=d.cliente||{}, Lg=c.lugar||{}, soltoTel=Lg.telefone&&Lg.telefone.x!=null; if((c.telefone&&!soltoTel)||Object.values(c.redes||{}).some(Boolean)) U.zona(W*.08,P.pe[0]-P.pe[1]*.9,W*.84,P.pe[1]*1.8);
+      if(c.logo&&!(Lg.logo&&Lg.logo.x!=null)){ const v=vagaDaLogo(W,P); U.zona(v.cx-v.w/2,v.my-v.mh/2,v.w,v.mh); }
+      const f=U.marcaSolta(z,F,{...c,q,ac:k},F.cliente.s); marcaNoTopo(z,W,P,c,f,k,e); rodape(z,W,P,d,k,q,f); }); return cv; }
   const linear=v=>{ v/=255; return v<=.04045?v/12.92:((v+.055)/1.055)**2.4; };
   Banner.acesa=acesa; Banner.sobre=h=>{ const [r,g,b]=U.rgb(h).map(linear); return .2126*r+.7152*g+.0722*b>.27?'#0b0d11':'#ffffff'; };
   Banner.neon={ REDES, desenhar, paginas, CORES };

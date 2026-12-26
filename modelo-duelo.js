@@ -42,6 +42,6 @@
     const {dia,hora}=X.partes(d.quando), [yb,hb]=F.barra; X.fila(ctx,[{ic:'data',t:dia},{ic:'hora',t:hora}],W/2,yb,W*.86,hb*.86,{q,ac,base:true});
     X.apoio(ctx,X.locais(d),W/2,F.local,W*.88,hb*.29,{q,ac});
     U.zona(W*.12,cp.y,W*.76,cp.h); U.zona(m,y0,W-2*m,y1-y0); U.zona(W*.10,yb-hb*.6,W*.8,F.local+hb*.5-yb+hb*.6);
-    U.granulado(ctx,W,H); U.espacoCliente(ctx,F,{...(d.cliente||{}),q,ac}); U.patrocinadores(ctx,W,H,d.cliente,ac); return cv; }
+    U.granulado(ctx,W,H); U.patrocinadores(ctx,W,H,d.cliente,ac); U.fechar(ctx,x=>U.espacoCliente(x,F,{...(d.cliente||{}),q,ac})); return cv; }
   Banner.MODELOS.push({ id:'duelo', nome:'Duelo de escudos', precisa:{}, desenhar:duelo });
 })();
