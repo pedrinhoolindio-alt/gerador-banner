@@ -1,0 +1,4 @@
+// O que os dois ajudantes (desenhista.js e filmador.js) têm em comum: telas de desenho sem página e as letras
+self.document={createElement:()=>new OffscreenCanvas(1,1)};
+const LETRAS=[["Barlow Condensed", "letras/barlow-condensed-latin-900-italic.woff2", {"weight": "900", "style": "italic"}], ["Barlow Condensed", "letras/barlow-condensed-latin-800-italic.woff2", {"weight": "800", "style": "italic"}], ["Barlow Condensed", "letras/barlow-condensed-latin-700-normal.woff2", {"weight": "700"}], ["Saira Extra Condensed", "letras/saira-extra-condensed-latin-900-normal.woff2", {"weight": "900"}], ["Anton", "letras/anton-latin-400-normal.woff2", {}], ["Archivo", "letras/archivo-latin-standard-normal.woff2", {"weight": "100 900", "stretch": "62% 125%"}]];
+const abrirLetras=()=>Promise.all(LETRAS.map(async([f,u,o])=>{ const l=new FontFace(f,`url(${u})`,o); await l.load(); self.fonts.add(l); }));

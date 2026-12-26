@@ -17,3 +17,5 @@ const FOTOS_CORPO = {
   "Santos": [["Arão","9uxi9r1767784580"],["Bontempo","z8bqd31767781700"],["Brazão","hnmbbg1767780163"],["Caballero","f4ab9o1767781220"],["Diogenes","ormg381767781356"],["Escobar","jlxhh21767781546"],["Júnior","3k0ev01767783175"],["Lira","t3qj071770031525","e"],["Mayke","l1hrzz1767782823"],["Rollheiser","oynm5n1767783242"],["Schmidt","dtg2681767782503"],["Vinícius","jsqlwm1767782361"]],
   "Mirassol": [["Daniel Borges","hymvqb1767621555","f"],["Shaylon","ynn4ym1767623649","e"],["Chico Kim","vxbdto1767623084"],["João Victor","mxblj51767623256"]],
 };
+// Corpo inteiro de jogadores de fora do Brasil, com a camisa do clube atual conferida a olho (mesma fonte)
+const CORPO_CONFERIDO=[];

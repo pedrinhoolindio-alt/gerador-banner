@@ -1,10 +1,10 @@
 # Trilha da Chegada, feita só com contas (nenhuma gravação, nenhuma música). Uma trilha para cada combinação de cortes e taça.
 # Uso: python3 ferramentas/sons.py pasta_de_saida  (precisa de numpy e ffmpeg). Os tempos são os mesmos de tempos() em chegada.js.
 import sys, os, subprocess, wave, numpy as np
-SR=48000; DUR=6.0; N=int(SR*DUR); saida=sys.argv[1]; os.makedirs(saida,exist_ok=True); VOO=.26; CORTES=[.21,.23,.17]
+SR=48000; ABRE=.90; DUR=6.0+ABRE; N=int(SR*DUR); saida=sys.argv[1]; os.makedirs(saida,exist_ok=True); VOO=.26; CORTES=[.21,.23,.17]
 def tempos(e,d,tc):
     s=sum(CORTES); E=s if e else .10; D=E+VOO+.26+(s if d else 0); corte=D+VOO+(.66 if tc else .34)
-    return dict(iE=0,E=E,iD=E+VOO+.26,D=D,taca=D+VOO+.14,corte=corte,vs=corte+.12,pE=corte+.24,pD=corte+.34,data=corte+.54,comp=corte+.60)
+    return dict((k,v+ABRE) for k,v in dict(iE=0,E=E,iD=E+VOO+.26,D=D,taca=D+VOO+.14,corte=corte,vs=corte+.12,pE=corte+.24,pD=corte+.34,data=corte+.54,comp=corte+.60).items())
 rng=np.random.default_rng(26)
 def filtro(x,f0,f1,ordem=2):  # passa-faixa suave, por FFT
     X=np.fft.rfft(x); f=np.fft.rfftfreq(len(x),1/SR)+1e-9; X*=1/np.sqrt(1+(f0/f)**(2*ordem))/np.sqrt(1+(f/f1)**(2*ordem)); return np.fft.irfft(X,len(x))
@@ -66,6 +66,9 @@ def trilha(e,d,tc):
     T=tempos(e,d,tc); fx=np.zeros((2,N)); eco=np.zeros(N); m=np.arange(N)/SR; pousaE=T['E']+VOO-.085; pousaD=T['D']+VOO-.085
     def som(nome,f,t0,g,pan=0.0,molha=.25):
         x=seco(nome,f); por(fx,x,t0,g,pan); i=max(0,int(t0*SR)); n=min(len(x),N-i); eco[i:i+n]+=g*molha*x[:n]
+    # abertura: grave que sobe, um brilho leve da taça ou da logo e o ar que puxa para o primeiro corte
+    n0=int(ABRE*SR); u0=np.arange(n0)/n0; g0=np.sin(2*np.pi*np.cumsum(41+46*u0**2)/SR)*(.30+.70*u0**1.6)+.35*np.sin(2*np.pi*np.cumsum(82+92*u0**2)/SR)*u0**2; g0*=np.clip(u0/.05,0,1)*np.clip((1-u0)/.03,0,1); por(fx,.62*np.tanh(1.4*g0),0); eco[:n0]+=.12*g0
+    som('brilhoA',lambda:metal(1.6,[(1318.5,.5),(1975.5,.45),(2637,.5),(3951,.25),(5274,.12)],3.2),.10,.20,0,.6); sA=seco('subidaA',lambda:subida(.62)); por(fx,sA,ABRE-.62,.46)
     for on,ini,lado in ((e,T['iE'],-1),(d,T['iD'],1)):
         if on:
             a=ini
@@ -73,20 +76,20 @@ def trilha(e,d,tc):
     for P,pouso,lado in ((T['E'],pousaE,-1),(T['D'],pousaD,1)):  # vush de um lado para o outro e o peso da chegada
         v=seco('vush',lambda:vush(.62,320,3400,.60,.6)); ini=pouso-.62*.60; por(fx,v,ini,.80,lado*np.linspace(1,.15,len(v))); i=int(max(0,ini)*SR); a=max(0,int(-ini*SR)); q=v[a:]; q=q[:N-i]; eco[i:i+len(q)]+=.20*q; som('peso',lambda:pancada(.8),pouso,.66,lado*.28,.30)
     if tc: sb=seco('subidaT',lambda:subida(.42)); som('subidaT',lambda:sb,T['taca']-.42,.30,0,.3); som('brilho',brilho,T['taca'],.34,0,.6); som('gongo',lambda:norm(grave(1.3,110,65,3.2)+.4*metal(1.3,[(196,1),(294,.7),(392,.5),(587,.35)],3.4)),T['taca'],.42,0,.4)
-    som('subidaC',lambda:subida(.34),T['corte']-.34,.34,0,.2); som('estalo',estalo,T['corte'],.84,0,.40)
+    som('subidaC',lambda:subida(.34),T['corte']-.34,.34,0,.2); som('estalo',estalo,T['corte'],1.15,0,.40)
     som('vs',lambda:pancada(1.7),T['vs']+.13,1.0,0,.5); som('vsm',lambda:metal(1.1,[(174.6,1),(261,.6),(415,.5),(523,.35),(830,.25)],6),T['vs']+.13,.22,0,.5)
     for k,(q,l) in enumerate(((T['pE'],-1),(T['pD'],1))): v=seco('placa',lambda:vush(.34,700,4200,.6,.5)); por(fx,v,q,.34,l*np.linspace(1,0,len(v))); som('peso2',lambda:pancada(.35),q+.21,.26,l*.3,.2)
     som('camera',corte_de_camera,T['data']+.05,.22,0,.3); som('camera',corte_de_camera,T['comp']+.10,.24,0,.3)
     fx+=1.0*sala(eco,1.8,6000,3)[:,:N]
     # a torcida cresce em cada chegada e explode no VS
-    env=.15+.10*np.clip(m/pousaD,0,1); 
-    for q,g,k in ((pousaE,.10,1.6),(pousaD,.12,1.6),(T['taca'] if tc else 9,.16,1.1),(T['vs']+.13,.34,.55)): dt=m-q; env=env+np.where(dt>0,g*(1-np.exp(-np.clip(dt,0,9)*9))*np.exp(-np.clip(dt,0,9)*k),0)
+    env=.055+.045*np.clip(m/pousaD,0,1); 
+    for q,g,k in ((pousaE,.045,1.6),(pousaD,.055,1.6),(T['taca'] if tc else 9,.08,1.1),(T['vs']+.13,.20,.50)): dt=m-q; env=env+np.where(dt>0,g*(1-np.exp(-np.clip(dt,0,9)*9))*np.exp(-np.clip(dt,0,9)*k),0)
     baixa=np.ones(N)
     for q in (pousaE,pousaD,T['vs']+.13): dt=m-q; baixa*=1-np.where(dt>0,.45*np.exp(-np.clip(dt,0,9)*9),0)  # abre espaço para a pancada
-    x=.62*fx+T_*env*baixa*.62; x*=np.clip(m/.012,0,1)*np.clip((DUR-m)/.55,0,1)**1.3
-    x=np.tanh(x*1.05)/np.tanh(1.05); return x*.80/np.abs(x).max(),T
+    x=.62*fx+T_*env*baixa*.62; x*=np.clip(m/.03,0,1)*np.clip((DUR-m)/.55,0,1)**1.3
+    x=np.tanh(x*.95)/np.tanh(.95); return x*.74/np.abs(x).max(),T
 if __name__=='__main__':
     for e in (0,1):
         for d in (0,1):
             for tc in (0,1):
-                x,T=trilha(e,d,tc); nome=f'chegada-{e}{d}{tc}'; w=wave.open(f'{saida}/{nome}.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(x.T,-1,1)*32767).astype('<i2').tobytes()); w.close(); print(nome,{k:round(v,2) for k,v in T.items()})
+                x,T=trilha(e,d,tc); nome=f'chegada-{e}{d}{tc}'; w=wave.open(f'{saida}/{nome}.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(x.T,-1,1)*32767).astype('<i2').tobytes()); w.close(); subprocess.run(['ffmpeg','-y','-v','error','-i',f'{saida}/{nome}.wav','-c:a','aac','-b:a','128k','-f','adts',f'{saida}/{nome}.aac'],check=True); print(nome,{k:round(v,2) for k,v in T.items()})

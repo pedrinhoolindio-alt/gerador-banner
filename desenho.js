@@ -22,7 +22,7 @@ async function porFundo(d){ if(d.fundoMeu){ if(meuF!==d.fundoMeu){ const i=await
 async function porEfeito(d){ if(d.efeitoMeu){ if(meuE!==d.efeitoMeu){ const i=await img(d.efeitoMeu); if(i) Banner.novoEfeito('Meu efeito',i); meuE=d.efeitoMeu; } return Math.max(0,Banner.EFEITOS.findIndex(e=>e.nome==='Meu efeito')); } const n=d.efeito==null?EF_ENERGIA:Math.max(0,Banner.EFEITOS.findIndex(e=>e.nome===d.efeito)), f=Banner.EFEITOS[n]; if(f.url&&!f.pronto){ const i=await img(f.url); if(i) Banner.novoEfeito(f.nome,i,f.opcoes); } return n; }
 
 // ---------- marca do cliente: uma só para todos; o lugar é guardado por tipo de banner ----------
-const cliente={logo:null,logoUrl:null,telefone:'',redes:{},lugares:{},livre:false}, tipoDe=p=>p.tipo==='jogo'?(p.d.modelo==='duelo'?'duelo':'confronto'):p.tipo;
+const cliente={logo:null,logoUrl:null,telefone:'',redes:{},lugares:{},livre:false}, tipoDe=p=>p.tipo==='jogo'?(p.d.modelo==='duelo'||p.d.modelo==='chegada'?p.d.modelo:'confronto'):p.tipo;
 const visao=p=>{ const g=cliente.lugares[tipoDe(p)]||{}, l={}; for(const k in g) l[k]={...g[k],livre:cliente.livre}; return {logo:cliente.logo,telefone:cliente.telefone,redes:cliente.redes,lugar:l}; };
 async function porMarca(m){ Object.assign(cliente,{telefone:m.telefone||'',redes:m.redes||{},lugares:m.lugares||{},livre:!!m.livre}); if(cliente.logoUrl!==(m.logo||null)){ cliente.logoUrl=m.logo||null; cliente.logo=m.logo?await direto(m.logo):null; } }
 
@@ -32,15 +32,15 @@ async function montar(p){ const d=p.d; if(p.tipo==='filme') return {...d.f,...d,
   if(p.tipo==='lista'){ comum.falta=!!(x&&!x.img); const mini=async u=>{ const m=await miniDe(u); if(u&&!m) comum.falta=true; return m; }; comum.grupos=await Promise.all(d.grupos.map(async g=>({comp:g.comp,logo:await mini(g.logo),itens:await Promise.all(g.itens.map(async i=>({...i,casa:{...i.casa,img:await mini(i.casa.escudo)},fora:{...i.fora,img:await mini(i.fora.escudo)}})))}))); return comum; }
   let falta=!!(x&&!x.img); // alguma imagem não abriu: o banner sai, mas não fica guardado no aparelho
   // escudo ao lado do nome cabe em 320 pontos; só o Duelo de escudos usa o tamanho cheio
-  const menor=u=>u&&deFora(u)&&d.modelo!=='duelo'?u+PEQUENO:u, lado=async L=>{ const [foto,escudo]=await Promise.all([img(L.foto),img(L.foto?menor(L.escudo):L.escudo)]); if((L.foto&&!foto)||(L.escudo&&!escudo)) falta=true; if(foto&&L.rosto) Banner.marcarRosto(foto,L.rosto); return {nome:L.nome,cor:L.cor,foto,escudo,ajuste:{zoom:L.zoom||1,x:L.x||0,y:L.y||0}}; };
-  const [casa,fora,compLogo]=await Promise.all([lado(d.casa),lado(d.fora),img(menor(d.compLogo))]); return {...comum,casa,fora,compLogo,falta}; }
+  const menor=u=>u&&deFora(u)&&d.modelo!=='duelo'?u+PEQUENO:u, lado=async L=>{ const [foto,escudo]=await Promise.all([img(L.foto),img(L.foto?menor(L.escudo):L.escudo)]); if((L.foto&&!foto)||(L.escudo&&!escudo)) falta=true; if(foto&&L.rosto) Banner.marcarRosto(foto,L.rosto); const corpo=foto&&L.corpo&&d.modelo==='chegada'?await img(L.corpo):null; return {corpo,nome:L.nome,cor:L.cor,foto,escudo,ajuste:{zoom:L.zoom||1,x:L.x||0,y:L.y||0}}; };
+  const chega=d.modelo==='chegada', [casa,fora,compLogo,taca,fumaca]=await Promise.all([lado(d.casa),lado(d.fora),img(chega?d.compLogo:menor(d.compLogo)),chega?img(d.taca):null,chega?img('efeitos/fumaca.webp'):null]); return {...comum,casa,fora,compLogo,taca,fumaca,falta}; }
 // são muitos escudos na lista: guarda só o tamanho usado
 const minis=new Map(); async function miniDe(u){ if(!u) return null; if(minis.has(u)) return minis.get(u); const i=await img(deFora(u)?u+PEQUENO:u); if(!i) return null; const A=i.naturalWidth||i.width,B=i.naturalHeight||i.height,k=Math.min(1,240/Math.max(A,B)),c=novaTela(A*k,B*k),x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(i,0,0,c.width,c.height); minis.set(u,c); return c; }
 
 // ---------- banner: a base (sem a marca) fica guardada, e a marca entra por cima ----------
 const bases=[]; // as três últimas: trocar a logo de lugar não redesenha o banner
 async function base(p){ const chave=p.chave&&[p.chave,p.formato,p.pagina||0,p.tipo==='lista'?!!cliente.logo&&!(((cliente.lugares.lista||{}).logo||{}).x!=null):!!(cliente.logo||cliente.telefone)].join('|'); let b=chave&&bases.find(x=>x.chave===chave); if(b) return b;
-  const d=await montar(p); d.cliente=visao(p); const cv=novaTela(), marca=Banner.util.semMarca(()=>p.tipo==='filme'?Banner.filme.desenhar(cv,d,p.formato):p.tipo==='lista'?MOTOR.lista(p).desenhar(cv,d,p.formato,p.pagina||0):Banner.desenhar(cv,d,p.formato)); b={chave,cv,d,falta:d.falta}; b.marca=marca; if(chave){ bases.push(b); if(bases.length>3) bases.shift(); } return b; }
+  const d=await montar(p); d.cliente=visao(p); const cv=novaTela(), marca=Banner.util.semMarca(()=>p.tipo==='filme'?Banner.filme.desenhar(cv,d,p.formato):p.tipo==='lista'?MOTOR.lista(p).desenhar(cv,d,p.formato,p.pagina||0):d.modelo==='chegada'?Chegada.parado(cv,d,p.formato):Banner.desenhar(cv,d,p.formato)); b={chave,cv,d,falta:d.falta}; b.marca=marca; if(chave){ bases.push(b); if(bases.length>3) bases.shift(); } return b; }
 // o desenho da marca olha para d.cliente na hora: aqui ele recebe a marca de agora
 const comMarca=(b,p,x)=>{ b.d.cliente&&Object.assign(b.d.cliente,visao(p)); return b.marca?b.marca.desenhar(x):{}; };
 

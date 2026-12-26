@@ -142,3 +142,11 @@ body:not([data-tela=fila]) #aviso,.pe #aviso{bottom:auto;top:12px;transform:tran
 .pe #opcoes.campos>.cor{width:auto}.pe #opcoes.campos .opcao span{white-space:normal}
 .pe #opcoes.campos .opcao,.pe #opcoes.cores .opcao{min-height:min-content}.pe #opcoes.campos{grid-auto-rows:max-content}#opcoes.campos .ficha.opcao,.linhaFichas+.ficha{white-space:normal}
 #peca.desenhando{background:#10161e}
+/* imagem ou movimento */
+#filme{position:fixed;left:0;top:0;z-index:3;border-radius:6px;object-fit:cover;opacity:0;pointer-events:none;transition:opacity .2s}#filme.vista{opacity:1}
+#modos{display:grid;grid-template-columns:1fr 1fr;position:relative;height:var(--hf);background:rgba(8,12,18,.66);border-radius:5px;padding:3px}#modos button{position:relative;z-index:1;font-weight:600;color:#c8d2dc;transition:color .2s;padding:0 12px}#modos button[aria-pressed=true]{color:#0d131b}#modos i{position:absolute;left:3px;top:3px;bottom:3px;width:calc((100% - 6px)/2);background:#f5f8fb;border-radius:3px;transition:transform var(--t) var(--curva)}
+body:not(.pe) #acoes{grid-template-columns:1.25fr 1fr}body:not(.pe) #formatos,#modos.dentro{grid-column:1/-1}
+.pe #modos{position:fixed;right:var(--m);top:8px;z-index:7;height:40px}.pe[data-tela=fila] #modos{display:none}
+#somVideo,#verDeNovo{position:fixed;left:0;top:0;width:38px;height:38px;border-radius:50%;background:rgba(8,12,18,.72);display:grid;place-items:center;z-index:5}#somVideo::before,#verDeNovo::before{content:"";position:absolute;inset:-5px}#somVideo:hover,#verDeNovo:hover{background:rgba(30,40,52,.92)}
+#andamento{position:fixed;left:0;top:0;z-index:5;background:rgba(8,12,18,.86);border-radius:8px;padding:9px 12px;display:grid;gap:6px;text-align:center;pointer-events:none}#andamento b{font-weight:600;font-size:.94em;white-space:nowrap}#andamento i{height:4px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden}#andamento u{display:block;height:100%;background:var(--claro);transform:scaleX(0);transform-origin:0 0;transition:transform .25s linear}
+body[data-tela=fila] #filme,body[data-tela=fila] #somVideo,body[data-tela=fila] #verDeNovo,body[data-tela=fila] #andamento{display:none}
