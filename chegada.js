@@ -6,7 +6,8 @@ const Chegada=(()=>{
   const FS={
     story:{ comp:{y:58,h:204}, corpo:[272,1440], cab:[190,330], xE:.278,xD:.722, vs:{y:1262,h:176}, placa:{y:1462,h:128,passo:146}, data:{y:1716,s:47}, cliente:{y:1828,h:104,s:46} },
     feed:{ comp:{y:22,h:142}, corpo:[164,985], cab:[136,250], xE:.278,xD:.722, vs:{y:868,h:124}, placa:{y:998,h:90,passo:102}, data:{y:1180,s:36}, cliente:{y:1276,h:78,s:36} },
-    quadrado:{ comp:{y:12,h:108}, corpo:[116,770], cab:[112,206], xE:.278,xD:.722, vs:{y:668,h:98}, placa:{y:772,h:70,passo:79}, data:{y:912,s:28}, cliente:{y:1000,h:64,s:30} } };
+    quadrado:{ comp:{y:12,h:108}, corpo:[116,770], cab:[112,206], xE:.278,xD:.722, vs:{y:668,h:98}, placa:{y:772,h:70,passo:79}, data:{y:912,s:28}, cliente:{y:1000,h:64,s:30} },
+    monitor:{ comp:{y:10,h:104}, corpo:[78,640], cab:[112,212], xE:.29,xD:.71, vs:{y:520,h:104}, placa:{y:628,h:72,passo:82}, data:{y:776,s:29}, cliente:{y:836,h:62,s:32} } }; // monitor: só na cena de Minha marca
   // Quem tem mais de uma foto entra em cortes rápidos (rosto, corpo inteiro, peito) e trava na pose. Quem tem uma só tem o escudo gigante sozinho no lugar do corpo inteiro.
   const TOMADAS=[['rosto',.21],['corpo',.23],['peito',.17]], VOO=.26;
   const tempos=(nE,nD,tc)=>{ const s=TOMADAS.reduce((a,x)=>a+x[1],0), E=nE?s:.10, D=E+VOO+.26+(nD?s:0), taca=D+VOO+.14, corte=D+VOO+(tc?.66:.34); return {voo:VOO, taca, iE:0, E, iD:E+VOO+.26, D, corte, estalos:nE&&nD?[E+VOO+.26]:[], vs:corte+.12, pE:corte+.24, pD:corte+.34, data:corte+.54, comp:corte+.60, cliente:corte+.68, brilho:corte+.99, dur:DUR}; };

@@ -15,6 +15,11 @@ const Banner = (() => {
       escudo:{y:588,h:232,dx:146}, data:{y:738,s:32}, nome1:799, nomeS:67, entre:60,
       canais:{y:919,s:24}, cliente:{y:1002,h:74,s:35}, teto:0.42, arq:[540,360] },
   };
+  // tela larga, 16 por 9: só para os monitores da cena de Minha marca, por isso não entra na lista de formatos para baixar
+  Object.defineProperty(FORMATOS,'monitor',{value:{ w:1600, h:900, nome:'Monitor',
+      comp:{y:22,h:100}, cabeca:{topo:78,alt:226}, xE:420, xD:1180, some:[560,745],
+      escudo:{y:500,h:230,dx:200}, data:{y:640,s:30}, nome1:690, nomeS:66, entre:58,
+      canais:{y:790,s:24}, cliente:{y:838,h:66,s:33}, teto:0.42, arq:[480,300] }});
   const FONTE = 'Archivo, "Archivo Black", Arial, sans-serif';
 
   const tela = (w,h) => { const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w)); c.height=Math.max(1,Math.round(h)); return c; };
