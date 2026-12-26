@@ -74,7 +74,8 @@ function montarAlcas(){ const it=est.item, palco=$('alcas'); if(!it||est.tela===
     a.onkeydown=e=>{ const s={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]; if(!s) return; e.preventDefault(); e.stopPropagation(); q.x+=s[0]*W*.02; q.y+=s[1]*W*.02; guardarAqui(); por(); redesenhado().then(()=>{ const n=palco.querySelector(`.alca[data-t=${t}]`); n&&n.focus({preventScroll:true}); }); }; } }
 
 // ---------- começo ----------
-function adiantar(){ linha().slice(0,3).forEach((it,i)=>cena(it,1.5-i*.3)); const i=SECOES.findIndex(s=>s.id===est.sec); [SECOES[i+1],SECOES[i-1]].forEach(s=>s&&(new Image().src=fotoSec(s))); }
-(async()=>{ await Promise.all(['900 expanded 60px Archivo','600 expanded 40px Archivo','700 40px Archivo',...(Banner.LETRAS||[])].map(f=>document.fonts.load(f,'AÇ7').catch(()=>0)));
+let vezAd=0; async function adiantar(){ const v=++vezAd; await aposCapas(); if(v!==vezAd) return; linha().slice(0,3).forEach((it,i)=>cena(it,1.5-i*.3)); const i=SECOES.findIndex(s=>s.id===est.sec); for(const s of [SECOES[i+1],SECOES[i-1]]) if(s) new Image().src=await fotoSec(s); }
+(async()=>{ const q=new URLSearchParams(location.search), iso=/^\d{4}-\d\d-\d\d$/.test(q.get('dia')||'')?q.get('dia'):Fontes.hoje(); if(!Fontes.pronto&&!['filmes','nba','lutas'].includes(q.get('sec'))) Fontes.jogos(iso).catch(()=>0); // a busca dos jogos sai na frente de tudo
+  document.fonts.ready.then(()=>{ if(est.item&&est.tela!=='fila') medirTitulo(); medir(); });
   cliente.telefone=$('mTel').value=guarda.ler('telefone',''); cliente.redes=guarda.ler('redes',null)||(guarda.ler('insta','')?{instagram:guarda.ler('insta','')}:{}); $('mInsta').value=cliente.redes.instagram||''; cliente.lugares=guarda.ler('lugares',{}); cliente.livre=guarda.ler('livre',false); await porLogo(guarda.ler('logo',null)); mandarMarca();
-  marcarFormato(); const q=new URLSearchParams(location.search), iso=/^\d{4}-\d\d-\d\d$/.test(q.get('dia')||'')?q.get('dia'):Fontes.hoje(); medir(); abrirDia(iso); montarSecao(); medir(); cenaDaSecao(); const s=q.get('sec'); if(s&&SECOES.some(x=>x.id===s)) irPara(s); else { adiantar(); alternar(); } window.pronta=true; })();
+  marcarFormato(); medir(); abrirDia(iso); montarSecao(); medir(); cenaDaSecao(); const s=q.get('sec'); if(s&&SECOES.some(x=>x.id===s)) irPara(s); else { adiantar(); alternar(); } window.pronta=true; })();

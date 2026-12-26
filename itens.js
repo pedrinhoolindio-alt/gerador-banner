@@ -1,7 +1,7 @@
 // O que aparece nas filas: os jogos do dia, a lista Jogos do dia e os filmes. Cada item guarda em "d" tudo o que o banner precisa.
 const guarda={ ler(k,p){ for(const pre of ['gb2m_','qs_']) try{ const v=localStorage.getItem(pre+k); if(v!=null) return JSON.parse(v)??p; }catch(e){} return p; }, gravar(k,v){ try{ v==null?['gb2m_','qs_'].forEach(p=>localStorage.removeItem(p+k)):localStorage.setItem('gb2m_'+k,JSON.stringify(v)); return true; }catch(e){ return false; } } };
 const EM_CORES=['Noite de decisão','Mosaico','Chuva','Gramado de perto','Torcida em festa','Pôr do sol','Fogos no estádio','Túnel em cores'];
-const dia={iso:'',estado:'buscando',itens:[],lista:null}, extras=[]; // extras: confrontos montados à mão
+const dia={iso:'',estado:'buscando',itens:[],lista:null,vez:0}, extras=[]; // extras: confrontos montados à mão
 const filmes=Filmes.LISTA.map(f=>({id:'f_'+f.id,v:0,tipo:'filme',f,nome:f.titulo,comp:f.tipo,resumo:`${f.genero}, ${f.ano}. Título de exemplo`,sin:f.sinopse,dados:[['Ano',String(f.ano)],['Gênero',f.genero],[f.tipo==='Série'?'Temporadas':'Duração',f.dur.replace(/ temporadas?/,'')]],d:{f,nomes:NOME_PADRAO,cor:f.cor}}));
 const todos=()=>[...extras,...(dia.lista?[dia.lista]:[]),...dia.itens,...filmes], porId=id=>todos().find(i=>i.id===id);
 const mudar=(it,f)=>{ f(it.d); it.v++; }; // toda mudança passa por aqui: o número novo faz o banner ser redesenhado
@@ -31,14 +31,22 @@ function corDaLogo(i){ if(!i) return null; if(i._cor!==undefined) return i._cor;
 function corDaLista(it){ const s=guarda.ler('corLista',null), dl=corDaLogo(cliente.logo), v=s==='logo'?dl:s; it.d.cor=v||dl||'#1f9bff'; it.d.acento=v||dl||'#1f9bff'; it.d.cor2=guarda.ler('corLista2','')||it.d.cor; }
 
 // ---------- o dia ----------
-let vezDia=0;
-async function buscarDia(iso,avisar){ const v=++vezDia; dia.iso=iso; dia.estado='buscando'; dia.itens=[]; dia.lista=null; avisar();
-  try{ const js=await Fontes.jogos(iso); if(v!==vezDia) return; dia.itens=js.map(itemDeJogo); dia.lista=js.length?itemLista(js,iso):null; dia.estado=js.length?'pronto':'vazio'; }catch(e){ if(v!==vezDia) return; dia.estado='erro'; }
-  avisar(); fotografarTodos(v,dia.itens); }
+// guarda os últimos quatro dias abertos, por até dois dias
+const Dias={ ler(k){ try{ const g=JSON.parse(localStorage.getItem('gb3_'+k)); return g&&Date.now()-g.t<1728e5?g.v:null; }catch(e){ return null; } },
+  gravar(k,v){ try{ const ks=Object.keys(localStorage).filter(x=>x.startsWith('gb3_dia_')&&x!=='gb3_'+k).map(x=>[x,(JSON.parse(localStorage.getItem(x))||{}).t||0]).sort((a,b)=>b[1]-a[1]); ks.slice(3).forEach(x=>localStorage.removeItem(x[0])); localStorage.setItem('gb3_'+k,JSON.stringify({t:Date.now(),v})); }catch(e){} } };
+async function buscarDia(iso,avisar,A=dia){ const v=++A.vez; A.iso=iso; A.estado='buscando'; A.itens=[]; A.lista=null; avisar();
+  const por=js=>{ const fotos=Escolhas.ler(), ja=new Map(A.itens.map(i=>[i._cru,i])); A.itens=js.map((j,n)=>{ const c=JSON.stringify(j), i=ja.get(c)||itemDeJogo(j,n); if(i._cru!==c){ i._cru=c; if(!Fontes.pronto) Escolhas.por(i,fotos); } return i; }); A.lista=js.length?itemLista(js,iso,A.esporte):null; A.estado=js.length?'pronto':'vazio'; if(js.length){ const j=A.itens[0].d, f=SITES.fundos.find(x=>x.nome===j.fundo); aquecer([f&&f.url,j.compLogo&&j.compLogo+PEQUENO,...['casa','fora'].map(k=>j[k].escudo&&j[k].escudo+PEQUENO)]); } avisar(); fotografarTodos(v,A.itens.filter(i=>i.buscando),A); };
+  // o dia que já foi aberto aparece na hora, do jeito que ficou guardado; a busca confere por trás e só troca o que mudou
+  const k='dia_'+(A.esporte||'')+iso, antes=Fontes.pronto?null:Dias.ler(k); if(antes&&antes.length) por(antes);
+  try{ const js=await Fontes.jogos(iso,A.esporte); if(v!==A.vez) return; if(antes&&antes.length&&(!js.length||JSON.stringify(js)===JSON.stringify(antes))) return; if(js.length) Dias.gravar(k,js); por(js); }catch(e){ if(v!==A.vez||A.itens.length) return; A.estado='erro'; avisar(); } }
 // as fotos chegam uma a uma; primeiro as do jogo que está em foco e dos vizinhos
 let emFoco=()=>null; const aoMudar=[]; const avisarMudanca=it=>aoMudar.forEach(f=>f(it));
-async function fotografarTodos(v,lista){ const f=[...lista], proximo=()=>{ const a=emFoco(), i=Math.max(0,f.indexOf(a)); return f.splice(i,1)[0]; }; await Promise.all([0,1,2].map(async()=>{ while(f.length&&(v==null||v===vezDia)) await fotografar(proximo()); })); }
-async function fotografar(it){ await Promise.all(['casa','fora'].map(k=>it.d[k].foto?0:destaque(it,k,true))); it.buscando=false; if(it.d.casa.foto&&it.d.fora.foto&&!it.mexeu) mudar(it,d=>d.modelo='confronto'); avisarMudanca(it); }
+async function fotografarTodos(v,lista,A=dia){ const f=[...lista], proximo=()=>{ const a=emFoco(), i=Math.max(0,f.indexOf(a)); return f.splice(i,1)[0]; }; await Promise.all([0,1].map(async()=>{ while(f.length&&(v==null||v===A.vez)) await fotografar(proximo()); })); }
+// a foto escolhida para cada jogo fica anotada: na próxima visita ela já entra, sem procurar de novo
+const Escolhas={ ler(){ try{ return JSON.parse(localStorage.getItem('gb3_fotos'))||{}; }catch(e){ return {}; } },
+  anotar(it){ if(Fontes.pronto||it.mexeu||!it.jogo.id) return; const m=this.ler(), L=k=>[it.lados[k].jogador,it.d[k].foto,it.d[k].rosto]; m[it.id]={t:Date.now(),casa:L('casa'),fora:L('fora')}; const ks=Object.keys(m).sort((a,b)=>m[b].t-m[a].t); ks.slice(80).forEach(k=>delete m[k]); try{ localStorage.setItem('gb3_fotos',JSON.stringify(m)); }catch(e){} },
+  por(it,m){ const e=m[it.id]; if(!e||Date.now()-e.t>1728e5) return; for(const k of ['casa','fora']){ const [nome,foto,rosto]=e[k], o={nome,foto,rosto}; it.lados[k].opcoes.push(o); usarFoto(it,k,o); } it.d.modelo='confronto'; it.v=1; it.buscando=false; } };
+async function fotografar(it){ await Promise.all(['casa','fora'].map(k=>it.d[k].foto?0:destaque(it,k,true))); it.buscando=false; if(it.d.casa.foto&&it.d.fora.foto&&!it.mexeu) mudar(it,d=>d.modelo='confronto'); if(it.d.modelo==='confronto') Escolhas.anotar(it); avisarMudanca(it); }
 const usarFoto=(it,k,o)=>{ Object.assign(it.d[k],{foto:o.foto,rosto:o.rosto||null,zoom:1,x:0,y:0}); it.lados[k].jogador=o.nome; it.v++; };
 const abreFoto=async o=>!!(await img(o.foto));
 // rapido: para no primeiro destaque com recorte. Senão, junta até 5 opções para trocar.
