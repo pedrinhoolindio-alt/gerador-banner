@@ -1,0 +1,29 @@
+// Quasar Studio: sessão do cliente. Só a chave pública fica aqui; quem manda no que cada um pode ver são as regras do banco.
+window.QuasarAcesso=(()=>{
+  const BASE='https://hwstdgykminhggfrkwhn.supabase.co', CHAVE='sb_publishable_uS_gYshRI2hjRAgMetdw3A_5vjgBnvi', LUGAR='quasar-acesso';
+  const falha=(tipo,texto)=>Object.assign(new Error(texto||tipo),{tipo});
+  const ler=()=>{ for(const l of ['localStorage','sessionStorage']) try{ const v=JSON.parse(window[l].getItem(LUGAR)); if(v?.renova) return {...v,manter:l==='localStorage'}; }catch{ /* sem espaço guardado */ } return memoria; };
+  let memoria=null;
+  function gravar(d,manter){ memoria={passe:d.access_token,renova:d.refresh_token,ate:Date.now()+d.expires_in*1000,manter}; try{ window[manter?'sessionStorage':'localStorage'].removeItem(LUGAR); window[manter?'localStorage':'sessionStorage'].setItem(LUGAR,JSON.stringify(memoria)); }catch{ /* fica só na memória */ } return memoria; }
+  function apagar(){ memoria=null; for(const l of ['localStorage','sessionStorage']) try{ window[l].removeItem(LUGAR); }catch{ /* nada a apagar */ } }
+  async function pedir(caminho,{metodo='POST',corpo,passe}={}){ let r, d;
+    try{ r=await fetch(BASE+caminho,{method:metodo,headers:{apikey:CHAVE,...(corpo&&{'Content-Type':'application/json'}),...(passe&&{Authorization:'Bearer '+passe})},body:corpo&&JSON.stringify(corpo),signal:AbortSignal.timeout?.(20000)}); d=await r.json().catch(()=>({})); }catch{ throw falha('rede'); }
+    if(r.ok) return d; const c=d.error_code||'';
+    throw falha(c==='invalid_credentials'?'dados':c==='user_banned'?'bloqueado':c==='weak_password'?'fraca':c==='same_password'?'mesma':r.status===429?'limite':r.status===401||r.status===403||/refresh_token|session/.test(c)?'sessao':d.erro?'recado':'servidor',d.erro); }
+  // renova o passe quando falta pouco; uma aba de cada vez
+  async function passe(){ let s=ler(); if(!s) throw falha('sessao'); if(s.ate-Date.now()>60000) return s.passe;
+    const renovar=async()=>{ s=ler(); if(!s) throw falha('sessao'); if(s.ate-Date.now()>60000) return s.passe; try{ return gravar(await pedir('/auth/v1/token?grant_type=refresh_token',{corpo:{refresh_token:s.renova}}),s.manter).passe; }catch(e){ if(e.tipo!=='rede'&&e.tipo!=='limite'&&e.tipo!=='servidor') apagar(); throw e; } };
+    return navigator.locks?navigator.locks.request(LUGAR,renovar):renovar(); }
+  // quem está dentro: nome, papel e se continua liberado
+  async function quem(){ const p=await passe(), id=JSON.parse(decodeURIComponent(escape(atob(p.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))))).sub, [c]=await pedir('/rest/v1/clientes?select=nome,papel,ativo&id=eq.'+id,{metodo:'GET',passe:p}); if(!c?.ativo){ apagar(); throw falha('bloqueado'); } return c; }
+  const convidado={};
+  return {
+    temSessao:()=>!!ler(), quem,
+    async entrar(email,senha,manter){ gravar(await pedir('/auth/v1/token?grant_type=password',{corpo:{email:email.trim().toLowerCase(),password:senha}}),manter); return quem(); },
+    // link de convite: troca o código por uma sessão e grava a senha que a pessoa escolheu
+    async criarSenha(codigo,senha){ if(convidado.codigo!==codigo){ const {passe}=await pedir('/functions/v1/clientes',{corpo:{acao:'convite',codigo}}); convidado.d=await pedir('/auth/v1/verify',{corpo:{type:'recovery',token_hash:passe}}); convidado.codigo=codigo; }
+      try{ await pedir('/auth/v1/user',{metodo:'PUT',corpo:{password:senha},passe:convidado.d.access_token}); }catch(e){ if(e.tipo!=='mesma') throw e; } gravar(convidado.d,true); return {...await quem(),email:convidado.d.user?.email}; },
+    async sair(){ const s=ler(); apagar(); if(s) try{ await pedir('/auth/v1/logout?scope=local',{passe:s.passe}); }catch{ /* já saiu deste aparelho */ } },
+    async clientes(acao,dados){ return pedir('/functions/v1/clientes',{corpo:{acao,...dados},passe:await passe()}); },
+  };
+})();
