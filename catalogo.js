@@ -10,16 +10,16 @@ const Catalogo=(()=>{
   // do TMDB, pedimos o arquivo no tamanho mais perto do que vai ser usado
   // capa pequena (na fila) e fundo da tela vêm direto do TMDB, que já tem esses tamanhos prontos; pela ponte só passam as grandes, do banner final
   const imagem=(u,w)=>!u?null:u.startsWith('tmdb:/')&&[300,342,1280].includes(w)?`https://image.tmdb.org/t/p/w${w}${u.slice(5)}`:tamanho(u.startsWith('tmdb:/')?`https://image.tmdb.org/t/p/original${u.slice(5)}`:u.replace(/^fora:/,''),w), tamanho=(u,w)=>u.startsWith('lista:')?base()+'imagem?c='+encodeURIComponent(u.slice(6)):`https://wsrv.nl/?output=${w>500?'webp':'jpg'}&q=88&we&w=${w}&url=${encodeURIComponent(u.replace(/^https?:\/\//,m=>m==='https://'?'ssl:':''))}`;
-  // quem entrou com o login de dono manda o passe, e o servidor decide se as capas vêm. O que já veio fica guardado no aparelho, para a busca não baixar tudo de novo
-  const A=window.QuasarAcesso, CAIXA='quasar-filmes'; let papel=null;
-  const ehDono=()=>papel||(papel=(async()=>{ if(!A||!A.temSessao()) return false; for(let i=0;i<150&&!window.quasarCliente;i++) await dorme(100); return !!window.quasarCliente&&window.quasarCliente.papel==='dono'; })());
+  // quem entrou com um login ativo manda o passe, e o servidor decide se as capas vêm. O que já veio fica guardado no aparelho, para a busca não baixar tudo de novo
+  const A=window.QuasarAcesso, CAIXA='quasar-filmes'; let liberado=null;
+  const ehLiberado=()=>liberado||(liberado=(async()=>{ if(!A||!A.temSessao()) return false; for(let i=0;i<150&&!window.quasarCliente;i++) await dorme(100); return !!window.quasarCliente&&window.quasarCliente.ativo!==false; })());
   const HORA=36e5, idade=rota=>rota.startsWith('titulo')?72*HORA:rota==='categorias'?12*HORA:24*HORA, ficha=(d,rota)=>new URL(`guardado-filmes/${d?'d':'p'}6/${rota}`,location.href).href;
   async function doAparelho(k,vale){ try{ const r=await (await caches.open(CAIXA)).match(k); const i=r?Date.now()-r.headers.get('x-quando'):1/0; return i<vale?Object.assign(await r.json(),{idade:i}):null; }catch(e){ return null; } }
   const noAparelho=async(k,j)=>{ try{ await (await caches.open(CAIXA)).put(k,new Response(JSON.stringify(j),{headers:{'x-quando':String(Date.now())}})); }catch(e){} };
   // no máximo três categorias por vez, para não cansar o servidor da lista. Abrir um título não espera a vez
   let abertas=0; const espera=[], vaga=async()=>{ if(abertas>=3) await new Promise(f=>espera.push(f)); else abertas++; }, soltar=()=>{ const f=espera.shift(); f?f():abertas--; };
   // lista de ontem aparece na hora, e a de hoje é buscada por trás, para a próxima abertura
-  async function trazer(rota,fresco){ const d=await ehDono(), k=ficha(d,rota); let j=await doAparelho(k,fresco?72*HORA:idade(rota)); if(j&&fresco&&j.idade>3*HORA) setTimeout(()=>buscarNoServidor(rota,d,k).catch(()=>0),4000);
+  async function trazer(rota,fresco){ const d=await ehLiberado(), k=ficha(d,rota); let j=await doAparelho(k,fresco?72*HORA:idade(rota)); if(j&&fresco&&j.idade>3*HORA) setTimeout(()=>buscarNoServidor(rota,d,k).catch(()=>0),4000);
     if(!j) j=await buscarNoServidor(rota,d,k); if(j.capas) cat.capas=true; return j.itens; }
   async function buscarNoServidor(rota,d,k){ let j; { let h={}; if(d) try{ h={Authorization:'Bearer '+await A.passe()}; }catch(e){} const lista=rota.startsWith('categoria/'); if(lista) await vaga(); try{ const ir=()=>fetch(base()+rota+'?v=6',{headers:h}); let r; try{ r=await ir(); }catch(e){ await dorme(900); try{ r=await ir(); }catch(e){ cat.por='sem resposta'; throw e; } } if(!r.ok){ try{ cat.por=(await r.json()).por||'erro '+r.status; }catch(e){ cat.por='erro '+r.status; } throw new Error(r.status); } j=await r.json(); }finally{ if(lista) soltar(); } if(!d||j.capas) noAparelho(k,j); } return j; }
   function pegar(rota,fresco){ if(!vistos.has(rota)) vistos.set(rota,trazer(rota,fresco).catch(e=>{ vistos.delete(rota); throw e; })); return vistos.get(rota); }
