@@ -1,20 +1,23 @@
-# Gerador de Banner: Jogos do Dia
+# Quasar Studio
 
-Abre com os jogos do dia e o banner de cada um já pronto, em Story, Feed e Quadrado. O banner é montado em camadas, com foto real dos destaques, escudos, data e horário.
-
-Acesse: https://pedrinhoolindio-alt.github.io/gerador-banner/
+Gerador de banners de jogos. Abre com os jogos do dia e o banner de cada um já pronto, em Story, Feed e Quadrado. O banner é montado em camadas, com foto real dos destaques, escudos, data e horário.
 
 | Arquivo | Para que serve |
 |---|---|
-| `config.js` | Sites usados, campeonatos, fundos e efeitos extras |
-| `banner.js` | Desenho do banner, encaixe dos jogadores e fundos |
-| `modelo-classico.js` | Modelo com fumaça e placa VS |
-| `efeitos.js` | Efeitos na frente dos jogadores |
-| `fundos/` e `efeitos/` | Imagens em cinza, pintadas com a cor de cada time |
-| `estilos-nome.js` e `letras/` | Estilos dos nomes dos times e as letras de licença aberta |
-| `modelo-lista.js` | Banner Jogos do dia: a lista por campeonato, sem jogadores |
-| `fontes.js` | Busca jogos, destaques, fotos, escudos e notícias |
+| `index.html`, `tela.css` e `tela.js` | A tela: seções, fila de capas, deslize e movimento |
+| `painel.js` | Personalizar e baixar |
+| `marca.js` | Minha marca, Meus banners, montar confronto e arrastar a logo |
+| `itens.js` | A lista do dia, as fotos e as escolhas de cada banner |
+| `desenho.js` e `desenhista.js` | Desenho dos banners fora da tela principal, para nada travar |
+| `config.js` | Nome, sites usados, campeonatos, fundos e efeitos |
+| `banner.js` | Modelo Confronto, encaixe dos jogadores e lugar da logo |
+| `modelo-classico.js` e `modelo-duelo.js` | Modelos Clássico e Duelo de escudos |
+| `modelo-lista.js` e `modelo-neon.js` | Os dois estilos do Jogos do dia |
+| `modelo-filme.js` e `filmes.js` | Modelo de filme e série, com títulos inventados de exemplo |
+| `energia.js` e `efeitos.js` | Corte de energia e os outros efeitos |
+| `estilos-nome.js`, `estilo-texto.js` e `letras/` | Estilos dos textos e as letras de licença aberta |
+| `fontes.js` e `fotos.js` | Busca jogos, destaques, fotos, escudos e notícias |
 | `recorte.js` | Tira o fundo da foto enviada |
-| `app.js` e `index.html` | A página |
+| `secoes/`, `fundos/` e `efeitos/` | Imagens |
 
 A pasta `worker` é da versão antiga, que gerava o banner por IA. A página nova não usa.

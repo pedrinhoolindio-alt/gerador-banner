@@ -1,126 +1,22 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<title>Gerador de banner</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,400..700;125,400..900&display=swap">
-<style>
-@font-face{font-family:"Barlow Condensed";src:url(letras/barlow-condensed-latin-900-italic.woff2);font-weight:900;font-style:italic}@font-face{font-family:"Barlow Condensed";src:url(letras/barlow-condensed-latin-800-italic.woff2);font-weight:800;font-style:italic}@font-face{font-family:"Barlow Condensed";src:url(letras/barlow-condensed-latin-700-normal.woff2);font-weight:700}@font-face{font-family:"Saira Extra Condensed";src:url(letras/saira-extra-condensed-latin-900-normal.woff2);font-weight:900}@font-face{font-family:Anton;src:url(letras/anton-latin-400-normal.woff2)}
-:root{--g:#0b6e37;--g2:#0d7a3e;--y:#ffd21f;--t:#0f1c14;--s:#4d5c52;--l:#d5ddd6;--p:#f3f6f2}
-*{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;scroll-padding-top:70px}
-body{margin:0;background:#fff;color:var(--t);font:16px/1.45 Archivo,system-ui,sans-serif;color-scheme:light;overflow-x:clip}
-.dentro{max-width:1180px;margin:0 auto;padding:0 16px}
-header{position:relative;overflow:hidden;color:#fff;background:repeating-linear-gradient(90deg,var(--g) 0 72px,var(--g2) 72px 144px)}
-header::before,header::after{content:"";position:absolute;border:3px solid rgba(255,255,255,.34);pointer-events:none}
-header::before{width:260px;height:260px;border-radius:50%;right:-60px;top:50%;translate:0 -50%}
-header::after{width:0;height:200%;right:68px;top:-50%;border-width:0 0 0 3px}
-header .dentro{position:relative;z-index:1;padding-block:26px 24px}
-h1{font-size:clamp(32px,8.4vw,54px);line-height:1;font-weight:900;font-stretch:125%;letter-spacing:-.035em;margin:0;max-width:11ch}
-nav{position:sticky;top:0;z-index:5;background:var(--t)}nav .dentro{display:flex;gap:4px;padding-inline:8px}
-nav a{color:#fff;text-decoration:none;font-weight:650;padding:13px 12px;min-height:46px}nav a:hover{color:var(--y)}
-section{padding-block:22px 34px}#noticiasArea{background:var(--p)}#marca{background:var(--y)}
-h2{font-size:26px;line-height:1.1;font-weight:850;font-stretch:125%;letter-spacing:-.025em;margin:0 0 14px}
-#ajFotos h2{font-size:20px;margin:26px 0 10px}
-h3{font-size:18px;font-weight:750;margin:0 0 8px}
-p{margin:0;color:var(--s)}
-button,input,select{font:inherit;color:inherit}
-button{cursor:pointer;min-height:46px;border:1.5px solid var(--l);background:#fff;border-radius:8px;padding:0 14px;font-weight:650}
-:focus-visible{outline:3px solid #1b62d8;outline-offset:2px}
-button:disabled{opacity:.45;cursor:default}
-.cheio{background:var(--y);border-color:var(--y)}
-.fila{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.fila>*{flex:1 1 auto}
-.barra{display:flex;flex-wrap:wrap;gap:8px 22px}.barra .fila{margin:0;flex:1 1 300px;max-width:460px}
-[aria-pressed=true]{background:var(--g);color:#fff;border-color:var(--g)}
-input,select{width:100%;min-height:46px;background:#fff;border:1.5px solid var(--l);border-radius:8px;padding:0 12px}
-input[type=file]{padding:9px 12px}
-.grade{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:28px 20px;align-items:start}
-.card img{display:block;width:100%;height:auto;background:#101614;border-radius:8px}
-.card .st{min-height:22px;margin-top:8px;font-size:15px}
-.card .fila{margin-top:8px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.card .fila button{padding:0 4px;font-size:15px}
-#noticias{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:0 28px}
-#noticias li{border-top:1.5px solid var(--l);padding:13px 0}#noticias a{display:block;color:inherit;text-decoration:none;font-weight:650;font-size:17px;line-height:1.25}#noticias a:hover{text-decoration:underline}#noticias span{display:block;color:var(--s);font-size:14px;margin-top:4px}
-#marca .dois{max-width:640px}#marca p,#marca label{color:#3a3410}#cPrevia img{max-height:84px;max-width:220px;margin-top:12px}
-#telaBanner .dentro{max-width:592px}
-#palco{position:relative;margin-top:14px;border-radius:12px;overflow:hidden;background:#000}
-#cv{display:block;width:100%;height:auto}
-#palco.mover #cv{touch-action:none;outline:3px solid var(--y);outline-offset:-3px}
-#aviso{min-height:24px;margin-top:10px;color:var(--t)}
-details{border-top:1.5px solid var(--l);margin-top:18px}summary{padding:15px 0;font-weight:700;cursor:pointer;min-height:46px}
-label{display:block;font-size:14px;color:var(--s);margin:12px 0 0}label>*{margin-top:5px}
-.fotos{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
-.fotos button{flex:none;width:92px;height:auto;padding:6px 4px;font-size:13px;line-height:1.15}
-.fotos img{display:block;width:100%;height:78px;object-fit:cover;object-position:top}
-input[type=range]{padding:0;accent-color:var(--g)}input[type=color]{padding:4px}
-.card .vira{grid-template-columns:1fr 1fr}.escolha{margin-top:10px}.marca{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;font-size:15px;color:var(--t)}.marca input{flex:none;width:20px;height:20px;min-height:0;margin:0;accent-color:var(--g)}.marca:not(.forte){padding-left:30px}.forte{font-weight:700}.tons{margin-top:10px}.trocaFotos{margin:0 0 10px}.trocaFotos .fila{margin-top:8px}.trocaFotos .duas{display:grid;grid-template-columns:1fr 1fr}.trocaFotos .tipos{display:flex}.trocaFotos .tipos button{flex:1}.trocaFotos[aria-busy=true]{opacity:.55}.cores{display:flex;gap:6px;margin:10px 0 2px}.palcoCard{user-select:none;-webkit-user-select:none}.cor{position:relative;flex:0 1 36px;min-width:0;aspect-ratio:1;min-height:0;padding:0;margin:0;border-radius:50%;border:2px solid rgba(0,0,0,.18);display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;cursor:pointer;overflow:visible}.cor span{pointer-events:none;text-shadow:0 0 4px #000,0 0 2px #000}.cor[aria-pressed=true],.cor.sim{outline:3px solid var(--t);outline-offset:2px}.outra{background:conic-gradient(#ff3040,#ffc933,#19e35a,#17e3e8,#1f9bff,#a64bff,#ff3d9a,#ff3040);font-size:20px}.outra input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;margin:0;padding:0}.outra:focus-within{outline:3px solid var(--t);outline-offset:2px}.jogo{display:flex;align-items:center;gap:10px}.jogo .marca{flex:1;min-width:0}.jogo>input{flex:none;width:112px;margin:3px 0}
-.dois{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.palcoCard,#palco{position:relative}.palcoCard>img{display:block}
-.alca{position:absolute;touch-action:none;cursor:move;border-radius:6px;background:center/contain no-repeat;user-select:none;-webkit-user-select:none}
-.alca::before{content:"";position:absolute;inset:-9px}
-.alca:hover,.alca:focus-visible,.alca.move{outline:2px dashed #ffd21f;outline-offset:4px;box-shadow:0 0 0 4px rgba(0,0,0,.35)}
-.alca i{position:absolute;right:-17px;bottom:-17px;width:34px;height:34px;cursor:nwse-resize;touch-action:none;opacity:0}.alca i::after{content:"";position:absolute;inset:9px;border-radius:50%;background:#ffd21f;border:2px solid #10150f}
-.alca:hover i,.alca:focus i,.alca.move i{opacity:1}@media (hover:none){.alca i{opacity:.9}}
-#pLista{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:10px}#pLista:empty{display:none}#pLista li{display:grid;gap:6px;justify-items:center;background:#12160f;border-radius:8px;padding:10px}#pLista img{height:54px;max-width:130px;object-fit:contain}#pLista .tirar{min-height:36px;padding:0 12px;font-size:14px}.pat{margin:26px 0 4px}
-.recado{position:absolute;left:8px;right:8px;bottom:8px;margin:0;padding:8px 10px;border-radius:8px;background:#10150f;color:#fff;font-size:14px;text-align:center;pointer-events:none}
-.mover .alca{display:none}.fantasma{position:absolute;pointer-events:none;display:none}.movendo .fantasma{display:block}.movendo .alca{will-change:left,top}.guia{position:absolute;pointer-events:none;background:#ffd21f;z-index:1}.guia.v{top:0;bottom:0;width:2px;margin-left:-1px}.guia.h{left:0;right:0;height:2px;margin-top:-1px}.recado button{pointer-events:auto;min-height:36px;margin:6px 0 0;padding:4px 12px;font-size:14px;background:transparent;color:#ffd21f;border:1px solid #ffd21f66}
-[hidden]{display:none!important}
-</style>
-</head>
-<body>
-<div id="telaJogos">
-<header><div class="dentro"><h1>Banner do jogo, já pronto</h1></div></header>
-<nav aria-label="Seções"><div class="dentro"><a href="#jogos">Jogos</a><a href="#noticiasArea">Notícias</a><a href="#marca">Sua marca</a></div></nav>
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quasar Studio</title><meta name="claude:search" content="Demonstração de um gerador de banners de futebol, filmes e séries com fotos reais, escudos, data e horário. A pessoa escolhe um banner pronto numa fila de capas, muda fundo, modelo e cores e baixa em Story, Feed ou Quadrado. Tela cheia escura com imagem de estádio e transições que deslizam, no estilo de console de videogame."><meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="letras.css"><link rel="stylesheet" href="tela.css"></head>
+<body data-tela="fila" data-sec="inicio" data-lado="esq">
+<div id="cenas" aria-hidden="true"></div><div id="sombra" aria-hidden="true"></div><div id="veu" aria-hidden="true"></div><div id="telas"></div>
+<header id="topo"><strong id="sistema"></strong><nav id="secoes" aria-label="Seções"></nav></header>
 <main>
-  <section id="jogos"><div class="dentro">
-    <div class="barra"><div class="fila" id="dias"><button data-d="0" aria-pressed="true">Hoje</button><button data-d="1">Amanhã</button><input type="date" id="data" aria-label="Outra data"></div>
-    <div class="fila formatos"><button data-f="story" aria-pressed="true">Story</button><button data-f="feed">Feed</button><button data-f="quadrado">Quadrado</button></div></div>
-    <div class="fila tons" role="group" aria-label="Fundo"><button data-c="0" aria-pressed="true">Fundo escuro</button><button data-c="1">Fundo colorido</button></div>
-    <p id="previa" hidden style="margin-top:12px">Prévia com dois jogos reais já carregados. A lista automática do dia entra quando o site for publicado.</p>
-    <p id="avisoJogos" role="status" style="margin-top:14px"></p>
-    <p id="dicaMarca" hidden style="margin-top:10px">Arraste a logo ou o telefone no banner para mudar o lugar. Cada tipo de banner guarda o seu.</p>
-    <div id="lista" class="grade"></div>
-    <details id="mao"><summary>Montar outro confronto</summary>
-      <label>Campeonato<select id="liga"></select></label>
-      <div class="dois"><label>Mandante<select id="mCasa"></select></label><label>Visitante<select id="mFora"></select></label></div>
-      <div class="dois"><label>Data<input type="date" id="mData"></label><label>Horário<input type="time" id="mHora" value="16:00"></label></div>
-      <div class="fila"><button class="cheio" id="mGerar">Gerar banner</button></div>
-    </details>
-  </div></section>
-  <section id="noticiasArea"><div class="dentro"><h2>Notícias do dia</h2><ul id="noticias"><li>Buscando as notícias</li></ul></div></section>
-  <section id="marca"><div class="dentro"><h2>Sua marca</h2><p>Salve uma vez: a logo e o telefone entram em todos os banners. Vazio, o espaço some.</p>
-    <div class="dois"><label>Logo<input type="file" accept="image/*" id="cLogo"></label><label>Telefone<input type="tel" id="cTel" autocomplete="tel" placeholder="(00) 00000-0000"></label></div>
-    <p class="sub">Redes que aparecem no rodapé do Jogos do dia:</p>
-    <div class="dois"><label>Instagram<input id="r_instagram" placeholder="@seuperfil" autocomplete="off"></label><label>YouTube<input id="r_youtube" placeholder="@seucanal" autocomplete="off"></label><label>TikTok<input id="r_tiktok" placeholder="@seuperfil" autocomplete="off"></label><label>Facebook<input id="r_facebook" placeholder="sua página" autocomplete="off"></label></div>
-    <div id="cPrevia"></div>
-    <div id="mAjustes" hidden><p class="sub">Para mudar o lugar, arraste a logo ou o telefone no banner. Cada tipo guarda o seu lugar: confronto, Duelo de escudos e Jogos do dia. Vale nos três formatos e nos próximos dias.</p>
-      <div class="fila"><button id="mMenor">Logo menor</button><button id="mMaior">Logo maior</button><button id="mPadrao" hidden>Voltar tudo ao padrão</button></div>
-      <label class="marca"><input type="checkbox" id="mLivre">Deixar exatamente onde eu soltar, mesmo por cima de rosto ou texto</label></div>
-    <button id="cTirar" hidden style="margin-top:12px">Tirar a logo</button><p id="cAviso" role="status"></p>
-    <div id="areaFaixa" hidden><h3 class="pat">Patrocinadores</h3><label class="marca forte"><input type="checkbox" id="pLigar">Mostrar a faixa com as logos dos patrocinadores</label>
-    <div class="dois"><label>Logos, até 8<input type="file" accept="image/*" multiple id="pLogos"></label></div><ul id="pLista"></ul><p id="pAviso" role="status"></p></div></div></section>
-</main>
-</div>
-<div id="telaBanner" hidden><section><div class="dentro">
-    <button id="voltar">Voltar aos banners</button>
-    <div class="fila formatos"><button data-f="story" aria-pressed="true">Story</button><button data-f="feed">Feed</button><button data-f="quadrado">Quadrado</button></div>
-    <div id="palco"><canvas id="cv" width="1080" height="1920"></canvas></div>
-    <p id="aviso" role="status"></p>
-    <div class="dois"><label>Fundo<select id="fundo"></select></label><label>Efeito<select id="efeito"></select></label></div>
-    <label>Estilo dos nomes<select id="nomes"></select></label>
-    <div class="fila"><button id="modelo">Outro modelo</button><button class="cheio" id="baixar">Baixar imagem</button><button id="enviar" hidden>Compartilhar</button><button id="baixar3">Baixar os 3 formatos</button></div>
-    <label>Usar um fundo seu (de preferência em cinza e sem texto)<input type="file" accept="image/*" id="meuFundo"></label>
-    <label>Usar um efeito seu (cinza sobre preto)<input type="file" accept="image/*" id="meuEfeito"></label>
-    <details id="ajFotos"><summary>Trocar jogador ou foto</summary><div id="ladoCasa"></div><div id="ladoFora"></div></details>
-    <details id="ajTexto"><summary>Mudar textos e canais</summary>
-      <label>Data e horário<input id="tQuando"></label>
-      <div class="dois"><label>Mandante<input id="tCasa"></label><label>Visitante<input id="tFora"></label></div>
-      <label>Canais, separados por vírgula<input id="tCanais" placeholder="Globo, sportv, Premiere"></label>
-      <label>Cor de destaque<input type="color" id="tCor" value="#d3121a"></label>
-    </details>
-</div></section></div>
-<script src="config.js"></script><script src="fotos.js"></script><script src="banner.js"></script><script src="efeitos.js"></script><script src="modelo-classico.js"></script><script src="estilos-nome.js"></script><script src="modelo-lista.js"></script><script src="modelo-neon.js"></script><script src="estilo-texto.js"></script><script src="energia.js"></script><script src="modelo-duelo.js"></script><script src="fontes.js"></script><script src="recorte.js"></script><script src="app.js"></script>
-</body>
-</html>
+  <section id="fila" aria-label="Banners"><div id="cabeca"><h1 id="nomeSec"></h1><p id="subSec"></p><div id="filtros" role="group" aria-label="Filtro"></div></div>
+    <div id="janela"><div id="trilho" role="listbox" aria-label="Banners prontos"></div></div><p id="legenda" aria-live="polite"></p></section>
+  <section id="noticias" aria-label="Notícias"></section>
+  <section id="breve"><h1 id="breveNome"></h1><p id="breveTexto"></p></section>
+  <section id="marca" aria-label="Minha marca"><div id="mTexto"><h1>Minha marca</h1><p>Preencha uma vez. Entra em todos os banners.</p></div>
+    <form id="mForm" onsubmit="return false"><label class="arquivo">Logo<span id="mLogoTexto">Enviar imagem</span><input type="file" accept="image/*" id="mLogo"></label><label>Telefone<input id="mTel" inputmode="tel" autocomplete="off" placeholder="(00) 00000-0000"></label><label>Instagram<input id="mInsta" autocomplete="off" placeholder="@seuperfil"></label><button type="button" id="mMais" class="ficha">Redes e lugar da logo</button><button type="button" id="mTirar">Tirar a logo</button></form></section>
+  <section id="galeria" aria-label="Meus banners"><h1>Meus banners</h1><p id="gTexto"></p><div id="gVira" class="vira" hidden><button id="gAntes" aria-label="Banners anteriores">‹</button><span id="gPag"></span><button id="gDepois" aria-label="Próximos banners">›</button></div></section>
+  <div id="painel" aria-hidden="true"><div id="abas" role="tablist"></div><div id="reguas"></div><div id="opcoes"></div></div>
+  <div id="titulo"><p id="dComp"></p><h2 id="dNome"></h2><p id="dSin"></p><dl id="dDados"></dl></div>
+  <img id="peca" alt=""><div id="giro" aria-hidden="true"></div><div id="alcas" hidden></div><div id="paginas" class="vira" hidden><button id="pagAntes" aria-label="Imagem anterior">‹</button><span id="pagTexto"></span><button id="pagDepois" aria-label="Próxima imagem">›</button></div>
+  <div id="acoes"><div id="formatos" role="group" aria-label="Formato"></div><div id="descer"><button id="baixar" class="cheio">Baixar banner</button><button id="mais" class="cheio" aria-label="Mais jeitos de baixar" aria-haspopup="menu" aria-expanded="false">⋯</button><div id="menu" role="menu" hidden></div></div><button id="ajustar" class="vazio">Personalizar</button></div>
+  <button id="voltar" aria-label="Voltar"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"/></svg><span>Voltar</span></button>
+</main><div id="folhaFundo"></div><section id="folha" role="dialog" aria-modal="true" aria-labelledby="folhaTitulo" aria-hidden="true"><header><h2 id="folhaTitulo"></h2><button id="folhaFechar">Fechar</button></header><div id="folhaCorpo"></div></section><p id="aviso" role="status"></p>
+<script src="config.js"></script><script src="fotos.js"></script><script src="banner.js"></script><script src="efeitos.js"></script><script src="modelo-classico.js"></script><script src="estilos-nome.js"></script><script src="modelo-lista.js"></script><script src="modelo-neon.js"></script><script src="estilo-texto.js"></script><script src="energia.js"></script><script src="modelo-duelo.js"></script><script src="filmes.js"></script><script src="modelo-filme.js"></script><script src="desenho.js"></script><script src="fontes.js"></script><script src="recorte.js"></script><script src="itens.js"></script><script src="tela.js"></script><script src="painel.js"></script><script src="marca.js"></script>
+</body></html>

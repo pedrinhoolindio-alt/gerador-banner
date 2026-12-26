@@ -1,0 +1,58 @@
+// O que aparece nas filas: os jogos do dia, a lista Jogos do dia e os filmes. Cada item guarda em "d" tudo o que o banner precisa.
+const guarda={ ler(k,p){ for(const pre of ['gb2m_','qs_']) try{ const v=localStorage.getItem(pre+k); if(v!=null) return JSON.parse(v)??p; }catch(e){} return p; }, gravar(k,v){ try{ v==null?['gb2m_','qs_'].forEach(p=>localStorage.removeItem(p+k)):localStorage.setItem('gb2m_'+k,JSON.stringify(v)); return true; }catch(e){ return false; } } };
+const EM_CORES=['Noite de decisão','Mosaico','Chuva','Gramado de perto','Torcida em festa','Pôr do sol','Fogos no estádio','Túnel em cores'];
+const dia={iso:'',estado:'buscando',itens:[],lista:null}, extras=[]; // extras: confrontos montados à mão
+const filmes=Filmes.LISTA.map(f=>({id:'f_'+f.id,v:0,tipo:'filme',f,nome:f.titulo,comp:f.tipo,resumo:`${f.genero}, ${f.ano}. Título de exemplo`,sin:f.sinopse,dados:[['Ano',String(f.ano)],['Gênero',f.genero],[f.tipo==='Série'?'Temporadas':'Duração',f.dur.replace(/ temporadas?/,'')]],d:{f,nomes:NOME_PADRAO,cor:f.cor}}));
+const todos=()=>[...extras,...(dia.lista?[dia.lista]:[]),...dia.itens,...filmes], porId=id=>todos().find(i=>i.id===id);
+const mudar=(it,f)=>{ f(it.d); it.v++; }; // toda mudança passa por aqui: o número novo faz o banner ser redesenhado
+const dataLonga=iso=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'numeric',month:'long'}).format(new Date(iso)), diaDe=iso=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date(iso)), horaDe=iso=>Fontes.quando(iso).split(' ').pop().toLowerCase();
+const somarDias=(iso,n)=>{ const t=new Date(iso+'T12:00:00Z'); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0,10); };
+const comoDia=iso=>{ const h=Fontes.hoje(); return iso===h?'hoje':iso===somarDias(h,1)?'amanhã':dataLonga(iso+'T12:00:00Z'); };
+function separarCores(d){ const n=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)), a=n(d.casa.cor), b=n(d.fora.cor); if(Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<70) d.fora.cor=Math.max(...b)<70?'#c9ced6':'#1c1c1c'; }
+
+function itemDeJogo(j,n=0){ const lado=t=>({nome:t.nome,cor:t.cor,escudo:t.escudo,foto:null,rosto:null,zoom:1,x:0,y:0}), L=t=>({time:t,opcoes:[],jogador:'',elenco:null}), q=diaDe(j.data);
+  const it={id:'j_'+(j.id||'m'+Date.now()),v:0,tipo:'jogo',jogo:j,comp:j.comp,compLogo:j.compLogo,buscando:true,mexeu:false,lados:{casa:L(j.casa),fora:L(j.fora)},
+    d:{casa:lado(j.casa),fora:lado(j.fora),comp:j.comp,compLogo:j.compLogo,quando:Fontes.quando(j.data),local:j.local||'',canais:j.canais||(j.local?[j.local]:[]),canaisTexto:(j.canais||[]).join(', '),destaque:guarda.ler('cor','#ffb21f'),modelo:'duelo',fundo:EM_CORES[n%EM_CORES.length],efeito:null,nomes:guarda.ler('nomes',NOME_PADRAO),colorido:guarda.ler('colorido',false),luzTimes:guarda.ler('luzTimes',.35)}};
+  separarCores(it.d); Object.defineProperties(it,{ nome:{get:()=>`${it.d.casa.nome} x ${it.d.fora.nome}`}, resumo:{get:()=>`${j.comp}, ${comoDia(q)} às ${horaDe(j.data)}`}, dados:{get:()=>[['Data',(q===Fontes.hoje()?'Hoje, ':'')+dataLonga(j.data)],['Horário',horaDe(j.data)],...(j.local?[['Estádio',j.local.split(' · ')[0]]]:[]),['Destaques',it.buscando?'Buscando as fotos':destaques(it)]]} }); return it; }
+const destaques=it=>{ const f=['casa','fora'].map(k=>it.d[k].foto?it.lados[k].jogador:null); return f.every(Boolean)?f.join(' e '):it.d.modelo==='duelo'?'Duelo de escudos':`Sem foto de ${['casa','fora'].filter((k,i)=>!f[i]).map(k=>it.d[k].nome).join(' e ')}`; };
+
+// ---------- Jogos do dia: um banner só com a lista ----------
+function itemLista(js,iso){ const fora=new Set(guarda.ler('campFora',[])), canais=guarda.ler('canais',{}), comps=[...new Set(js.map(j=>j.comp))];
+  const linhas=[...js].sort((a,b)=>new Date(a.data)-new Date(b.data)).map(j=>({id:j.id,comp:j.comp,casa:{nome:j.casa.nome,cor:j.casa.cor,escudo:j.casa.escudo},fora:{nome:j.fora.nome,cor:j.fora.cor,escudo:j.fora.escudo},hora:Fontes.quando(j.data).split(' ').pop(),ord:+new Date(j.data),canal:canais[j.id]||'',sim:!fora.has(j.comp)}));
+  const it={id:'lista_'+iso,v:0,tipo:'lista',iso,linhas,comps,logos:Object.fromEntries(comps.map(c=>[c,(js.find(j=>j.comp===c)||{}).compLogo])),pagina:0,nome:'Jogos do dia',comp:comps.length===1?comps[0]:`${comps.length} campeonatos`,compLogo:comps.length===1?js[0].compLogo:null,
+    d:{grupos:[],data:new Intl.DateTimeFormat('pt-BR',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'}).format(new Date(iso+'T12:00:00Z')),modelo:guarda.ler('modeloLista','neon'),fundo:guarda.ler('fundoLista','Noite de decisão'),efeito:null,nomes:guarda.ler('nomes',NOME_PADRAO),colorido:guarda.ler('colorido',false),luzTimes:guarda.ler('luzTimes',.35)}};
+  Object.defineProperties(it,{ resumo:{get:()=>{ const n=quantos(it); return `${n} ${n===1?'jogo':'jogos'} de ${comoDia(iso)} em uma imagem`; }}, dados:{get:()=>[['Data',(iso===Fontes.hoje()?'Hoje, ':'')+dataLonga(iso+'T12:00:00Z')],['Jogos',String(quantos(it))],...(paginasDe(it).length>1?[['Imagens',String(paginasDe(it).length)]]:[])]} });
+  agrupar(it); corDaLista(it); return it; }
+const quantos=it=>it.d.grupos.reduce((s,g)=>s+g.itens.length,0), paginasDe=(it,f=est.formato)=>it.tipo==='lista'?(it.d.modelo==='faixas'?Banner.lista:Banner.neon).paginas(it.d.grupos,f):[1];
+const agrupar=it=>{ it.d.grupos=it.comps.map(c=>({comp:c,logo:it.logos[c],itens:it.linhas.filter(l=>l.comp===c&&l.sim)})).filter(g=>g.itens.length); };
+// a cor mais viva e presente na logo do cliente; logo cinza, preta ou branca não decide nada
+function corDaLogo(i){ if(!i) return null; if(i._cor!==undefined) return i._cor; let r=null; try{ const n=60, c=novaTela(n,n), x=c.getContext('2d'); x.drawImage(i,0,0,n,n); const p=x.getImageData(0,0,n,n).data, g={}; let cheios=0; for(let k=0;k<p.length;k+=4){ if(p[k+3]<150) continue; cheios++; const [r,q,b]=[p[k],p[k+1],p[k+2]], M=Math.max(r,q,b), D=M-Math.min(r,q,b); if(D<70||D/M<.45) continue; const h=((M===r?((q-b)/D+6)%6:M===q?(b-r)/D+2:(r-q)/D+4)*2)|0, o=g[h]=g[h]||[0,0,0,0,0], w=D/255; o[0]+=w; o[1]++; [r,q,b].forEach((a,u)=>o[u+2]+=a*w); }
+  const o=Object.values(g).sort((a,b)=>b[0]-a[0])[0]; r=o&&o[1]>cheios*.02?'#'+o.slice(2).map(a=>Math.round(a/o[0]).toString(16).padStart(2,'0')).join(''):null; }catch(e){} return i._cor=r; }
+function corDaLista(it){ const s=guarda.ler('corLista',null), dl=corDaLogo(cliente.logo), v=s==='logo'?dl:s; it.d.cor=v||dl||'#1f9bff'; it.d.acento=v||dl||'#1f9bff'; it.d.cor2=guarda.ler('corLista2','')||it.d.cor; }
+
+// ---------- o dia ----------
+let vezDia=0;
+async function buscarDia(iso,avisar){ const v=++vezDia; dia.iso=iso; dia.estado='buscando'; dia.itens=[]; dia.lista=null; avisar();
+  try{ const js=await Fontes.jogos(iso); if(v!==vezDia) return; dia.itens=js.map(itemDeJogo); dia.lista=js.length?itemLista(js,iso):null; dia.estado=js.length?'pronto':'vazio'; }catch(e){ if(v!==vezDia) return; dia.estado='erro'; }
+  avisar(); fotografarTodos(v,dia.itens); }
+// as fotos chegam uma a uma; primeiro as do jogo que está em foco e dos vizinhos
+let emFoco=()=>null; const aoMudar=[]; const avisarMudanca=it=>aoMudar.forEach(f=>f(it));
+async function fotografarTodos(v,lista){ const f=[...lista], proximo=()=>{ const a=emFoco(), i=Math.max(0,f.indexOf(a)); return f.splice(i,1)[0]; }; await Promise.all([0,1,2].map(async()=>{ while(f.length&&(v==null||v===vezDia)) await fotografar(proximo()); })); }
+async function fotografar(it){ await Promise.all(['casa','fora'].map(k=>it.d[k].foto?0:destaque(it,k,true))); it.buscando=false; if(it.d.casa.foto&&it.d.fora.foto&&!it.mexeu) mudar(it,d=>d.modelo='confronto'); avisarMudanca(it); }
+const usarFoto=(it,k,o)=>{ Object.assign(it.d[k],{foto:o.foto,rosto:o.rosto||null,zoom:1,x:0,y:0}); it.lados[k].jogador=o.nome; it.v++; };
+const abreFoto=async o=>!!(await img(o.foto));
+// rapido: para no primeiro destaque com recorte. Senão, junta até 5 opções para trocar.
+async function destaque(it,k,rapido){ const L=it.lados[k];
+  const tentar=async ds=>{ for(const p of ds){ if(rapido?it.d[k].foto:L.opcoes.length>=5) return; if(L.opcoes.some(o=>o.nome===p.nome)) continue; let r=null; try{ r=await Fontes.recorte(p.nome,L.time.completo,p.inteiro); }catch(e){ return; } if(!r) continue; const o={nome:p.nome,foto:r.foto}; if(!it.d[k].foto){ if(await abreFoto(o)){ L.opcoes.push(o); if(!it.d[k].foto) usarFoto(it,k,o); } } else L.opcoes.push(o); } };
+  try{ await tentar(await Fontes.destaques(L.time,3,rapido)); if(!it.d[k].foto||!rapido) await tentar(await Fontes.destaques(L.time,rapido?4:7)); }catch(e){} } // na lista, até 4 nomes: a chave grátis tem limite por minuto
+
+// ---------- outra foto: o elenco inteiro, com os destaques antes, e os três tipos de foto ----------
+const TIPOS=[['pose','Pose'],['frente','Frente a frente'],['festa','Comemoração']];
+const doCatalogo=L=>{ if(Fontes.pronto) return []; const n=L.time.completo, k=Object.keys(FOTOS_CORPO).find(c=>Fontes.mesmoClube(n,c)); return k?FOTOS_CORPO[k].map(([nome,a,t='',rosto])=>({nome,foto:SITES.corpo+a+'.png',t,rosto})):[]; };
+const fotosDoTipo=(L,lado,t)=>doCatalogo(L).filter(o=>t==='frente'?o.t.includes(lado==='casa'?'d':'e'):t==='festa'?o.t.includes('f'):!o.t);
+const tiposPara=it=>TIPOS.filter(([t])=>t==='pose'||['casa','fora'].every(k=>fotosDoTipo(it.lados[k],k,t).length));
+const listaDeFotos=(it,k)=>{ const L=it.lados[k], t=it.tipoFoto||'pose'; if(t!=='pose') return fotosDoTipo(L,k,t); if(!L.somou){ L.somou=true; fotosDoTipo(L,k,'pose').forEach(o=>{ if(!L.opcoes.some(x=>x.foto===o.foto)) L.opcoes.push(o); }); } return L.opcoes; };
+// procura mais um nome do elenco que tenha foto recortada
+async function maisUmaFoto(it,k){ const L=it.lados[k]; if(!L.elenco) try{ L.elenco=await Fontes.destaques(L.time,40); }catch(e){ return null; }
+  while(L.elenco.length){ const e=L.elenco.shift(); if(L.opcoes.some(o=>o.nome===e.nome)) continue; let r=null; try{ r=await Fontes.recorte(e.nome,L.time.completo,e.inteiro); }catch(x){ L.elenco.unshift(e); return null; } if(!r) continue; const o={nome:e.nome,foto:r.foto}; if(!await abreFoto(o)) continue; L.opcoes.push(o); return o; } return null; }
+async function porTipoDeFoto(it,t){ const antes=it.tipoFoto; it.tipoFoto=t; const o=['casa','fora'].map(k=>listaDeFotos(it,k)[0]); if(!o.every(Boolean)||!(await Promise.all(o.map(abreFoto))).every(Boolean)){ it.tipoFoto=antes; return false; } ['casa','fora'].forEach((k,i)=>usarFoto(it,k,o[i])); if(it.d.modelo==='duelo') it.d.modelo='confronto'; return true; }

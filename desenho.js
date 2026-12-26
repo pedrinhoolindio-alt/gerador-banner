@@ -1,0 +1,49 @@
+// O que desenha os banners e as cenas. Roda num ajudante separado (desenhista.js), para a tela nunca travar, e também na própria página se o navegador não aceitar o ajudante.
+// Cada pedido leva tudo o que o banner precisa, em texto: nomes, cores e endereços das imagens.
+const NO_AJUDANTE=typeof window==='undefined', novaTela=(w=1,h=1)=>{ const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w)); c.height=Math.max(1,Math.round(h)); return c; };
+const paraBlob=(cv,q=.86,tipo='image/jpeg')=>cv.convertToBlob?cv.convertToBlob({type:tipo,quality:q}):new Promise(r=>cv.toBlob(r,tipo,q));
+
+// ---------- imagens: uma vez só cada uma ----------
+const recurso=new Map(), ponte=u=>SITES.ponte+encodeURIComponent(u.replace(/^https?:\/\//,'')), deFora=u=>/^https?:/.test(u)&&!u.startsWith(self.location.origin);
+const direto=NO_AJUDANTE?u=>fetch(u).then(r=>r.ok?r.blob():null).then(b=>b&&createImageBitmap(b)).catch(()=>null):u=>new Promise(r=>{ const i=new Image; if(deFora(u)) i.crossOrigin='anonymous'; i.onload=()=>r(i); i.onerror=()=>r(null); i.src=u; });
+async function abrirImagem(u){ if(!deFora(u)) return direto(u); return (await direto(u+(u.includes('?')?'&':'?')+'cors=1'))||direto(ponte(u)); } // sem o cors=1 o navegador pode devolver a cópia guardada sem permissão de uso no desenho
+function img(u){ if(!u) return Promise.resolve(null); let p=recurso.get(u); if(p){ recurso.delete(u); recurso.set(u,p); return p; } p=abrirImagem(u); recurso.set(u,p); p.then(i=>{ if(!i) recurso.delete(u); }); if(recurso.size>120) recurso.delete(recurso.keys().next().value); return p; }
+
+// ---------- fundos e efeitos ----------
+const EF_ENERGIA=Math.max(0,Banner.EFEITOS.findIndex(e=>e.energia)); // escolha do Pedro em 26/12: Corte de energia em todos
+SITES.efeitos.forEach(o=>Banner.novoEfeito(o.nome,null,o)); SITES.fundos.forEach(o=>Banner.novoFundo(o.nome,null,o));
+let meuF=null, meuE=null;
+async function porFundo(d){ if(d.fundoMeu){ if(meuF!==d.fundoMeu){ const i=await img(d.fundoMeu); if(i) Banner.novoFundo('Meu fundo',i); meuF=d.fundoMeu; } return Math.max(0,Banner.FUNDOS.indexOf('Meu fundo')); } const n=Math.max(0,Banner.FUNDOS.indexOf(d.fundo)), x=Banner.fundoExtra(n); if(x&&!x.img) x.img=await img(x.o.url); return n; }
+async function porEfeito(d){ if(d.efeitoMeu){ if(meuE!==d.efeitoMeu){ const i=await img(d.efeitoMeu); if(i) Banner.novoEfeito('Meu efeito',i); meuE=d.efeitoMeu; } return Math.max(0,Banner.EFEITOS.findIndex(e=>e.nome==='Meu efeito')); } const n=d.efeito==null?EF_ENERGIA:Math.max(0,Banner.EFEITOS.findIndex(e=>e.nome===d.efeito)), f=Banner.EFEITOS[n]; if(f.url&&!f.pronto){ const i=await img(f.url); if(i) Banner.novoEfeito(f.nome,i,f.opcoes); } return n; }
+
+// ---------- marca do cliente: uma só para todos; o lugar é guardado por tipo de banner ----------
+const cliente={logo:null,logoUrl:null,telefone:'',redes:{},lugares:{},livre:false}, tipoDe=p=>p.tipo==='jogo'?(p.d.modelo==='duelo'?'duelo':'confronto'):p.tipo;
+const visao=p=>{ const g=cliente.lugares[tipoDe(p)]||{}, l={}; for(const k in g) l[k]={...g[k],livre:cliente.livre}; return {logo:cliente.logo,telefone:cliente.telefone,redes:cliente.redes,lugar:l}; };
+async function porMarca(m){ Object.assign(cliente,{telefone:m.telefone||'',redes:m.redes||{},lugares:m.lugares||{},livre:!!m.livre}); if(cliente.logoUrl!==(m.logo||null)){ cliente.logoUrl=m.logo||null; cliente.logo=m.logo?await direto(m.logo):null; } }
+
+const MOTOR={ jogo:Banner, lista:p=>p.d.modelo==='faixas'?Banner.lista:Banner.neon };
+async function montar(p){ const d=p.d; if(p.tipo==='filme') return {...d.f,...d,efeito:EF_ENERGIA,arte:(W,H)=>Filmes.arte(d.f,W,H,.5)};
+  const [fundo,efeito,estadio]=await Promise.all([porFundo(d),porEfeito(d),img(SITES.estadio)]), comum={...d,fundo,efeito,estadio};
+  if(p.tipo==='lista'){ comum.grupos=await Promise.all(d.grupos.map(async g=>({comp:g.comp,logo:await mini(g.logo),itens:await Promise.all(g.itens.map(async i=>({...i,casa:{...i.casa,img:await mini(i.casa.escudo)},fora:{...i.fora,img:await mini(i.fora.escudo)}})))}))); return comum; }
+  const lado=async L=>{ const [foto,escudo]=await Promise.all([img(L.foto),img(L.escudo)]); if(foto&&L.rosto) Banner.marcarRosto(foto,L.rosto); return {nome:L.nome,cor:L.cor,foto,escudo,ajuste:{zoom:L.zoom||1,x:L.x||0,y:L.y||0}}; };
+  const [casa,fora,compLogo]=await Promise.all([lado(d.casa),lado(d.fora),img(d.compLogo)]); return {...comum,casa,fora,compLogo}; }
+// são muitos escudos na lista: guarda só o tamanho usado
+const minis=new Map(); async function mini(u){ if(!u) return null; if(minis.has(u)) return minis.get(u); const i=await img(u); if(!i) return null; const A=i.naturalWidth||i.width,B=i.naturalHeight||i.height,k=Math.min(1,240/Math.max(A,B)),c=novaTela(A*k,B*k),x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(i,0,0,c.width,c.height); minis.set(u,c); return c; }
+
+// ---------- banner: a base (sem a marca) fica guardada, e a marca entra por cima ----------
+const bases=[]; // as três últimas: trocar a logo de lugar não redesenha o banner
+async function base(p){ const chave=p.chave&&[p.chave,p.formato,p.pagina||0,p.tipo==='lista'?!!cliente.logo&&!(((cliente.lugares.lista||{}).logo||{}).x!=null):!!(cliente.logo||cliente.telefone)].join('|'); let b=chave&&bases.find(x=>x.chave===chave); if(b) return b;
+  const d=await montar(p); d.cliente=visao(p); const cv=novaTela(), marca=Banner.util.semMarca(()=>p.tipo==='filme'?Banner.filme.desenhar(cv,d,p.formato):p.tipo==='lista'?MOTOR.lista(p).desenhar(cv,d,p.formato,p.pagina||0):Banner.desenhar(cv,d,p.formato)); b={chave,cv,d}; b.marca=marca; if(chave){ bases.push(b); if(bases.length>3) bases.shift(); } return b; }
+// o desenho da marca olha para d.cliente na hora: aqui ele recebe a marca de agora
+const comMarca=(b,p,x)=>{ b.d.cliente&&Object.assign(b.d.cliente,visao(p)); return b.marca?b.marca.desenhar(x):{}; };
+
+// Cena de tela cheia de cada jogo ou filme, sem texto
+async function desenharCena(p){ const pe=p.cena==='pe', [W,H]=pe?[860,1420]:[2080,1000]; if(p.tipo==='filme') return Filmes.arte(p.d.f,W,H,.5); const U=Banner.util, d=await montar(p), cv=novaTela(W,H), c=cv.getContext('2d');
+  const F={w:W,h:H,cabeca:pe?{topo:H*.20,alt:H*.165}:{topo:H*.13,alt:H*.235},xE:W*(pe?.30:.415),xD:W*(pe?.70:.615),some:pe?[H*.60,H*.80]:[H*.86,H*1.06],comp:{y:0,h:0},teto:.42,arq:[H*.5,H*.4]}; for(const k of ['casa','fora']) d[k].ajuste={zoom:1,x:0,y:0}; if(d.luzTimes!=null) d.luzTimes=Math.max(d.luzTimes,.45);
+  U.comecar(); U.fundo(c,F,d); if(d.casa.foto&&d.fora.foto){ U.cenaNoJogador(d); U.jogador(c,F,d.casa,'E'); U.jogador(c,F,d.fora,'D'); } else [['casa',F.xE],['fora',F.xD]].forEach(([k,x])=>d[k].escudo&&U.caber(c,d[k].escudo,x,H*(pe?.36:.40),W*(pe?.36:.17),W*(pe?.36:.17))); U.granulado(c,W,H); return cv; }
+
+// pedido: {tipo, d, chave, formato, pagina} e o que quer de volta: cena, menor:[w,h], q, imagem (tipo do arquivo) ou partes (base, logo e telefone soltos, para arrastar)
+async function atender(p){ if(p.cena) return {blob:await paraBlob(await desenharCena(p),p.q)}; const b=await base(p), W=b.cv.width, H=b.cv.height;
+  if(p.partes){ const cam=novaTela(W,H), x=cam.getContext('2d'), z=comMarca(b,p,x), soltas={}; for(const t of ['logo','telefone']){ const r=z[t]; if(!r) continue; const f=Math.min(r.w,r.h)*.5, v=novaTela(r.w+f*2,r.h+f*2); v.getContext('2d').drawImage(cam,-(r.x-f),-(r.y-f)); soltas[t]={f,blob:await paraBlob(v,1,'image/png')}; } return {blob:await paraBlob(b.cv,.9),soltas}; }
+  const s=p.menor||[W,H], k=novaTela(...s), c=k.getContext('2d'); c.imageSmoothingQuality='high'; c.drawImage(b.cv,0,0,...s); let zonas={}; if(p.menor){ const cam=novaTela(W,H); zonas=comMarca(b,p,cam.getContext('2d')); c.drawImage(cam,0,0,...s); } else zonas=comMarca(b,p,c);
+  const zs={}; for(const t of ['logo','telefone']) if(zonas[t]){ const {x,y,w,h,perto}=zonas[t]; zs[t]={x,y,w,h,perto:!!perto}; } return {blob:await paraBlob(k,p.q,p.imagem),zonas:zs,W,H}; }

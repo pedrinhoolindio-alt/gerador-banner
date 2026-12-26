@@ -88,7 +88,9 @@ const Banner = (() => {
 
   function jogador(ctx,F,lado,L){
     const img=lado.foto; if(!img){ if(lado.escudo){ ctx.save(); ctx.globalAlpha=.16; caber(ctx,lado.escudo,L==='E'?F.xE-40:F.xD+40,F.cabeca.topo+F.cabeca.alt*.85,F.cabeca.alt*1.7,F.cabeca.alt*1.7,false); ctx.restore(); } return; }
-    const m=medir(img), aj=lado.ajuste||{}, esq=L==='E';
+    // o jogador já tratado fica guardado: trocar fundo, texto ou marca não refaz a foto
+    const m=medir(img), aj=lado.ajuste||{}, esq=L==='E', chave=[NUM(img),m.topo,m.alt,m.cx,L,F.w,F.h,F.cabeca.topo,F.cabeca.alt,esq?F.xE:F.xD,F.some,aj.zoom||1,aj.x||0,aj.y||0,lado.cor,lado.luzCena||''].join(), tem=GUARDADOS.find(g=>g.chave===chave);
+    if(tem){ GUARDADOS.push(GUARDADOS.splice(GUARDADOS.indexOf(tem),1)[0]); ctx.save(); ctx.globalCompositeOperation='screen'; ctx.drawImage(tem.halo,0,0); ctx.restore(); ctx.drawImage(tem.cv,0,0); return; }
     const fator=F.cabeca.alt/m.alt*(aj.zoom||1), W=F.w, H=F.h;
     const x=(esq?F.xE:F.xD)-m.cx*fator+(aj.x||0)*W/100, y=F.cabeca.topo-m.topo*fator+(aj.y||0)*H/100;
     const cv=tela(W,H), c=ctxDe(cv);
@@ -106,9 +108,12 @@ const Banner = (() => {
     const fim=Math.min(F.some[1],y+alt(img)*fator-6), ini=Math.min(F.some[0],fim-150);
     g=c.createLinearGradient(0,ini,0,fim); g.addColorStop(0,'#000'); g.addColorStop(.5,'rgba(0,0,0,.72)'); g.addColorStop(1,'rgba(0,0,0,0)');
     c.fillStyle=g; c.fillRect(0,0,W,H);
-    ctx.save(); ctx.globalCompositeOperation='screen'; ctx.shadowColor=cor(luz,.75); ctx.shadowBlur=F.cabeca.alt*.34; ctx.shadowOffsetX=9000+(esq?-1:1)*F.cabeca.alt*.05; ctx.drawImage(cv,-9000,0); ctx.restore(); // halo atrás: separa do estádio
-    ctx.save(); ctx.shadowColor='rgba(0,0,0,.72)'; ctx.shadowBlur=54; ctx.shadowOffsetX=esq?16:-16; ctx.shadowOffsetY=10; ctx.drawImage(cv,0,0); ctx.restore();
+    const halo=tela(W,H), ch=ctxDe(halo); ch.shadowColor=cor(luz,.75); ch.shadowBlur=F.cabeca.alt*.34; ch.shadowOffsetX=9000+(esq?-1:1)*F.cabeca.alt*.05; ch.drawImage(cv,-9000,0); // halo atrás: separa do estádio
+    const pronto=tela(W,H), cp=ctxDe(pronto); cp.shadowColor='rgba(0,0,0,.72)'; cp.shadowBlur=54; cp.shadowOffsetX=esq?16:-16; cp.shadowOffsetY=10; cp.drawImage(cv,0,0);
+    ctx.save(); ctx.globalCompositeOperation='screen'; ctx.drawImage(halo,0,0); ctx.restore(); ctx.drawImage(pronto,0,0);
+    GUARDADOS.push({chave,halo,cv:pronto}); if(GUARDADOS.length>4) GUARDADOS.shift();
   }
+  const GUARDADOS=[], NUMS=new WeakMap(); let CONTA=0; const NUM=i=>{ if(!NUMS.has(i)) NUMS.set(i,++CONTA); return NUMS.get(i); };
   // Fio de luz na beira da silhueta. Só soma luz por cima da foto: não muda o desenho do rosto nem do corpo.
   function contorno(cv,l,hex,e,a){ const W=cv.width,H=cv.height,t=ctxDe(tela(W,H)); t.drawImage(cv,0,0); t.globalCompositeOperation='destination-out'; [.35,.62,1].forEach((f,i)=>{ t.globalAlpha=[.45,.6,1][i]; t.drawImage(cv,-l*e*f,e*f*.30); });
     t.globalAlpha=1; t.globalCompositeOperation='source-in'; t.fillStyle=hex; t.fillRect(0,0,W,H); const c=ctxDe(cv); c.save(); c.globalCompositeOperation='screen'; c.globalAlpha=a; c.drawImage(t.canvas,0,0); c.restore(); }
@@ -239,14 +244,14 @@ const Banner = (() => {
   const modelosPara=d=>MODELOS.filter(m=>temFotos(m,d));
   const desenhar=(cv,d,formato)=>{ const l=modelosPara(d); return (l.find(m=>m.id===d.modelo)||l[0]).desenhar(cv,d,formato); };
   function confronto(cv,d,formato){
-    const F=folga(FORMATOS[formato],d.cliente), W=F.w, H=F.h, dest=d.destaque||'#d3121a', X=Banner.texto, q=d.nomes||0; cv.width=W; cv.height=H;
+    const F=encher(folga(FORMATOS[formato],d.cliente),d.cliente), W=F.w, H=F.h, dest=d.destaque||'#d3121a', X=Banner.texto, q=d.nomes||0; cv.width=W; cv.height=H;
     const ctx=ctxDe(cv); comecar(); rostos(F,d); cenaNoJogador(d); fundo(ctx,F,d); if(Banner.energia) Banner.energia.atras(ctx,F,d);
     jogador(ctx,F,d.casa,'E'); jogador(ctx,F,d.fora,'D'); frente(ctx,F,d); Banner.aplicarEfeito(ctx,F,d);
     if(d.compLogo) caber(ctx,d.compLogo,W/2,F.comp.y+F.comp.h/2,W*.24,F.comp.h);
     else X.campeonato(ctx,d.comp,W/2,F.comp.y+F.comp.h*.48,W*.44,F.comp.h*.66,{q});
-    const outro=d.nomes>0, h0=Math.min(F.escudo.h*.58,W*.17), y0=F.escudo.y-F.escudo.h/2+F.escudo.h*(outro?.80:1.02)-h0, xs=W/2-W*.035-h0*.5; // escudos nas pontas, colados nos nomes: o peito e o patrocínio da camisa ficam à mostra
+    const outro=d.nomes>0, h0=Math.min(F.escudo.h*.52,W*.15), yN=F.escudo.y-F.escudo.h/2+F.escudo.h*.87, tamN=Math.max((d.casa.nome||'').length,(d.fora.nome||'').length), alto=[3,4,6].includes(q)&&tamN>(q===6?7:11), y0=(outro?yN+F.escudo.h*(alto?.0:.27):F.escudo.y+F.escudo.h*.52)-h0, xs=W/2-W*.032-h0*.5; // escudos nas pontas, ao lado da data: o peito e o patrocínio da camisa ficam à mostra
     [['casa',-1],['fora',1]].forEach(([k,s])=>{ if(d[k].escudo) brasao(ctx,d,d[k].escudo,W/2+s*xs,y0+h0/2,h0*1.04,h0); });
-    if(outro) Banner.nomes(ctx,F,d,y0+h0+F.escudo.h*.07,F.cliente.y-F.cliente.h*.80);
+    if(outro) Banner.nomes(ctx,F,d,yN,F.cliente.y-F.cliente.h*.80);
     else {     { const p=X.partes(d.quando); X.fila(ctx,[{ic:'data',t:p.dia},{ic:'hora',t:p.hora}],W/2,F.data.y-F.data.s*.1,W*.8,F.data.s*1.45,{q}); }
     const n1=(d.casa.nome||'').toUpperCase(), n2=(d.fora.nome||'').toUpperCase(); let s=F.nomeS;
     for(;s>30;s--){ fonte(ctx,900,s); if(Math.max(larguraTexto(ctx,n1,-s*.035),larguraTexto(ctx,'X '+n2,-s*.035))<=W*.86) break; }
@@ -261,19 +266,19 @@ const Banner = (() => {
   // ---------- marca do cliente ----------
   // Cada tipo de banner guarda o próprio lugar (o app entrega em cliente.lugar), nos três formatos: fica guardado como parte do espaço livre de borda a borda,
   // então uma logo encostada no canto continua no canto em Story, Feed e Quadrado. Cada modelo avisa as zonas que não podem ser cobertas.
-  let ZONAS=[], LUGARES={}, HALO=false; // HALO: fundo colorido, a marca ganha sombra para não se misturar
-  const comecar=()=>{ ZONAS=[]; LUGARES={}; HALO=false; }, zona=(x,y,w,h)=>ZONAS.push([x,y,w,h]), lugares=()=>LUGARES;
+  let ZONAS=[], CORPOS=[], LUGARES={}, HALO=false; // HALO: fundo colorido, a marca ganha sombra para não se misturar
+  const comecar=()=>{ ZONAS=[]; CORPOS=[]; LUGARES={}; HALO=false; }, zona=(x,y,w,h)=>ZONAS.push([x,y,w,h]), lugares=()=>LUGARES;
   // A marca é sempre a última camada. fechar() guarda como redesenhar só ela, para arrastar e trocar de lugar sem refazer o banner.
   let SO_BASE=false, ULTIMO=null;
-  const fechar=(ctx,marca)=>{ const z=ZONAS.slice(), h=HALO; ULTIMO={desenhar:x=>{ ZONAS=z.slice(); LUGARES={}; HALO=h; marca(x); return LUGARES; }}; if(!SO_BASE) ULTIMO.desenhar(ctx); };
+  const fechar=(ctx,marca)=>{ const z=ZONAS.slice(), cs=CORPOS.slice(), h=HALO; ULTIMO={desenhar:x=>{ ZONAS=z.slice(); CORPOS=cs; LUGARES={}; HALO=h; marca(x); return LUGARES; }}; if(!SO_BASE) ULTIMO.desenhar(ctx); };
   const semMarca=f=>{ SO_BASE=true; try{ f(); }finally{ SO_BASE=false; } return ULTIMO; };
-  const rostos=(F,d)=>[['casa',F.xE],['fora',F.xD]].forEach(([k,x])=>{ if(!d[k].foto) return; const a=d[k].ajuste||{}, z=F.cabeca.alt*(a.zoom||1); zona(x+(a.x||0)*F.w/100-z*.46,F.cabeca.topo+(a.y||0)*F.h/100-8,z*.92,z*1.12); });
+  const rostos=(F,d)=>[['casa',F.xE],['fora',F.xD]].forEach(([k,x])=>{ if(!d[k].foto) return; const a=d[k].ajuste||{}, z=F.cabeca.alt*(a.zoom||1); zona(x+(a.x||0)*F.w/100-z*.46,F.cabeca.topo+(a.y||0)*F.h/100-8,z*.92,z*1.12); const t=F.cabeca.topo+(a.y||0)*F.h/100+z*1.1; CORPOS.push([x+(a.x||0)*F.w/100-z*1.05,t,z*2.1,Math.max(0,F.h*.62-t)]); }); // CORPOS: a camisa, que a marca só cobre se a pessoa soltar ali
   const cobre=(x,y,w,h,zs=ZONAS)=>zs.some(z=>x<z[0]+z[2]&&x+w>z[0]&&y<z[1]+z[3]&&y+h>z[1]);
   // Devolve onde desenhar, ou null para usar o lugar padrão. Se cobrir rosto, escudo ou texto, encosta no espaço livre mais próximo, diminuindo um pouco se precisar.
   function lugar(F,p,w,h){
     if(!p||p.x==null) return null; const W=F.w,H=F.h,m=W*.03, em=(k)=>{ const a=w*k,b=h*k; return {w:a,h:b,x:m+p.x*(W-2*m-a),y:m+p.y*(H-2*m-b)}; }, r=em(1);
-    if(p.livre||!cobre(r.x,r.y,r.w,r.h)) return r; const cx=r.x+w/2, cy=r.y+h/2; let bom=null, custo=1e9;
-    for(const k of [1,.86,.74,.62,.52]){ const a=w*k,b=h*k; for(let y=m;y<=H-m-b;y+=14) for(let x=m;x<=W-m-a;x+=14){ const c=Math.hypot(x+a/2-cx,y+b/2-cy)+(1-k)*W*.45; if(c<custo&&!cobre(x-6,y-6,a+12,b+12)){ custo=c; bom={x,y,w:a,h:b,perto:true}; } } }
+    if(p.livre||!cobre(r.x,r.y,r.w,r.h)) return r; const cx=r.x+w/2, cy=r.y+h/2; let bom=null, custo=1e9; const naCamisa=CORPOS.some(z=>cx>z[0]&&cx<z[0]+z[2]&&cy>z[1]&&cy<z[1]+z[3]);
+    for(const k of [1,.86,.74,.62,.52]){ const a=w*k,b=h*k; for(let y=m;y<=H-m-b;y+=14) for(let x=m;x<=W-m-a;x+=14){ const c=Math.hypot(x+a/2-cx,y+b/2-cy)+(1-k)*W*.45+(!naCamisa&&cobre(x,y,a,b,CORPOS)?W*.5:0); if(c<custo&&!cobre(x-6,y-6,a+12,b+12)){ custo=c; bom={x,y,w:a,h:b,perto:true}; } } }
     return bom; }
   const larguraDaLogo=(lg,w,H)=>{ const b=limites(lg), h=Math.min(H*.30,w*b.h/b.w); return [h*b.w/b.h,h]; };
   // Atrás da logo vai sempre uma área macia que apaga a luz do fundo: escura para logo clara, clara para logo escura
@@ -304,6 +309,8 @@ const Banner = (() => {
   // Ligada, o banner inteiro sobe um pouco: tudo que é altura encolhe na mesma proporção e a faixa ocupa o pé.
   // Desligada a pedido do Pedro em 26/12. O código fica aqui, sem aparecer; para voltar, FAIXA_LIGADA=true e tirar o hidden da área na página.
   const FAIXA_LIGADA=false, temFaixa=c=>FAIXA_LIGADA&&!!(c&&c.faixa&&(c.patroc||[]).length), alturaFaixa=H=>Math.round(H*(H>1600?.070:H>1200?.082:.088));
+  // sem logo e sem telefone, jogadores, escudos e nomes crescem até o pé do banner em vez de sobrar escuro
+  function encher(F,c){ if(c&&(c.logo||c.telefone||c.guia)) return F; const k=(F.cliente.y+F.cliente.h*.30)/(F.cliente.y-F.cliente.h*.80), fixo=['x','xE','xD','dx','teto','w','h'], r=(o,topo)=>{ if(Array.isArray(o)) return o.map(v=>v*k); const n={}; for(const [a,v] of Object.entries(o)) n[a]=typeof v==='number'?((topo?fixo:['x','dx']).includes(a)?v:v*k):v&&typeof v==='object'?r(v):v; return n; }; const n=r(F,true); n.arq=F.arq; n.comp={...F.comp,y:F.comp.y*1.05,h:F.comp.h*1.04}; return n; }
   function folga(F,c,H=F.h){ if(!temFaixa(c)) return F; const k=(H-alturaFaixa(H))/H, fixo=['x','xE','xD','dx','teto','w'], r=(o,topo)=>{ if(Array.isArray(o)) return o.map(v=>typeof v==='number'?v*k:v); const n={}; for(const [a,v] of Object.entries(o)) n[a]=typeof v==='number'?(fixo.includes(a)||(topo&&a==='h')?v:v*k):v&&typeof v==='object'?r(v):v; return n; }; return r(F,true); }
   function apagada(img){ if(img._tom) return img._tom; let r='normal'; try{ const c=ctxDe(tela(40,40)); caber(c,img,20,20,40,40,false); const p=c.getImageData(0,0,40,40).data; let n=0,l=0,vazio=0; for(let i=0;i<p.length;i+=4){ if(p[i+3]<120){ vazio++; continue; } n++; l+=.3*p[i]+.59*p[i+1]+.11*p[i+2]; } const b=limites(img), area=Math.min(b.w/b.h,b.h/b.w)*1600; if(n>area*.96) r='cheia'; else if(l/n<92) r='escura'; }catch(e){} return img._tom=r; } // cheia: sem transparência, entra num cartão; escura: ganha um fio claro
   function patrocinadores(ctx,W,H,c,k){ if(!temFaixa(c)) return; const h=alturaFaixa(H), y=H-h, ls=c.patroc.slice(0,8), n=ls.length, mg=W*.05, vao=W*.028, meio=y+h*.53; ctx.save(); ctx.fillStyle='rgba(5,6,9,.90)'; ctx.fillRect(0,y,W,h); const g=ctx.createLinearGradient(0,0,W,0); g.addColorStop(0,cor(k,0)); g.addColorStop(.5,k); g.addColorStop(1,cor(k,0)); ctx.shadowColor=k; ctx.shadowBlur=14; ctx.fillStyle=g; ctx.fillRect(0,y-1.5,W,3); ctx.restore();
