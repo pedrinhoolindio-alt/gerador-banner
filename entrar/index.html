@@ -126,7 +126,7 @@ a.vazio{display:inline-flex;align-items:center;color:inherit;text-decoration:non
 #listaClientes{list-style:none;padding:0}#listaClientes li{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.7em 1em;padding:.9em 0;border-top:1px solid rgba(255,255,255,.13)}.quem{flex:1 1 15em;overflow-wrap:anywhere}.quem b,.quem span,.quem small{display:block}.quem span{color:#c3ced9}.quem small{font-size:.88em;color:#dbe3ea;margin-top:.15em}.quem i{display:inline-block;width:.6em;height:.6em;border-radius:50%;margin-right:.45em;background:#ffb21f}.quem i.sim{background:#3ddc84}.quem i.nao{background:#ff7d74}
 #vazioClientes{color:#c3ced9}button:disabled{opacity:.55;cursor:default}
 #nota{position:relative;margin-top:.8em;color:#c3ced9;font-size:.92em;text-wrap:balance;text-shadow:0 1px 6px #000}.pe #nota{text-align:center}.digitando.pe #nota{display:none}
-#tituloDia{outline:0}[data-tela=voo] .miolo .logo{visibility:hidden}
+#tituloDia{outline:0}[data-tela=voo]:not(.pe) .miolo .logo{visibility:hidden}
 [data-tela=campo] #entrada,[data-tela=campo] #cena{visibility:hidden}[data-tela=entrada] #chegada{visibility:hidden}[data-tela=campo] #campo,[data-tela=voo] #campo{visibility:visible}
 @media (prefers-reduced-motion:reduce){.fio::before,#ingresso,.lampada,#penumbra{animation:none}*{transition-duration:.01s!important}}
 .parado .fio::before,.parado #ingresso{animation:none}
