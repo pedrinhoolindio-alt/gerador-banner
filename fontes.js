@@ -39,7 +39,7 @@ const Fontes = (() => {
     if(rs.every(r=>r.status==='rejected')) throw new Error('sem resposta');
     return rs.flatMap(r=>r.status==='fulfilled'?r.value:[]);
   }
-  async function times(slug){ const j=await json(`${ESPN}${slug}/teams`); const l=j.sports[0].leagues[0]; return l.teams.map(t=>lerTime(t.team,slug)); }
+  async function times(slug){ let j,erro; for(const u of [`${ESPN}${slug}/teams`,`${ESPN}${slug}/teams?limit=100`,`${ESPN.replace('//site.api.','//site.web.api.')}${slug}/teams`]) try{ j=await json(u); break; }catch(e){ erro=e; } if(!j) throw erro; const l=j.sports[0].leagues[0]; return l.teams.map(t=>lerTime(t.team,slug)); }
   async function logoLiga(slug){ try{ const j=await json(`${ESPN}${slug}/scoreboard`); const ls=(j.leagues[0].logos)||[]; return (ls.find(l=>(l.rel||[]).includes('dark'))||ls[0]||{}).href||''; }catch(e){ return ''; } }
 
   // Destaques: quem mais fez gols na temporada, segundo a ESPN
