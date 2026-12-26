@@ -29,9 +29,10 @@ const Fontes = (() => {
     if(PRONTO) return PRONTO.jogos;
     const a=iso.replace(/-/g,''), ant=dia(new Date(iso+'T12:00:00Z').getTime()-864e5).replace(/-/g,'');
     const rs=await Promise.allSettled(LIGAS.map(async([slug,nome])=>{
-      const j=await json(`${ESPN}${slug}/scoreboard?dates=${ant}-${a}`), lg=(j.leagues&&j.leagues[0])||{}, ls=lg.logos||[];
+      // A ESPN só aceita um dia por busca, e o dia dela vira às 5h daqui: jogo de madrugada nas Américas vem no dia anterior
+      const [j,j0]=await Promise.all([json(`${ESPN}${slug}/scoreboard?dates=${a}`), /^(usa|fifa|conmebol|arg)/.test(slug)?json(`${ESPN}${slug}/scoreboard?dates=${ant}`).catch(()=>({})):{}]), lg=(j.leagues&&j.leagues[0])||{}, ls=lg.logos||[];
       const logo=(ls.find(l=>(l.rel||[]).includes('dark'))||ls[0]||{}).href||'';
-      return (j.events||[]).filter(e=>dia(new Date(e.date))===iso).map(e=>{ const c=e.competitions[0].competitors, h=c.find(x=>x.homeAway==='home'), v=c.find(x=>x.homeAway==='away');
+      return [...(j0.events||[]),...(j.events||[])].filter(e=>dia(new Date(e.date))===iso).map(e=>{ const c=e.competitions[0].competitors, h=c.find(x=>x.homeAway==='home'), v=c.find(x=>x.homeAway==='away');
         return { id:e.id, liga:slug, comp:nome, compLogo:logo, data:e.date, local:lugar(e.competitions[0].venue), casa:{...lerTime(h.team,slug),lideres:lider(h)}, fora:{...lerTime(v.team,slug),lideres:lider(v)} }; });
     }));
     if(rs.every(r=>r.status==='rejected')) throw new Error('sem resposta');
