@@ -1,0 +1,92 @@
+# Trilha da Chegada, feita só com contas (nenhuma gravação, nenhuma música). Uma trilha para cada combinação de cortes e taça.
+# Uso: python3 ferramentas/sons.py pasta_de_saida  (precisa de numpy e ffmpeg). Os tempos são os mesmos de tempos() em chegada.js.
+import sys, os, subprocess, wave, numpy as np
+SR=48000; DUR=6.0; N=int(SR*DUR); saida=sys.argv[1]; os.makedirs(saida,exist_ok=True); VOO=.26; CORTES=[.21,.23,.17]
+def tempos(e,d,tc):
+    s=sum(CORTES); E=s if e else .10; D=E+VOO+.26+(s if d else 0); corte=D+VOO+(.66 if tc else .34)
+    return dict(iE=0,E=E,iD=E+VOO+.26,D=D,taca=D+VOO+.14,corte=corte,vs=corte+.12,pE=corte+.24,pD=corte+.34,data=corte+.54,comp=corte+.60)
+rng=np.random.default_rng(26)
+def filtro(x,f0,f1,ordem=2):  # passa-faixa suave, por FFT
+    X=np.fft.rfft(x); f=np.fft.rfftfreq(len(x),1/SR)+1e-9; X*=1/np.sqrt(1+(f0/f)**(2*ordem))/np.sqrt(1+(f/f1)**(2*ordem)); return np.fft.irfft(X,len(x))
+def ruido(n): return rng.standard_normal(n)
+def tempo(s): return np.arange(int(s*SR))/SR
+def norm(x): return x/(np.abs(x).max()+1e-9)
+def por(mix,x,t0,g=1.0,pan=0.0):  # x mono ou estéreo; pan -1 a 1, número ou curva
+    i=int(round(t0*SR)); 
+    if x.ndim==1:
+        p=(np.asarray(pan)*np.ones(len(x))+1)*np.pi/4; x=np.stack([x*np.cos(p),x*np.sin(p)])*1.18
+    a=max(0,-i); n=min(x.shape[1]-a,N-max(0,i))
+    if n>0: mix[:,max(0,i):max(0,i)+n]+=g*x[:,a:a+n]
+def sala(x,seg=1.6,claro=5200,semente=1):  # eco de estádio
+    r=np.random.default_rng(semente); n=int(seg*SR); t=np.arange(n)/SR; L=[]
+    for c in range(2):
+        h=filtro(r.standard_normal(n),180,claro,1)*np.exp(-t*4.2/seg); h[:int(.018*SR)]*=.2; m=len(x)+n; f=1<<int(np.ceil(np.log2(m))); L.append(np.fft.irfft(np.fft.rfft(x,f)*np.fft.rfft(h,f),f)[:m]/np.sqrt((h**2).sum()))
+    return np.stack(L)
+# ---- torcida: centenas de vozes soltas em "ô", "ê" e "á", com altura e tempo diferentes, mais o rumor do estádio
+VOG=[[(430,90,1),(830,110,.55),(2500,200,.10)],[(560,100,1),(1750,160,.42),(2550,220,.16)],[(740,120,1),(1220,140,.7),(2600,240,.16)]]
+def voz(seg,f0,v):
+    t=tempo(seg); vib=1+.012*np.sin(2*np.pi*(4.5+rng.random()*2)*t+rng.random()*6); curva=1+.10*np.sin(np.pi*np.minimum(1,t/seg))-.06*(t/seg); fase=2*np.pi*np.cumsum(f0*vib*curva)/SR; x=np.zeros(len(t))
+    for h in range(1,int(3400/f0)):
+        f=h*f0; g=sum(a/(1+((f-c)/b)**2) for c,b,a in VOG[v])/h**.35
+        if g>.004: x+=g*np.sin(h*fase+rng.random()*6)
+    x+=.35*filtro(ruido(len(t)),500,2600)*np.abs(x).mean(); sobe=min(.25,seg*.3); return x*np.clip(t/sobe,0,1)*np.clip((seg-t)/(seg*.45),0,1)
+def torcida():
+    tot=N+SR; b=np.zeros((2,tot))
+    for k in range(420):
+        seg=.6+rng.random()*1.5; x=voz(seg,(95+rng.random()*110) if rng.random()<.72 else (190+rng.random()*130),rng.integers(3)); i=int(rng.random()*(tot-len(x))); p=rng.random()*np.pi/2; g=.25+rng.random()**2; b[0,i:i+len(x)]+=g*np.cos(p)*x; b[1,i:i+len(x)]+=g*np.sin(p)*x
+    out=np.zeros((2,N))
+    for c in range(2):
+        e=sala(b[c],2.2,3600,5+c); out+=(.45*np.stack([b[c]*(c==0),b[c]*(c==1)])[:,:N]+.95*e[:,:N]*np.array([[1.0 if c==0 else .5],[1.0 if c==1 else .5]]))
+    out/=np.sqrt((out**2).mean())
+    for c in range(2): r=filtro(ruido(N),110,900,1); r/=np.sqrt((r**2).mean()); out[c]+=.55*r
+    return out/np.sqrt((out**2).mean())
+# ---- efeitos
+def vush(seg,f_de,f_ate,pico=.62,larg=.55):  # ar passando rápido
+    n=int(seg*SR); t=np.arange(n)/n; x=ruido(n); y=np.zeros(n); passos=24; b=n//passos
+    for k in range(passos+1):  # faixas que andam, somadas com janelas sobrepostas
+        c=k/passos; f=f_de*(f_ate/f_de)**c; w=np.clip(1-np.abs(t*passos-k),0,1); y+=filtro(x,f*(1-larg),f*(1+larg),2)*w
+    env=np.where(t<pico,(t/pico)**2.4,np.exp(-(t-pico)*7.5)); return norm(y*env)
+def grave(seg,f0,f1,queda=7): t=tempo(seg); f=f1+(f0-f1)*np.exp(-t*16); return np.sin(2*np.pi*np.cumsum(f)/SR)*np.exp(-t*queda)*np.clip(t/.002,0,1)
+def pancada(seg=1.4,forca=1.0):
+    t=tempo(seg); x=grave(seg,150,42,4.6); x=np.tanh(2.0*x)*.9; est=filtro(ruido(len(t)),90,2400)*np.exp(-t*24); cl=filtro(ruido(len(t)),1800,9000)*np.exp(-t*90); return norm(x+.5*norm(est)+.30*norm(cl))*forca
+def metal(seg,fs,queda): t=tempo(seg); return norm(sum(a*np.sin(2*np.pi*f*t+i)*np.exp(-t*queda*(1+i*.22)) for i,(f,a) in enumerate(fs)))*np.clip(t/.003,0,1)
+def estalo():  # descarga elétrica: estouro seco, crepitar e zumbido que some
+    seg=1.05; t=tempo(seg); n=len(t); x=filtro(ruido(n),900,12000,1)*np.exp(-t*34)*1.5; cre=np.zeros(n)
+    for _ in range(95):
+        i=int(rng.random()**2.0*(n-900)); m=int(60+rng.random()*700); cre[i:i+m]+=(ruido(m)*np.exp(-np.arange(m)/(m*.18)))*(.2+rng.random())*np.exp(-i/SR*3.4)
+    zum=sum(np.sign(np.sin(2*np.pi*f*t))/k for k,f in enumerate((100,200,302),1)); zum=filtro(zum*(.6+.4*np.sign(np.sin(2*np.pi*31*t))),300,5200,1)*np.exp(-t*5.5); return norm(norm(x)+.62*norm(filtro(cre,1400,11000,1))+.24*norm(zum))
+def corte_de_camera(): t=tempo(.16); return norm(filtro(ruido(len(t)),700,5200)*np.exp(-t*46)+.55*grave(.16,190,85,26))
+def brilho(): return metal(2.2,[(1318.5,.7),(1975.5,.5),(2637,.6),(3322,.35),(3951,.3),(5274,.2),(6645,.10)],2.6)
+def subida(seg): n=int(seg*SR); t=np.arange(n)/n; return norm(vush(seg,350,5200,.96,.4)*t**1.4)
+T_=torcida(); SECOS={}
+def seco(k,f):
+    if k not in SECOS: SECOS[k]=f()
+    return SECOS[k]
+def trilha(e,d,tc):
+    T=tempos(e,d,tc); fx=np.zeros((2,N)); eco=np.zeros(N); m=np.arange(N)/SR; pousaE=T['E']+VOO-.085; pousaD=T['D']+VOO-.085
+    def som(nome,f,t0,g,pan=0.0,molha=.25):
+        x=seco(nome,f); por(fx,x,t0,g,pan); i=max(0,int(t0*SR)); n=min(len(x),N-i); eco[i:i+n]+=g*molha*x[:n]
+    for on,ini,lado in ((e,T['iE'],-1),(d,T['iD'],1)):
+        if on:
+            a=ini
+            for k,s in enumerate(CORTES): som('camera',corte_de_camera,a,.42+.08*k,lado*(.35-.3*k),.25); som('ar%d'%k,lambda s=s:vush(s+.10,900,2600,.35),a,.26,lado*(-.4+.4*k),.15); a+=s
+    for P,pouso,lado in ((T['E'],pousaE,-1),(T['D'],pousaD,1)):  # vush de um lado para o outro e o peso da chegada
+        v=seco('vush',lambda:vush(.62,320,3400,.60,.6)); ini=pouso-.62*.60; por(fx,v,ini,.80,lado*np.linspace(1,.15,len(v))); i=int(max(0,ini)*SR); a=max(0,int(-ini*SR)); q=v[a:]; q=q[:N-i]; eco[i:i+len(q)]+=.20*q; som('peso',lambda:pancada(.8),pouso,.66,lado*.28,.30)
+    if tc: sb=seco('subidaT',lambda:subida(.42)); som('subidaT',lambda:sb,T['taca']-.42,.30,0,.3); som('brilho',brilho,T['taca'],.34,0,.6); som('gongo',lambda:norm(grave(1.3,110,65,3.2)+.4*metal(1.3,[(196,1),(294,.7),(392,.5),(587,.35)],3.4)),T['taca'],.42,0,.4)
+    som('subidaC',lambda:subida(.34),T['corte']-.34,.34,0,.2); som('estalo',estalo,T['corte'],.84,0,.40)
+    som('vs',lambda:pancada(1.7),T['vs']+.13,1.0,0,.5); som('vsm',lambda:metal(1.1,[(174.6,1),(261,.6),(415,.5),(523,.35),(830,.25)],6),T['vs']+.13,.22,0,.5)
+    for k,(q,l) in enumerate(((T['pE'],-1),(T['pD'],1))): v=seco('placa',lambda:vush(.34,700,4200,.6,.5)); por(fx,v,q,.34,l*np.linspace(1,0,len(v))); som('peso2',lambda:pancada(.35),q+.21,.26,l*.3,.2)
+    som('camera',corte_de_camera,T['data']+.05,.22,0,.3); som('camera',corte_de_camera,T['comp']+.10,.24,0,.3)
+    fx+=1.0*sala(eco,1.8,6000,3)[:,:N]
+    # a torcida cresce em cada chegada e explode no VS
+    env=.15+.10*np.clip(m/pousaD,0,1); 
+    for q,g,k in ((pousaE,.10,1.6),(pousaD,.12,1.6),(T['taca'] if tc else 9,.16,1.1),(T['vs']+.13,.34,.55)): dt=m-q; env=env+np.where(dt>0,g*(1-np.exp(-np.clip(dt,0,9)*9))*np.exp(-np.clip(dt,0,9)*k),0)
+    baixa=np.ones(N)
+    for q in (pousaE,pousaD,T['vs']+.13): dt=m-q; baixa*=1-np.where(dt>0,.45*np.exp(-np.clip(dt,0,9)*9),0)  # abre espaço para a pancada
+    x=.62*fx+T_*env*baixa*.62; x*=np.clip(m/.012,0,1)*np.clip((DUR-m)/.55,0,1)**1.3
+    x=np.tanh(x*1.05)/np.tanh(1.05); return x*.80/np.abs(x).max(),T
+if __name__=='__main__':
+    for e in (0,1):
+        for d in (0,1):
+            for tc in (0,1):
+                x,T=trilha(e,d,tc); nome=f'chegada-{e}{d}{tc}'; w=wave.open(f'{saida}/{nome}.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(x.T,-1,1)*32767).astype('<i2').tobytes()); w.close(); print(nome,{k:round(v,2) for k,v in T.items()})
