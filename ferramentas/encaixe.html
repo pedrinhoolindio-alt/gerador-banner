@@ -6,7 +6,7 @@
 // Caixa verde: rosto achado sozinho. Caixa azul: marcado à mão. Réguas de 10% nas bordas. ?c=colunas&de=0&n=60&so=nome,nome&t=f
 const q=new URLSearchParams(location.search), so=(q.get('so')||'').split(',').filter(Boolean), t=q.get('t');
 document.documentElement.style.setProperty('--c',q.get('c')||10);
-let l=Object.entries(FOTOS_CORPO).flatMap(([k,v])=>v.map(x=>[k,...x])); if(so.length) l=l.filter(x=>so.includes(x[2])); if(t) l=l.filter(x=>(x[3]||'').includes(t)); l=l.slice(+q.get('de')||0).slice(0,+q.get('n')||60);
+let l=Object.entries(FOTOS_CORPO).flatMap(([k,v])=>v.map(x=>[k,...x])); if(so.length) l=l.filter(x=>so.includes(x[1])); if(t) l=l.filter(x=>(x[3]||'').includes(t)); l=l.slice(+q.get('de')||0).slice(0,+q.get('n')||60);
 const nos=l.map(([k,n,a,tp])=>{ const f=document.createElement('figure'),c=document.createElement('canvas'),p=document.createElement('figcaption'); c.width=400;c.height=300; p.textContent=`${k.slice(0,4)} ${n} ${tp||''}`; f.append(c,p); g.append(f); return c; });
 (async()=>{ let i=0; await Promise.all([1,2,3,4,5,6].map(async()=>{ while(i<l.length){ const n=i++, [k,nome,a,tp,r]=l[n], c=nos[n], im=await Fontes.imagem(SITES.corpo+a+'.png'); if(!im){ c.nextSibling.textContent+=' NÃO ABRIU'; continue; }
   const w=im.naturalWidth,h=im.naturalHeight,s=400/w; c.height=Math.min(h*s,300); const x=c.getContext('2d'); x.drawImage(im,0,0,400,h*s); if(r) Banner.marcarRosto(im,r); const m=Banner.medir(im);
