@@ -168,4 +168,4 @@ body:not(.chegou) #inicio{visibility:hidden}.indo #inicio{overflow:hidden}
 [data-sec=inicio] #fila,[data-sec=inicio] #secoes{visibility:hidden;pointer-events:none}[data-sec=inicio] #sombra{opacity:0}#sombra{transition:opacity .3s}
 [data-sec=inicio] #topo{pointer-events:none;background:linear-gradient(rgba(2,5,11,.82),rgba(2,5,11,0))}
 #topo{justify-content:flex-start}#conta{display:flex;gap:8px;margin-left:auto;pointer-events:none}#sair,#painelDono{min-height:44px;padding:0 1.2em;border:1px solid rgba(214,230,250,.28);border-radius:99px;background:rgba(4,9,18,.66);font-weight:600;pointer-events:auto}#conta [hidden],body:not([data-sec=inicio]) #sair{display:none}
-.pe #conta{position:absolute;right:var(--m);top:10px}
+.pe #conta{position:absolute;right:var(--m);top:10px}.pe:not([data-sec=inicio]) #conta{top:4px}.pe:not([data-sec=inicio]) #painelDono{min-height:28px;font-size:.88em;position:relative}.pe:not([data-sec=inicio]) #painelDono::before{content:'';position:absolute;inset:-4px -14px -3px}
