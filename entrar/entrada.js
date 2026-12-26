@@ -67,7 +67,7 @@
   // profundidade ao mexer o mouse, só no computador; ao entrar, o túnel volta ao lugar exato para o vídeo assumir sem salto
   let centrar=()=>{};
   if(matchMedia('(hover:hover) and (pointer:fine)').matches){ let x=0,y=0,ax=0,ay=0,vivo=0; const anda=()=>{ ax+=(x-ax)*.08; ay+=(y-ay)*.08; $('jogadores').style.translate=`${px(ax*-5)}px ${px(ay*-2)}px`; $('boca').style.translate=`${px(ax*-13)}px ${px(ay*-6)}px`; vivo=Math.abs(x-ax)+Math.abs(y-ay)>.004&&B.dataset.tela==='entrada'?requestAnimationFrame(anda):0; };
-    $('boca').style.cssText+=';transition:scale .7s ease'; const abre=()=>$('boca').style.scale='1.022'; abre(); centrar=()=>{ x=y=0; $('boca').style.scale='1'; vivo||=requestAnimationFrame(anda); }; addEventListener('pointermove',e=>{ if(calmo()||B.dataset.tela!=='entrada'||B.dataset.fase) return; abre(); x=e.clientX/innerWidth*2-1; y=e.clientY/innerHeight*2-1; vivo||=requestAnimationFrame(anda); },{passive:true}); }
+    const lentes=(b,p)=>{ $('boca').style.scale=b; $('placa').style.scale=p; }; ['boca','placa'].forEach(i=>$(i).style.transition='scale .7s ease'); const abre=()=>lentes('1.022','1.045'); abre(); centrar=()=>{ x=y=0; lentes('1','1'); vivo||=requestAnimationFrame(anda); }; addEventListener('pointermove',e=>{ if(calmo()||B.dataset.tela!=='entrada'||B.dataset.fase) return; abre(); x=e.clientX/innerWidth*2-1; y=e.clientY/innerHeight*2-1; vivo||=requestAnimationFrame(anda); },{passive:true}); }
 
   // ---------- estados ----------
   const recado=(id,t,dica)=>{ const r=$(id); r.textContent=t; r.classList.toggle('dica',!!dica); };
