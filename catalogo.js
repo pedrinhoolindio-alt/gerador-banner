@@ -8,7 +8,7 @@ const Catalogo=(()=>{
   const ligado=()=>!!SITES.filmes;
   // imagem guardada no servidor da lista passa pelo intermediário; as outras vêm no tamanho certo pela ponte
   const imagem=(u,w)=>!u?null:u.startsWith('lista:')?base()+'imagem?c='+encodeURIComponent(u.slice(6)):`https://wsrv.nl/?output=jpg&q=88&we&w=${w}&url=${encodeURIComponent(u.replace(/^https?:\/\//,m=>m==='https://'?'ssl:':''))}`;
-  function pegar(rota){ if(!vistos.has(rota)) vistos.set(rota,fetch(base()+rota).then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }).then(j=>j.itens).catch(e=>{ vistos.delete(rota); throw e; })); return vistos.get(rota); }
+  function pegar(rota){ if(!vistos.has(rota)) vistos.set(rota,fetch(base()+rota).then(async r=>{ if(!r.ok){ try{ cat.por=(await r.json()).por||'erro '+r.status; }catch(e){ cat.por='erro '+r.status; } throw new Error(r.status); } return r.json(); }).then(j=>j.itens).catch(e=>{ vistos.delete(rota); throw e; })); return vistos.get(rota); }
   const virgula=n=>n?n.toFixed(1).replace('.',','):'', tempo=m=>m?(m>=60?`${m/60|0}h${String(m%60).padStart(2,'0')}`:`${m} min`):'';
   function item(r){ const id=`f_${r.tipo}_${r.id}`; if(prontos.has(id)) return prontos.get(id); const serie=r.tipo==='serie', f={id:r.id,real:true,titulo:r.titulo,tipo:serie?'Série':'Filme',genero:r.genero||'',ano:r.ano||'',dur:'',sinopse:'',nota:virgula(r.nota),cartaz:imagem(r.cartaz,780),cartazMini:imagem(r.cartaz,185),fundo:null,limpo:null};
     const it={id,v:0,tipo:'filme',f,nome:f.titulo,comp:f.tipo,sin:'',d:{f,nomes:NOME_PADRAO,cor:null,modelo:f.cartaz?'cartaz':'arte'}};
@@ -28,6 +28,6 @@ const Catalogo=(()=>{
   async function procurar(q,valendo,avisar){ const alvo=sem(q), fila=[...categorias], achados=[]; let falhas=0; cat.andando=true;
     const um=async()=>{ while(fila.length&&valendo()&&achados.length<60){ const c=fila.shift(); let l=[]; try{ l=await abrir(c); }catch(e){ falhas++; } if(!valendo()) return; const novos=l.filter(r=>sem(r.titulo).includes(alvo)); if(novos.length){ achados.push(...novos); const antes=cat.itens.length; cat.itens=juntar([achados],24); cat.estado='pronto'; if(cat.itens.length!==antes) avisar(); } } };
     await Promise.all([um(),um(),um(),um()]); if(!valendo()) return; cat.andando=false; if(!cat.itens.length) cat.estado=falhas&&falhas===categorias.length?'erro':'vazio'; avisar(); }
-  const texto=()=>({buscando:'Buscando os títulos',erro:'Não consegui abrir o catálogo agora. Toque de novo em uma opção.',vazio:cat.busca?`Nada encontrado para “${cat.busca}”.`:'Nada por aqui agora. Tente outra opção.'}[cat.estado]||(cat.busca?`Resultado para “${cat.busca}”. ${cat.andando?'Procurando mais.':'Toque em um título e o banner sai pronto.'}`:'Toque em um título e o banner sai pronto.'));
+  const texto=()=>({buscando:'Buscando os títulos',erro:`Não consegui abrir o catálogo agora${cat.por?` (${cat.por})`:''}. Toque de novo em uma opção.`,vazio:cat.busca?`Nada encontrado para “${cat.busca}”.`:'Nada por aqui agora. Tente outra opção.'}[cat.estado]||(cat.busca?`Resultado para “${cat.busca}”. ${cat.andando?'Procurando mais.':'Toque em um título e o banner sai pronto.'}`:'Toque em um título e o banner sai pronto.'));
   return {ligado,cat,buscar,texto,filtros:()=>['Novidades',...GENEROS.filter(g=>!categorias.length||categorias.some(c=>g[1].test(c.nome))).map(g=>g[0])]};
 })();

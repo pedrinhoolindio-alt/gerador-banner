@@ -32,6 +32,6 @@ export default {
       let p = andando.get(chave); if (!p) { p = buscar().then(itens => JSON.stringify({ itens })).finally(() => andando.delete(chave)); andando.set(chave, p); }
       const corpo = guardar(await p); if (guardado) { const g = guardado.put(ficha, new Response(corpo, { headers: { 'Cache-Control': `public, max-age=${vale}` } })).catch(() => 0); ctx && ctx.waitUntil ? ctx.waitUntil(g) : await g; } return corpo; }
     const chave = partes.join('/'), antiga = memoria.get(chave);
-    try { return resposta(await guardada(chave, vale, buscar), 200, vale); } catch (e) { return antiga ? resposta(antiga.corpo, 200, 60) : resposta({ erro: 'catalogo' }, 502); }
+    try { return resposta(await guardada(chave, vale, buscar), 200, vale); } catch (e) { return antiga ? resposta(antiga.corpo, 200, 60) : resposta({ erro: 'catalogo', por: [lista.motivo.ultimo, lista.motivo.porta].filter(Boolean).join(', ') }, 502); } // só o motivo, sem endereço
   }
 };
