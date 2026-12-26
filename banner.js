@@ -202,14 +202,16 @@ const Banner = (() => {
     jogador(ctx,F,d.casa,'E'); jogador(ctx,F,d.fora,'D'); frente(ctx,F,d); Banner.aplicarEfeito(ctx,F,d);
     if(d.compLogo) caber(ctx,d.compLogo,W/2,F.comp.y+F.comp.h/2,W*.24,F.comp.h);
     else if(d.comp){ const p=quebrar(d.comp.toUpperCase()), s=Math.round(F.comp.h*.235); p.forEach((t,i)=>linha(ctx,t,W/2,F.comp.y+F.comp.h*.45+(i-(p.length-1)/2)*s*1.05,{peso:800,s,esp:-.02,max:W*.5})); }
-    [['casa',-1],['fora',1]].forEach(([k,s])=>{ if(d[k].escudo) caber(ctx,d[k].escudo,W/2+s*F.escudo.dx,F.escudo.y,F.escudo.h*1.04,F.escudo.h); });
-    linha(ctx,d.quando||'',W/2,F.data.y,{peso:500,s:F.data.s,esp:.015,max:W*.8,fill:'#d9dad9'});
+    const outro=d.nomes>0, k0=outro?.74:1, h0=F.escudo.h*k0, y0=F.escudo.y-F.escudo.h/2; // com outro estilo de nome, o escudo diminui e abre espaço
+    [['casa',-1],['fora',1]].forEach(([k,s])=>{ if(d[k].escudo) caber(ctx,d[k].escudo,W/2+s*F.escudo.dx*(outro?.86:1),y0+h0/2,h0*1.04,h0); });
+    if(outro) Banner.nomes(ctx,F,d,y0+h0+F.escudo.h*.07,F.cliente.y-F.cliente.h*.80);
+    else {     linha(ctx,d.quando||'',W/2,F.data.y,{peso:500,s:F.data.s,esp:.015,max:W*.8,fill:'#d9dad9'});
     const n1=(d.casa.nome||'').toUpperCase(), n2=(d.fora.nome||'').toUpperCase(); let s=F.nomeS;
     for(;s>30;s--){ fonte(ctx,900,s); if(Math.max(larguraTexto(ctx,n1,-s*.035),larguraTexto(ctx,'X '+n2,-s*.035))<=W*.86) break; }
     linha(ctx,n1,W/2,F.nome1,{peso:900,s,esp:-.035,max:W});
     fonte(ctx,900,s); const e=-s*.035, tot=larguraTexto(ctx,'X '+n2,e), x0=W/2-tot/2, y2=F.nome1+Math.max(F.entre*s/F.nomeS,s*.86), pre=larguraTexto(ctx,'X ',e)+e;
     ctx.fillStyle=dest; ctx.fillText('X',x0,y2+s*.343); ctx.fillStyle='#f3f3f1'; escrever(ctx,n2,x0+pre,y2+s*.343,e);
-    const canais=(d.canais||[]).filter(Boolean); if(canais.length) linhaCanais(ctx,canais,F);
+    const canais=(d.canais||[]).filter(Boolean); if(canais.length) linhaCanais(ctx,canais,F); }
     const g=ctx.createRadialGradient(W/2,H*.48,Math.min(W,H)*.45,W/2,H*.5,Math.max(W,H)*.72); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.42)'); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
     granulado(ctx,W,H); espacoCliente(ctx,F,d.cliente||{}); return cv; // a marca do cliente fica por cima, com a cor exata
   }

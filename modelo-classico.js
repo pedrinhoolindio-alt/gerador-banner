@@ -38,7 +38,8 @@
     ctx.globalCompositeOperation='screen'; ctx.globalAlpha=.62; ctx.drawImage(fumaca(W,H,E,D,true),0,0); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
     faiscas(ctx,W,H,E,D,F.cabeca.topo+F.cabeca.alt*1.5,F.data.y);
     if(d.compLogo) U.caber(ctx,d.compLogo,W/2,F.comp.y+F.comp.h/2,W*.24,F.comp.h); else if(d.comp){ const p=U.quebrar(d.comp.toUpperCase()),s=Math.round(F.comp.h*.25); p.forEach((t,i)=>U.linha(ctx,t,W/2,F.comp.y+F.comp.h*.45+(i-(p.length-1)/2)*s*1.05,{peso:800,s,esp:-.02,max:W*.5})); }
-    placa(ctx,F,d); dataHora(ctx,F,d); const c=(d.canais||[]).filter(Boolean); if(c.length) U.linhaCanais(ctx,c,F);
+    if(d.nomes>0){ const {y,h,x,esc}=F.placa, y0=y-h*.66; [['casa',-1],['fora',1]].forEach(([k,s])=>{ if(d[k].escudo) U.caber(ctx,d[k].escudo,W/2+s*(W/2-x-esc*.47),y0-esc*.56,esc,esc); }); Banner.nomes(ctx,F,d,y0,F.cliente.y-F.cliente.h*.80); }
+    else { placa(ctx,F,d); dataHora(ctx,F,d); const c=(d.canais||[]).filter(Boolean); if(c.length) U.linhaCanais(ctx,c,F); }
     const v=ctx.createRadialGradient(W/2,H*.46,Math.min(W,H)*.5,W/2,H*.5,Math.max(W,H)*.74); v.addColorStop(0,'rgba(0,0,0,0)'); v.addColorStop(1,'rgba(0,0,0,.45)'); ctx.fillStyle=v; ctx.fillRect(0,0,W,H);
     U.granulado(ctx,W,H); U.espacoCliente(ctx,F,d.cliente||{}); return cv;
   }

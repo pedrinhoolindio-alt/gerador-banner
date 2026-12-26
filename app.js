@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id), ler=(k,p)=>{ try{ return JSON.parse(loc
 let d=null, atual=null, formato='story', vez=0, estadio=null, fontesOk=null, cards=[];
 const el=(t,p={},...f)=>{ const e=Object.assign(document.createElement(t),p); e.append(...f); return e; };
 
-function preparar(){ fontesOk=fontesOk||Promise.all(['900 expanded 60px Archivo','600 expanded 40px Archivo','500 expanded 40px Archivo','700 40px Archivo'].map(f=>document.fonts.load(f,'AÇ7').catch(()=>0)));
+function preparar(){ fontesOk=fontesOk||Promise.all(['900 expanded 60px Archivo','600 expanded 40px Archivo','500 expanded 40px Archivo','700 40px Archivo',...Banner.LETRAS].map(f=>document.fonts.load(f,'AÇ7').catch(()=>0)));
   estadio=estadio||Fontes.imagem((window.PRONTO||{}).estadio||SITES.estadio);
   return Promise.all([fontesOk,estadio]); }
 SITES.efeitos.forEach(o=>Banner.novoEfeito(o.nome,null,o));
@@ -32,7 +32,7 @@ function novoCard(j){
   const c={jogo:j,d:null,pronto:false}; c.img=el('img',{alt:`${j.casa.nome} x ${j.fora.nome}`}); vaga(c); c.st=el('p',{className:'st',textContent:'Na fila'});
   const b=(t,f,cl='')=>{ const x=el('button',{textContent:t,disabled:true,className:cl}); x.onclick=f; return x; };
   const av=t=>{ if(t) c.st.textContent=t; else situacao(c); };
-  c.bts=[b('Outro fundo',async()=>{ await porFundo(c.d,c.d.fundo+1); mostrar(c); }),b('Outro modelo',()=>{ trocarModelo(c.d); mostrar(c); }),b('Outro efeito',async()=>{ await porEfeito(c.d,c.d.efeito+1); mostrar(c); }),b('Baixar',()=>baixar(c.d,[formato],av),'cheio'),b('Os 3 formatos',()=>baixar(c.d,Object.keys(Banner.FORMATOS),av)),b('Ajustar',()=>abrirAjuste(c))];
+  c.bts=[b('Outro fundo',async()=>{ await porFundo(c.d,c.d.fundo+1); mostrar(c); }),b('Outro modelo',()=>{ trocarModelo(c.d); mostrar(c); }),b('Outro efeito',async()=>{ await porEfeito(c.d,c.d.efeito+1); mostrar(c); }),b('Estilo do nome',()=>{ c.d.nomes=(c.d.nomes+1)%Banner.NOMES.length; mostrar(c); }),b('Baixar',()=>baixar(c.d,[formato],av),'cheio'),b('Os 3 formatos',()=>baixar(c.d,Object.keys(Banner.FORMATOS),av)),b('Ajustar',()=>abrirAjuste(c))];
   c.no=el('article',{className:'card'},el('h3',{textContent:j.comp}),c.img,c.st,el('div',{className:'fila'},...c.bts)); cards.push(c); return c;
 }
 const trocarModelo=e=>{ const l=Banner.modelosPara(e), i=l.findIndex(m=>m.id===e.modelo); e.modelo=l[(i+1)%l.length].id; return Banner.MODELOS.find(m=>m.id===e.modelo).nome; };
@@ -43,7 +43,7 @@ async function pintarCard(c){ Banner.desenhar(tmp,c.d,formato); const p=document
 async function montar(c,v){
   const j=c.jogo; c.st.textContent='Buscando as fotos';
   const lado=t=>({time:t,nome:t.nome,cor:t.cor,escudo:null,foto:null,jogador:'',opcoes:[],ajuste:{zoom:1,x:0,y:0}});
-  const n={casa:lado(j.casa),fora:lado(j.fora),comp:j.comp,compLogo:null,quando:Fontes.quando(j.data),local:j.local||'',canais:j.canais||(j.local?[j.local]:[]),canaisTexto:(j.canais||[]).join(', '),cliente,destaque:ler('cor','#d3121a'),fundo:0,efeito:0,modelo:'confronto'};
+  const n={casa:lado(j.casa),fora:lado(j.fora),comp:j.comp,compLogo:null,quando:Fontes.quando(j.data),local:j.local||'',canais:j.canais||(j.local?[j.local]:[]),canaisTexto:(j.canais||[]).join(', '),cliente,destaque:ler('cor','#d3121a'),fundo:0,efeito:0,nomes:NOME_PADRAO,modelo:'confronto'};
   coresDiferentes(n);
   const [[,est],e1,e2,cl]=await Promise.all([preparar(),Fontes.imagem(j.casa.escudo),Fontes.imagem(j.fora.escudo),Fontes.imagem(j.compLogo)]);
   Object.assign(n,{estadio:est,compLogo:cl}); n.casa.escudo=e1; n.fora.escudo=e2;
@@ -65,7 +65,8 @@ function coresDiferentes(d){ const n=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),1
 async function abrirAjuste(c){ atual=c; d=c.d; posicao=scrollY; $('telaJogos').hidden=true; $('telaBanner').hidden=false; scrollTo(0,0); $('aviso').textContent=''; preencher(); pintar();
   for(const k of ['casa','fora']) destaque(d[k],false).then(()=>{ if(atual===c){ opcoes(k); if(d[k].foto) repintar(); } }); }
 let posicao=0; $('voltar').onclick=()=>{ const c=atual; atual=null; mover(null); $('telaBanner').hidden=true; $('telaJogos').hidden=false; if(c){ mostrar(c); situacao(c); } scrollTo(0,posicao); };
-const listar=()=>{ [['fundo',Banner.FUNDOS],['efeito',Banner.EFEITOS.map(e=>e.nome)]].forEach(([k,l])=>{ $(k).replaceChildren(...l.map((t,i)=>el('option',{value:i,textContent:t}))); $(k).value=d[k]; }); };
+const listar=()=>{ [['fundo',Banner.FUNDOS],['efeito',Banner.EFEITOS.map(e=>e.nome)],['nomes',Banner.NOMES.map(e=>e.nome)]].forEach(([k,l])=>{ $(k).replaceChildren(...l.map((t,i)=>el('option',{value:i,textContent:t}))); $(k).value=d[k]; }); };
+$('nomes').onchange=()=>{ d.nomes=+$('nomes').value; pintar(); };
 $('efeito').onchange=async()=>{ await porEfeito(d,+$('efeito').value); pintar(); };
 $('meuEfeito').onchange=async()=>{ const f=$('meuEfeito').files[0]; if(!f) return; const i=await Fontes.imagem(URL.createObjectURL(f)); if(!i){ $('aviso').textContent='Essa imagem não abriu.'; return; } Banner.novoEfeito('Meu efeito',i); d.efeito=Banner.EFEITOS.findIndex(e=>e.nome==='Meu efeito'); listar(); $('aviso').textContent='Efeito aplicado.'; pintar(); };
 $('meuFundo').onchange=async()=>{ const f=$('meuFundo').files[0]; if(!f) return; const i=await Fontes.imagem(URL.createObjectURL(f)); if(!i){ $('aviso').textContent='Essa imagem não abriu.'; return; } d.fundo=Banner.novoFundo('Meu fundo',i); listar(); $('aviso').textContent='Fundo aplicado.'; pintar(); };
