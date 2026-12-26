@@ -1,12 +1,12 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>buscando</title>
 <style>body{margin:4px;font:700 10px/1.15 sans-serif;background:#222;color:#fff}#g{display:grid;grid-template-columns:repeat(var(--c,12),1fr);gap:4px}figure{margin:0;position:relative;background:#444;height:var(--h,104px);overflow:hidden}img{width:100%;height:100%;object-fit:cover;display:block}figcaption{position:absolute;inset:auto 0 0 0;background:#000b;padding:1px 3px}</style>
-<div id="g"></div><script>
+<div id="g" aria-hidden="true"></div><script>
 // Busca no Wikimedia Commons, só com licença aberta. ?b=termo|termo&n=12&lic=unrestricted (domínio público) ou attribution (com crédito)
-const q=new URLSearchParams(location.search), termos=(q.get('b')||'Maracanã stadium').split('|'), n=+q.get('n')||12, lic=(q.get('lic')||'attribution,unrestricted').split(','); window.ACHADOS=[];
+const q=new URLSearchParams(location.search), termos=(q.get('b')||'Maracanã stadium').split('|'), n=+q.get('n')||12, lic=(q.get('lic')||'attribution,unrestricted').split(','); window.ACHADOS=[]; const fila=[];
 for(const [k,p] of [['--c','c'],['--h','h']]) if(q.get(p)) document.documentElement.style.setProperty(k,q.get(p)+(p==='h'?'px':''));
 (async()=>{ let k=0; for(const t of termos) for(const l of lic){ const u='https://commons.wikimedia.org/w/api.php?'+new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:6,gsrlimit:n,gsrsearch:`${t} filetype:bitmap filew:>${q.get('w')||1400} haslicense:${l}`,prop:'imageinfo',iiprop:'url|size|extmetadata',iiurlwidth:330,iiextmetadatafilter:'LicenseShortName|Artist'});
   let r; try{ r=await (await fetch(u)).json(); }catch(e){ document.body.append('falhou '+t+' '+e.message); continue; }
   for(const p of Object.values((r.query||{}).pages||{}).sort((a,b)=>a.index-b.index)){ const i=p.imageinfo[0], m=i.extmetadata||{}, autor=((m.Artist||{}).value||'').replace(/<[^>]+>/g,'').trim().slice(0,60), o={n:++k,t,titulo:p.title.replace('File:',''),url:i.thumburl,orig:i.url,w:i.width,h:i.height,lic:(m.LicenseShortName||{}).value,autor}; ACHADOS.push(o);
-    const f=document.createElement('figure'), im=new Image, c=document.createElement('figcaption'); im.src=i.thumburl; c.textContent=`${k} ${o.titulo.slice(0,34)} · ${o.lic} · ${i.width}x${i.height}`; f.append(im,c); g.append(f); } }
-document.title='pronto '+k; })();
+    const f=document.createElement('figure'), im=new Image, c=document.createElement('figcaption'); fila.push([im,i.thumburl]); c.textContent=`${k} ${o.titulo.slice(0,22)} · ${(o.lic||'').replace('Public domain','DP')} ${i.width}x${i.height}`; f.append(im,c); g.append(f); } }
+document.title='carregando '+k; const um=(im,u)=>new Promise(r=>{ im.onload=()=>r(1); im.onerror=()=>r(0); im.src=u; }), dorme=t=>new Promise(r=>setTimeout(r,t)); await Promise.all([1,2,3,4].map(async()=>{ while(fila.length){ const [im,u]=fila.shift(); for(let v=0;v<4;v++){ if(await um(im,u)) break; await dorme(700*(v+1)); im.removeAttribute('src'); } } })); document.title='pronto '+k; const l=document.createElement('textarea'); l.id='lista'; l.style.cssText='width:100%;height:20px'; l.value=ACHADOS.filter(o=>!q.get('ver')||q.get('ver').split(',').includes(String(o.n))).map(o=>[o.n,o.titulo,o.lic,o.autor,o.w+'x'+o.h].join(' | ')).join('\n'); if(q.get('ver')) document.body.append(l); })();
 </script></html>
