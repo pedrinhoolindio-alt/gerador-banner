@@ -1,0 +1,25 @@
+name: Instalar o intermediário de filmes
+
+# Só roda quando alguém aperta o botão. A chave vem do segredo TMDB_TOKEN do repositório e vira segredo na Cloudflare.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  instalar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.36.0"
+          workingDirectory: servidor-filmes
+          command: deploy
+          secrets: |
+            TMDB_TOKEN
+        env:
+          TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}

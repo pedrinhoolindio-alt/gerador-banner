@@ -142,3 +142,7 @@ body:not([data-tela=fila]) #aviso,.pe #aviso{bottom:auto;top:12px;transform:tran
 .pe #opcoes.campos>.cor{width:auto}.pe #opcoes.campos .opcao span{white-space:normal}
 .pe #opcoes.campos .opcao,.pe #opcoes.cores .opcao{min-height:min-content}.pe #opcoes.campos{grid-auto-rows:max-content}#opcoes.campos .ficha.opcao,.linhaFichas+.ficha{white-space:normal}
 #peca.desenhando{background:#10161e}
+
+/* catálogo de filmes */
+.ficha.busca{flex:none!important;width:clamp(190px,calc(var(--u)*27),270px);color:inherit;font:inherit;font-weight:600;font-size:max(16px,1em);-webkit-appearance:none;appearance:none}.ficha.busca::placeholder{color:rgba(233,240,247,.72)}.ficha.busca::-webkit-search-cancel-button{filter:invert(1) grayscale(1)}
+#credito{font:inherit;color:inherit;opacity:.86;text-decoration:underline;text-underline-offset:3px;padding:4px 2px}#credito:hover{opacity:1}.logoTmdb{height:26px;width:auto;margin-bottom:12px}

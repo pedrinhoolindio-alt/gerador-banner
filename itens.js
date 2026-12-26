@@ -3,7 +3,7 @@ const guarda={ ler(k,p){ for(const pre of ['gb2m_','qs_']) try{ const v=localSto
 const EM_CORES=['Noite de decisão','Mosaico','Chuva','Gramado de perto','Torcida em festa','Pôr do sol','Fogos no estádio','Túnel em cores'];
 const dia={iso:'',estado:'buscando',itens:[],lista:null}, extras=[]; // extras: confrontos montados à mão
 const filmes=Filmes.LISTA.map(f=>({id:'f_'+f.id,v:0,tipo:'filme',f,nome:f.titulo,comp:f.tipo,resumo:`${f.genero}, ${f.ano}. Título de exemplo`,sin:f.sinopse,dados:[['Ano',String(f.ano)],['Gênero',f.genero],[f.tipo==='Série'?'Temporadas':'Duração',f.dur.replace(/ temporadas?/,'')]],d:{f,nomes:NOME_PADRAO,cor:f.cor}}));
-const todos=()=>[...extras,...(dia.lista?[dia.lista]:[]),...dia.itens,...filmes], porId=id=>todos().find(i=>i.id===id);
+const todos=()=>[...extras,...(dia.lista?[dia.lista]:[]),...dia.itens,...Catalogo.cat.itens,...filmes], porId=id=>todos().find(i=>i.id===id);
 const mudar=(it,f)=>{ f(it.d); it.v++; }; // toda mudança passa por aqui: o número novo faz o banner ser redesenhado
 const dataLonga=iso=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'numeric',month:'long'}).format(new Date(iso)), diaDe=iso=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date(iso)), horaDe=iso=>Fontes.quando(iso).split(' ').pop().toLowerCase();
 const somarDias=(iso,n)=>{ const t=new Date(iso+'T12:00:00Z'); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0,10); };
@@ -25,9 +25,6 @@ function itemLista(js,iso){ const fora=new Set(guarda.ler('campFora',[])), canai
   agrupar(it); corDaLista(it); return it; }
 const quantos=it=>it.d.grupos.reduce((s,g)=>s+g.itens.length,0), paginasDe=(it,f=est.formato)=>it.tipo==='lista'?(it.d.modelo==='faixas'?Banner.lista:Banner.neon).paginas(it.d.grupos,f):[1];
 const agrupar=it=>{ it.d.grupos=it.comps.map(c=>({comp:c,logo:it.logos[c],itens:it.linhas.filter(l=>l.comp===c&&l.sim)})).filter(g=>g.itens.length); };
-// a cor mais viva e presente na logo do cliente; logo cinza, preta ou branca não decide nada
-function corDaLogo(i){ if(!i) return null; if(i._cor!==undefined) return i._cor; let r=null; try{ const n=60, c=novaTela(n,n), x=c.getContext('2d'); x.drawImage(i,0,0,n,n); const p=x.getImageData(0,0,n,n).data, g={}; let cheios=0; for(let k=0;k<p.length;k+=4){ if(p[k+3]<150) continue; cheios++; const [r,q,b]=[p[k],p[k+1],p[k+2]], M=Math.max(r,q,b), D=M-Math.min(r,q,b); if(D<70||D/M<.45) continue; const h=((M===r?((q-b)/D+6)%6:M===q?(b-r)/D+2:(r-q)/D+4)*2)|0, o=g[h]=g[h]||[0,0,0,0,0], w=D/255; o[0]+=w; o[1]++; [r,q,b].forEach((a,u)=>o[u+2]+=a*w); }
-  const o=Object.values(g).sort((a,b)=>b[0]-a[0])[0]; r=o&&o[1]>cheios*.02?'#'+o.slice(2).map(a=>Math.round(a/o[0]).toString(16).padStart(2,'0')).join(''):null; }catch(e){} return i._cor=r; }
 function corDaLista(it){ const s=guarda.ler('corLista',null), dl=corDaLogo(cliente.logo), v=s==='logo'?dl:s; it.d.cor=v||dl||'#1f9bff'; it.d.acento=v||dl||'#1f9bff'; it.d.cor2=guarda.ler('corLista2','')||it.d.cor; }
 
 // ---------- o dia ----------

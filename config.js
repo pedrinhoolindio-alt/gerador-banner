@@ -8,6 +8,8 @@ const SITES = {
   recortes: 'https://www.thesportsdb.com/api/v1/json/123/',            // fotos sem fundo ("123" é a chave grátis)
   corpo:    'https://r2.thesportsdb.com/images/media/player/render/',   // fotos de corpo inteiro (lista em fotos.js)
   recortesPorMinuto: 27,                                              // o plano grátis aceita 30
+  filmes:   '',                                                       // endereço do intermediário de filmes (servidor-filmes). Vazio: mostra os exemplos
+  imagensFilmes: 'https://image.tmdb.org/t/p/',                       // cartazes e artes do TMDB
   ponte:    'https://wsrv.nl/?output=png&url=',                       // só quando a imagem não abre direto
   estadio:  'img/estadio.webp',   // foto de Mario Klassen, no Unsplash
   // fundos: imagens do Pedro, em cinza. forca (0 a 1) segura os mais carregados; sobe tira um pedaço do alto; luz abaixo de 1 clareia
