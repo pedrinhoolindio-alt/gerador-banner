@@ -47,9 +47,15 @@ const Fontes = (() => {
     if(rapido&&(time.lideres||[]).length) return time.lideres.slice(0,quantos);
     const nomes=new Map(); (time.lideres||[]).forEach(l=>nomes.set(limpa(l.nome),{nome:l.nome,inteiro:l.inteiro,gols:l.gols||0,pos:'F'}));
     if(PRONTO) return [...nomes.values()];
-    for(const lg of /^(bra|conmebol|fifa\.cwc)/.test(time.liga)&&time.liga!=='bra.2'?[...new Set(['bra.1',time.liga])]:[time.liga]) try{ const j=await json(`${ESPN}${lg}/teams/${time.id}/roster`), antes=nomes.size;
-      (j.athletes||[]).flatMap(a=>a.items||[a]).forEach(a=>{ const cs=((a.statistics||{}).splits||{}).categories||[]; const v=n=>{ for(const c of cs) for(const s of c.stats||[]) if(s.name===n) return s.value||0; return 0; };
-        const k=limpa(a.displayName), x=nomes.get(k); const o={nome:a.displayName,inteiro:a.fullName,gols:Math.max(v('totalGoals'),x?x.gols:0),pos:(a.position||{}).abbreviation||'',jogos:v('appearances')}; nomes.set(k,o); }); if(nomes.size>antes) break; }catch(e){}
+    // Clube brasileiro: vale o Brasileirão, também em copa e estadual. No começo da temporada a ESPN ainda não tem elenco ou gols: vale a anterior
+    const br=/^(bra|conmebol|fifa\.cwc)/.test(time.liga), ano=+hoje().slice(0,4);
+    const elenco=async(lg,s)=>{ try{ const j=await json(`${ESPN}${lg}/teams/${time.id}/roster${s?'?season='+s:''}`); return (j.athletes||[]).flatMap(a=>a.items||[a]); }catch(e){ return []; } };
+    const num=(a,n)=>{ for(const c of ((a.statistics||{}).splits||{}).categories||[]) for(const s of c.stats||[]) if(s.name===n) return s.value||0; return 0; };
+    for(const lg of br?[...new Set(['bra.1',time.liga,'bra.2'])]:[time.liga]){
+      let as=await elenco(lg); if(!as.some(a=>num(a,'totalGoals')>0)){ const antes=(await Promise.all([ano,ano-1].map(y=>elenco(lg,y)))).find(l=>l.some(a=>num(a,'totalGoals')>0)); if(antes){ const ficou=new Set(as.map(a=>a.id)); as=as.length?antes.filter(a=>ficou.has(a.id)).concat(as):antes; } }
+      as.forEach(a=>{ const k=limpa(a.displayName), x=nomes.get(k); nomes.set(k,{nome:a.displayName,inteiro:a.fullName,gols:Math.max(num(a,'totalGoals'),x?x.gols:0),pos:(a.position||{}).abbreviation||'',jogos:Math.max(num(a,'appearances'),(x&&x.jogos)||0)}); });
+      if(as.length) break;
+    }
     const peso=p=>({F:3,M:2,D:1}[p]||0);
     return [...nomes.values()].sort((a,b)=>b.gols-a.gols||peso(b.pos)-peso(a.pos)||(b.jogos||0)-(a.jogos||0)).slice(0,quantos);
   }
