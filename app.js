@@ -57,11 +57,11 @@ const camada=document.createElement('canvas'), paraFoto=cv=>new Promise(r=>cv.to
 const chaveBase=c=>[formato,c.pag||0,c.lista&&(!!cliente.logo&&!((((cliente.lugares.lista||{}).logo)||{}).x!=null))].join();
 // Desenha a base uma vez e põe a marca por cima. soMarca: aproveita a base guardada, sem redesenhar o banner
 async function pintarCard(c,soMarca){ if(c.lista) c.pag=Math.min(c.pag,Math.max(0,paginas(c.d,formato).length-1)); const ch=chaveBase(c), n=c.vezP=(c.vezP||0)+1; let p;
-  if(soMarca&&c.base&&c.chave===ch&&c.marca){ const i=new Image(); i.src=c.base; try{ await i.decode(); p=document.createElement('canvas'); p.width=i.naturalWidth; p.height=i.naturalHeight; p.getContext('2d').drawImage(i,0,0); }catch(e){ p=null; } if(n!==c.vezP) return; }
-  if(!p){ c.marca=Banner.util.semMarca(()=>desenho(tmp,c.d,formato,c.pag)); c.tam=[tmp.width,tmp.height]; c.chave=ch; p=document.createElement('canvas'); p.width=720; p.height=Math.round(tmp.height*720/tmp.width); const x=p.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(tmp,0,0,p.width,p.height); const b=await paraFoto(p); if(n!==c.vezP) return; trocarUrl(c,'base',b); }
-  const [W,H]=c.tam; c.d.cliente=visao(c.d); camada.width=W; camada.height=H; const l=c.marca.desenhar(camada.getContext('2d')), x=p.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(camada,0,0,p.width,p.height);
-  const f=await paraFoto(p); if(n!==c.vezP) return; const u=trocarUrl(c,'url',f); c.img.width=p.width; c.img.height=p.height; await porFigura(c.img,u);
-  porAlcas(c.palco,{d:c.d,W,H,l,marca:c.marca,semMarca:()=>porFigura(c.img,c.base),refazer:()=>mostrar(c,true)}); }
+  if(soMarca) await c.baseP; if(soMarca&&c.base&&c.chave===ch&&c.marca){ const i=new Image(); i.src=c.base; try{ await i.decode(); p=document.createElement('canvas'); p.width=i.naturalWidth; p.height=i.naturalHeight; p.getContext('2d').drawImage(i,0,0); }catch(e){ p=null; } if(n!==c.vezP) return; }
+  if(!p){ c.marca=Banner.util.semMarca(()=>desenho(tmp,c.d,formato,c.pag)); c.tam=[tmp.width,tmp.height]; c.chave=ch; p=document.createElement('canvas'); p.width=720; p.height=Math.round(tmp.height*720/tmp.width); const x=p.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(tmp,0,0,p.width,p.height); const m=p; if(c.base){ URL.revokeObjectURL(c.base); c.base=null; } c.baseP=paraFoto(m).then(b=>{ if(n===c.vezB) trocarUrl(c,'base',b); }); c.vezB=n; }
+  const [W,H]=c.tam; c.d.cliente=visao(c.d); camada.width=W; camada.height=H; const l=c.marca.desenhar(camada.getContext('2d')), t=document.createElement('canvas'); t.width=p.width; t.height=p.height; const x=t.getContext('2d'); x.drawImage(p,0,0); x.imageSmoothingQuality='high'; x.drawImage(camada,0,0,t.width,t.height);
+  const f=await paraFoto(t); if(n!==c.vezP) return; const u=trocarUrl(c,'url',f); c.img.width=p.width; c.img.height=p.height; await porFigura(c.img,u);
+  porAlcas(c.palco,{d:c.d,W,H,l,marca:c.marca,semMarca:async()=>{ await c.baseP; if(c.base) await porFigura(c.img,c.base); },refazer:()=>mostrar(c,true)}); }
 const porFigura=async(img,u)=>{ const i=new Image(); i.src=u; try{ await i.decode(); }catch(e){} img.src=u; };
 // ---------- Jogos do dia: um banner só com a lista, por campeonato ----------
 // a cor mais viva e presente na logo do cliente; logo cinza, preta ou branca não decide nada
