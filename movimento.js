@@ -6,7 +6,7 @@ const Movimento=(()=>{
   const bSom=$('somVideo'), bVer=el('button',{id:'verDeNovo',hidden:true}); bVer.innerHTML=SVG(DENOVO); bVer.setAttribute('aria-label','Ver de novo'); bVer.title='Ver de novo'; $('somVideo').after(bVer);
   const TIPOS=[['imagem','Imagem'],['movimento','Movimento']], pino=el('i'); $('modos').append(...TIPOS.map(([k,n])=>el('button',{textContent:n,id:'t_'+k,onclick:()=>escolher(k)})),pino);
 
-  const temMov=it=>!!it&&it.tipo==='jogo', ehVideo=it=>!!it&&it.tipo==='salvo'&&!!it.capa;
+  const temMov=it=>!!it&&it.tipo==='jogo'&&!it.esporte, ehVideo=it=>!!it&&it.tipo==='salvo'&&!!it.capa;
   function marcar(){ const it=est.item, m=emMov(it); $('modos').hidden=!temMov(it); $('modos').classList.toggle('dentro',!PE); const casa=PE?document.querySelector('main'):$('acoes'); if($('modos').parentNode!==casa) PE?casa.append($('modos')):$('formatos').after($('modos'));
     TIPOS.forEach(([k],i)=>{ $('t_'+k).setAttribute('aria-pressed',String((k==='movimento')===m)); if((k==='movimento')===m) pino.style.transform=`translateX(${i*100}%)`; }); $('baixar').textContent=m||ehVideo(it)?'Baixar vídeo':'Baixar banner'; botaoSom(); }
   function botaoSom(){ bSom.innerHTML=SVG(som?LIGADO:MUDO); const t=som?'Som ligado. Toque para tirar o som do vídeo':'Sem som. Toque para pôr o som no vídeo'; bSom.setAttribute('aria-label',t); bSom.title=t; }

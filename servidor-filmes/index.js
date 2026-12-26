@@ -1,7 +1,8 @@
 // Intermediário entre o site e o catálogo do Quasar Play. O acesso da lista fica aqui, em segredo, e nunca vai para o navegador.
 // Só leitura, só para o nosso site, e só com o que o banner usa.
 import { abrirLista } from './lista.js';
-const HORA = 3600, memoria = new Map(), NUM = /^\d{1,9}$/;
+const HORA = 3600, memoria = new Map(), andando = new Map(), NUM = /^\d{1,9}$/; let aberta = null; // uma lista por processo, para os pedidos andarem em fila
+
 
 export default {
   async fetch(request, env, ctx) {
@@ -13,24 +14,24 @@ export default {
     const resposta = (dados, status = 200, vale = 0) => new Response(typeof dados === 'string' ? dados : JSON.stringify(dados), { status, headers: { ...cab, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': vale ? `public, max-age=${vale}` : 'no-store' } });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cab });
     if (request.method !== 'GET') return resposta({ erro: 'metodo' }, 405);
-    const lista = abrirLista(env); if (!lista.pronta) return resposta({ erro: 'sem_lista' }, 503);
+    const ident = [env.LISTA_ENDERECO, env.LISTA_USUARIO, env.LISTA_SENHA].join('\n'), lista = (aberta && aberta.ident === ident ? aberta : (aberta = { ident, lista: abrirLista(env) })).lista; if (!lista.pronta) return resposta({ erro: 'sem_lista' }, 503);
     if (env.LIMITE) { const { success } = await env.LIMITE.limit({ key: (rota === 'imagem' ? 'i' : 'd') + (request.headers.get('CF-Connecting-IP') || 'sem-ip') }); if (!success) return resposta({ erro: 'muitas_consultas' }, 429); }
 
     if (rota === 'imagem' && partes.length === 1) { const c = url.searchParams.get('c') || ''; if (!lista.caminhoServe(c)) return resposta({ erro: 'imagem' }, 400); const r = await lista.arquivo(c); if (!r) return resposta({ erro: 'imagem' }, 404); return new Response(r.body, { headers: { ...cab, 'Content-Type': r.headers.get('content-type'), 'Cache-Control': 'public, max-age=604800' } }); }
 
     let vale, buscar;
     if (rota === 'categorias' && partes.length === 1) { vale = 6 * HORA; buscar = lista.categorias; }
-    else if (rota === 'categoria' && ['filme', 'serie'].includes(a) && NUM.test(b || '') && partes.length === 3) { vale = 3 * HORA; buscar = async () => { if (!(await lista.categorias()).some(c => c.tipo === a && c.id === b)) throw new Error('fora'); return lista.categoria(a, b); }; }
+    else if (rota === 'categoria' && ['filme', 'serie'].includes(a) && NUM.test(b || '') && partes.length === 3) { vale = 3 * HORA; buscar = async () => { if (!JSON.parse(await guardada('categorias', 6 * HORA, lista.categorias)).itens.some(c => c.tipo === a && c.id === b)) throw new Error('fora'); return lista.categoria(a, b); }; }
     else if (rota === 'titulo' && ['filme', 'serie'].includes(a) && NUM.test(b || '') && partes.length === 3) { vale = 24 * HORA; buscar = () => lista.titulo(a, b); }
     else return resposta({ erro: 'rota' }, 404);
 
-    // três memórias: a deste processo, a da Cloudflare e a do navegador (pelo Cache-Control)
-    const chave = partes.join('/'), tem = memoria.get(chave); if (tem && tem.ate > Date.now()) return resposta(tem.corpo, 200, vale);
-    const guardado = typeof caches !== 'undefined' && caches.default, ficha = new Request('https://memoria.quasar/lista/' + chave);
-    try { const r = guardado && await guardado.match(ficha); if (r) return resposta(await r.text(), 200, vale); } catch (e) {}
-    let corpo; try { corpo = JSON.stringify({ itens: await buscar() }); } catch (e) { return tem ? resposta(tem.corpo, 200, 60) : resposta({ erro: 'catalogo' }, 502); }
-    memoria.set(chave, { corpo, ate: Date.now() + vale * 1000 }); if (memoria.size > 200) memoria.delete(memoria.keys().next().value);
-    if (guardado) { const p = guardado.put(ficha, new Response(corpo, { headers: { 'Cache-Control': `public, max-age=${vale}` } })).catch(() => 0); ctx && ctx.waitUntil ? ctx.waitUntil(p) : await p; }
-    return resposta(corpo, 200, vale);
+    // três memórias: a deste processo, a da Cloudflare e a do navegador (pelo Cache-Control). Dois pedidos iguais ao mesmo tempo viram um só
+    async function guardada(chave, vale, buscar) { const tem = memoria.get(chave); if (tem && tem.ate > Date.now()) return tem.corpo;
+      const guardado = typeof caches !== 'undefined' && caches.default, ficha = new Request('https://memoria.quasar/lista/' + chave), guardar = corpo => { memoria.set(chave, { corpo, ate: Date.now() + vale * 1000 }); if (memoria.size > 200) memoria.delete(memoria.keys().next().value); return corpo; };
+      try { const r = guardado && await guardado.match(ficha); if (r) return guardar(await r.text()); } catch (e) {}
+      let p = andando.get(chave); if (!p) { p = buscar().then(itens => JSON.stringify({ itens })).finally(() => andando.delete(chave)); andando.set(chave, p); }
+      const corpo = guardar(await p); if (guardado) { const g = guardado.put(ficha, new Response(corpo, { headers: { 'Cache-Control': `public, max-age=${vale}` } })).catch(() => 0); ctx && ctx.waitUntil ? ctx.waitUntil(g) : await g; } return corpo; }
+    const chave = partes.join('/'), antiga = memoria.get(chave);
+    try { return resposta(await guardada(chave, vale, buscar), 200, vale); } catch (e) { return antiga ? resposta(antiga.corpo, 200, 60) : resposta({ erro: 'catalogo' }, 502); }
   }
 };

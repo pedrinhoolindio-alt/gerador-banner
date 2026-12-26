@@ -16,9 +16,9 @@ function img(u){ if(!u) return Promise.resolve(null); let p=recurso.get(u); if(p
 
 // ---------- fundos e efeitos ----------
 const EF_ENERGIA=Math.max(0,Banner.EFEITOS.findIndex(e=>e.energia)); // escolha do Pedro em 26/12: Corte de energia em todos
-SITES.efeitos.forEach(o=>Banner.novoEfeito(o.nome,null,o)); SITES.fundos.forEach(o=>Banner.novoFundo(o.nome,null,o));
+SITES.efeitos.forEach(o=>Banner.novoEfeito(o.nome,null,o)); SITES.fundos.forEach(o=>Banner.novoFundo(o.nome,null,o)); Object.entries(Cenarios.LISTA).forEach(([k,c])=>Banner.novoFundo(c.nome,null,{...c.o,cena:k}));
 let meuF=null, meuE=null;
-async function porFundo(d){ if(d.fundoMeu){ if(meuF!==d.fundoMeu){ const i=await img(d.fundoMeu); if(i) Banner.novoFundo('Meu fundo',i); meuF=d.fundoMeu; } return Math.max(0,Banner.FUNDOS.indexOf('Meu fundo')); } const n=Math.max(0,Banner.FUNDOS.indexOf(d.fundo)), x=Banner.fundoExtra(n); if(x&&!x.img) x.img=await img(x.o.url); return n; }
+async function porFundo(d){ if(d.fundoMeu){ if(meuF!==d.fundoMeu){ const i=await img(d.fundoMeu); if(i) Banner.novoFundo('Meu fundo',i); meuF=d.fundoMeu; } return Math.max(0,Banner.FUNDOS.indexOf('Meu fundo')); } const n=Math.max(0,Banner.FUNDOS.indexOf(d.fundo)), x=Banner.fundoExtra(n); if(x&&!x.img) x.img=x.o.cena?Cenarios.pintar(x.o.cena):await img(x.o.url); return n; }
 async function porEfeito(d){ if(d.efeitoMeu){ if(meuE!==d.efeitoMeu){ const i=await img(d.efeitoMeu); if(i) Banner.novoEfeito('Meu efeito',i); meuE=d.efeitoMeu; } return Math.max(0,Banner.EFEITOS.findIndex(e=>e.nome==='Meu efeito')); } const n=d.efeito==null?EF_ENERGIA:Math.max(0,Banner.EFEITOS.findIndex(e=>e.nome===d.efeito)), f=Banner.EFEITOS[n]; if(f.url&&!f.pronto){ const i=await img(f.url); if(i) Banner.novoEfeito(f.nome,i,f.opcoes); } return n; }
 
 // ---------- marca do cliente: uma só para todos; o lugar é guardado por tipo de banner ----------
@@ -27,7 +27,16 @@ const visao=p=>{ const g=cliente.lugares[tipoDe(p)]||{}, l={}; for(const k in g)
 async function porMarca(m){ Object.assign(cliente,{telefone:m.telefone||'',redes:m.redes||{},lugares:m.lugares||{},livre:!!m.livre}); if(cliente.logoUrl!==(m.logo||null)){ cliente.logoUrl=m.logo||null; cliente.logo=m.logo?await direto(m.logo):null; } }
 
 const MOTOR={ jogo:Banner, lista:p=>p.d.modelo==='faixas'?Banner.lista:Banner.neon };
-async function montar(p){ const d=p.d; if(p.tipo==='filme') return {...d.f,...d,efeito:EF_ENERGIA,arte:(W,H)=>Filmes.arte(d.f,W,H,.5)};
+// a cor mais viva e presente na logo do cliente; logo cinza, preta ou branca não decide nada
+function corDaLogo(i){ if(!i) return null; if(i._cor!==undefined) return i._cor; let r=null; try{ const n=60, c=novaTela(n,n), x=c.getContext('2d'); x.drawImage(i,0,0,n,n); const p=x.getImageData(0,0,n,n).data, g={}; let cheios=0; for(let k=0;k<p.length;k+=4){ if(p[k+3]<150) continue; cheios++; const [r,q,b]=[p[k],p[k+1],p[k+2]], M=Math.max(r,q,b), D=M-Math.min(r,q,b); if(D<70||D/M<.45) continue; const h=((M===r?((q-b)/D+6)%6:M===q?(b-r)/D+2:(r-q)/D+4)*2)|0, o=g[h]=g[h]||[0,0,0,0,0], w=D/255; o[0]+=w; o[1]++; [r,q,b].forEach((a,u)=>o[u+2]+=a*w); }
+  const o=Object.values(g).sort((a,b)=>b[0]-a[0])[0]; r=o&&o[1]>cheios*.02?'#'+o.slice(2).map(a=>Math.round(a/o[0]).toString(16).padStart(2,'0')).join(''):null; }catch(e){} return i._cor=r; }
+// filme do catálogo: a arte vem do catálogo do Quasar Play. Sem imagem nenhuma, entra a sala de cinema da seção. O exemplo é desenhado no código.
+async function artesDoFilme(d,cena){ const f=d.f; if(!f.real) return {...f,...d,arte:(W,H)=>Filmes.arte(f,W,H,.5)}; const m=d.modelo==='cartaz'&&!cena, [limpo,larga,mini]=await Promise.all([m?null:img(f.limpo),img(f.fundo),img(f.cartazMini)]), cartaz=m||(!limpo&&!larga)?await img(f.cartaz):null, fundo=larga||(!limpo&&!cartaz?await img('secoes/filmes.webp'):null);
+  return {...f,...d,cor:d.cor||corDaLogo(mini)||'#3d9bff',modelo:cartaz?'cartaz':'arte',cartazImg:cartaz,arte:(W,H)=>{ const cv=novaTela(W,H), i=(W<H*1.05&&limpo)||fundo||limpo; if(i) cobrir(cv.getContext('2d'),i,W,H,i===fundo?.35:.22); else if(cartaz) borrar(cv.getContext('2d'),cartaz,W,H); return cv; }}; }
+const ladoDe=i=>[i.naturalWidth||i.width,i.naturalHeight||i.height];
+function cobrir(c,i,W,H,fy=.3){ const [a,b]=ladoDe(i), k=Math.max(W/a,H/b), w=a*k, h=b*k; c.imageSmoothingQuality='high'; c.drawImage(i,(W-w)/2,(H-h)*fy,w,h); }
+function borrar(c,i,W,H){ const n=novaTela(26,26*H/W), x=n.getContext('2d'); cobrir(x,i,n.width,n.height,.3); c.imageSmoothingQuality='high'; c.drawImage(n,-W*.04,-H*.04,W*1.08,H*1.08); }
+async function montar(p){ const d=p.d; if(p.tipo==='filme') return {...await artesDoFilme(d),efeito:EF_ENERGIA};
   const [fundo,efeito]=await Promise.all([porFundo(d),porEfeito(d)]), x=Banner.fundoExtra(fundo), estadio=x&&x.img?null:await img(SITES.estadio), comum={...d,fundo,efeito,estadio};
   if(p.tipo==='lista'){ comum.falta=!!(x&&!x.img); const mini=async u=>{ const m=await miniDe(u); if(u&&!m) comum.falta=true; return m; }; comum.grupos=await Promise.all(d.grupos.map(async g=>({comp:g.comp,logo:await mini(g.logo),itens:await Promise.all(g.itens.map(async i=>({...i,casa:{...i.casa,img:await mini(i.casa.escudo)},fora:{...i.fora,img:await mini(i.fora.escudo)}})))}))); return comum; }
   let falta=!!(x&&!x.img); // alguma imagem não abriu: o banner sai, mas não fica guardado no aparelho
@@ -45,7 +54,7 @@ async function base(p){ const chave=p.chave&&[p.chave,p.formato,p.pagina||0,p.ti
 const comMarca=(b,p,x)=>{ b.d.cliente&&Object.assign(b.d.cliente,visao(p)); return b.marca?b.marca.desenhar(x):{}; };
 
 // Cena de tela cheia de cada jogo ou filme, sem texto
-async function desenharCena(p){ const pe=p.cena==='pe', [W,H]=pe?[860,1420]:[2080,1000]; if(p.tipo==='filme') return Filmes.arte(p.d.f,W,H,.5); const U=Banner.util, d=await montar(p), cv=novaTela(W,H), c=cv.getContext('2d');
+async function desenharCena(p){ const pe=p.cena==='pe', [W,H]=pe?[860,1420]:[2080,1000]; if(p.tipo==='filme') return (await artesDoFilme(p.d,true)).arte(W,H); const U=Banner.util, d=await montar(p), cv=novaTela(W,H), c=cv.getContext('2d');
   const F={w:W,h:H,cabeca:pe?{topo:H*.20,alt:H*.165}:{topo:H*.13,alt:H*.235},xE:W*(pe?.30:.415),xD:W*(pe?.70:.615),some:pe?[H*.60,H*.80]:[H*.86,H*1.06],comp:{y:0,h:0},teto:.42,arq:[H*.5,H*.4]}; for(const k of ['casa','fora']) d[k].ajuste={zoom:1,x:0,y:0}; if(d.luzTimes!=null) d.luzTimes=Math.max(d.luzTimes,.45);
   U.comecar(); U.fundo(c,F,d); if(d.casa.foto&&d.fora.foto){ U.cenaNoJogador(d); U.jogador(c,F,d.casa,'E'); U.jogador(c,F,d.fora,'D'); } else [['casa',F.xE],['fora',F.xD]].forEach(([k,x])=>d[k].escudo&&U.caber(c,d[k].escudo,x,H*(pe?.36:.40),W*(pe?.36:.17),W*(pe?.36:.17))); U.granulado(c,W,H); cv.falta=d.falta; return cv; }
 

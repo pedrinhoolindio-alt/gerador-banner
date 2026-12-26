@@ -7,6 +7,7 @@
     data:'M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z',
     hora:'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z',
     local:'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z',
+    nota:'M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
     canal:'M21 3H3c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h5v2h8v-2h5c1.1 0 1.99-.9 1.99-2L23 5c0-1.1-.9-2-2-2zm0 14H3V5h18v12z' };
   const icone=(c,n,x,y,s,fill)=>{ const p=ICONES[n]||(Banner.neon&&Banner.neon.REDES[n]); if(!p) return; c.save(); c.translate(x-s/2,y-s/2); c.scale(s/24,s/24); c.fillStyle=fill; c.fill(new Path2D(p)); c.restore(); };
   const negra=s=>`800 expanded ${s}px Archivo, Arial, sans-serif`, media=s=>`700 expanded ${s}px Archivo, Arial, sans-serif`;
@@ -45,7 +46,7 @@
     const w=Math.max(...ls.map(x=>largura(c,f,s,x,e))), h=lh*(ls.length-1)+a; if(tracos){ const y=cy+h/2+a*.42, l=w*.5; c.save(); c.shadowColor=ac; c.shadowBlur=12; const g=c.createLinearGradient(cx-l,0,cx+l,0); g.addColorStop(0,cor(ac,0)); g.addColorStop(.5,ac); g.addColorStop(1,cor(ac,0)); c.fillStyle=g; c.fillRect(cx-l,y,l*2,Math.max(2,a*.07)); c.restore(); } return {w,h,a}; }
   // Separa "DOM 24.JAN 16H" em dia e hora
   // Estádio com alfinete, canal com televisão
-  const locais=d=>(d.canais||[]).filter(Boolean).map(t=>({ic:!d.canaisTexto||t===d.local?'local':'canal',t}));
+  const locais=d=>(d.canais||[]).filter(Boolean).map(t=>({ic:t===d.categoria?null:!d.canaisTexto||t===d.local?'local':'canal',t}));
   const partes=t=>{ const p=(t||'').trim().split(/\s+/).filter(Boolean), hora=p.length>1?p.pop():''; return {dia:p.join(' '),hora}; };
   Banner.texto={ ICONES, TEMA, icone, selo, fila, apoio, campeonato, partes, locais, METAL, DOURADO, cortada, capsula };
 })();

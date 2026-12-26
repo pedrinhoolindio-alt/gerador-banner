@@ -6,8 +6,10 @@ const SITES = {
   jogos:    'https://site.api.espn.com/apis/site/v2/sports/soccer/',   // jogos, escudos, artilheiros
   noticias: 'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/news?lang=pt&region=br&limit=15',
   recortes: 'https://www.thesportsdb.com/api/v1/json/123/',            // fotos sem fundo ("123" é a chave grátis)
+  retratos: 'https://a.espncdn.com/i/headshots/',                      // NBA e UFC: foto recortada
   corpo:    'https://r2.thesportsdb.com/images/media/player/render/',   // fotos de corpo inteiro (lista em fotos.js)
   recortesPorMinuto: 27,                                              // o plano grátis aceita 30
+  filmes:   '',                                                       // endereço do intermediário (servidor-filmes), que lê o catálogo do Quasar Play. Vazio: mostra os exemplos
   ponte:    'https://wsrv.nl/?output=webp&q=92&url=',                // entrega recortes e escudos no mesmo tamanho, com um quarto do peso; se falhar, a imagem abre direto do site dela
   estadio:  'img/estadio.webp',   // foto de Mario Klassen, no Unsplash
   // fundos: imagens do Pedro, em cinza. forca (0 a 1) segura os mais carregados; sobe tira um pedaço do alto; luz abaixo de 1 clareia

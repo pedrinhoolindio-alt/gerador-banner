@@ -23,18 +23,31 @@ const Fontes = (() => {
   const hoje=()=>dia(new Date());
 
   function lerTime(t,liga){ return { id:t.id, liga, nome:t.shortDisplayName||t.displayName, completo:t.displayName, cor:corTime(t.displayName,t.color,t.alternateColor), escudo:t.logo||(t.logos&&t.logos[0]&&t.logos[0].href)||'' }; }
+  // NBA e UFC: a ESPN já traz a foto recortada de cada um, com a camisa de agora
+  const lideresNBA=c=>{ const v=new Map(); for(const n of ['pointsPerGame','rating','assistsPerGame','reboundsPerGame']) for(const l of (c.leaders||[]).filter(l=>l.name===n)) for(const x of l.leaders||[]){ const a=x.athlete; if(a&&a.displayName&&!v.has(a.displayName)) v.set(a.displayName,{nome:a.displayName,inteiro:a.fullName,reserva:typeof a.headshot==='string'?a.headshot:(a.headshot||{}).href}); } return [...v.values()]; };
+  const raiz=slug=>slug.includes('/')?ESPN.replace(/soccer\/$/,''):ESPN;
+  const PESOS={strawweight:'Peso-palha',flyweight:'Peso-mosca',bantamweight:'Peso-galo',featherweight:'Peso-pena',lightweight:'Peso-leve',welterweight:'Peso meio-médio',middleweight:'Peso-médio','light heavyweight':'Peso meio-pesado',heavyweight:'Peso-pesado',catchweight:'Peso combinado'};
+  const peso=t=>{ const f=/^women'?s /i.test(t||''), p=PESOS[limpa((t||'').replace(/^women'?s /i,''))]; return p?p+(f?' feminino':''):''; };
+  // os próximos eventos do UFC, e as lutas de um deles, da principal para a primeira
+  const UFC=()=>raiz('mma/ufc')+'mma/ufc/scoreboard', diaLa=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'}).format(new Date(d)).replace(/-/g,'');
+  const nomeEvento=t=>{ const [a,b]=(t||'').split(': '); return {nome:a,luta:(b||'').replace(/ vs\.? /i,' x ')}; };
+  async function eventos(){ if(PRONTO) return []; const j=await json(UFC()), c=((j.leagues||[])[0]||{}).calendar||[], hj=Date.now(); return c.filter(e=>new Date(e.endDate||e.startDate)>hj).slice(0,8).map(e=>({...nomeEvento(e.label),data:e.startDate,dia:diaLa(e.startDate)})); }
+  async function lutas(ev){ const j=await json(`${UFC()}?dates=${ev.dia}`), e=(j.events||[])[0]; if(!e) return []; const lg=((j.leagues||[])[0]||{}).logos||[], logo=(lg.find(l=>(l.rel||[]).includes('dark'))||lg[0]||{}).href||'', {nome}=nomeEvento(e.name);
+    return [...e.competitions].reverse().filter(c=>c.competitors.length===2&&c.competitors.every(x=>x.athlete)).map((c,i)=>{ const [a,b]=[...c.competitors].sort((x,y)=>x.order-y.order), v=c.venue||(e.venues||[])[0], r=((c.format||{}).regulation||{}).periods, cat=peso((c.type||{}).abbreviation||(c.type||{}).text);
+      const lado=(x,cor)=>{ const t=x.athlete, curto=(t.shortName||'').replace(/^\S+\.\s*/,'')||t.displayName.split(' ').slice(1).join(' ')||t.displayName, foto=`${SITES.retratos}mma/players/full/${x.id}.png`; return {id:x.id,liga:'mma/ufc',esporte:'luta',nome:curto,completo:t.displayName,cor,escudo:(t.flag||{}).href||'',cartel:((x.records||[])[0]||{}).summary||'',lideres:[{nome:t.displayName,inteiro:t.fullName,reserva:foto}]}; };
+      return {id:'l'+c.id,liga:'mma/ufc',esporte:'luta',comp:nome,compLogo:logo,data:c.date||e.date,local:lugar(v),categoria:[cat,r?`${r} rounds`:''].filter(Boolean).join(', '),principal:i===0,casa:lado(a,'#e01b24'),fora:lado(b,'#1f6bff')}; }); }
   const lider=c=>(c.leaders||[]).filter(l=>/goal/i.test(l.name)).flatMap(l=>l.leaders||[]).map(l=>({nome:l.athlete&&(l.athlete.displayName||l.athlete.fullName),inteiro:l.athlete&&l.athlete.fullName,gols:l.value})).filter(x=>x.nome);
 
   const lugar=v=>v&&v.fullName?[v.fullName,v.address&&(v.address.city||'').split(',')[0]].filter(Boolean).join(' · '):'';
-  async function jogos(iso){
+  async function jogos(iso,esporte){
     if(PRONTO) return PRONTO.jogos;
     const a=iso.replace(/-/g,''), ant=dia(new Date(iso+'T12:00:00Z').getTime()-864e5).replace(/-/g,'');
-    const rs=await Promise.allSettled(LIGAS.map(async([slug,nome])=>{
+    const ligas=esporte==='nba'?[['basketball/nba','NBA']]:LIGAS, rs=await Promise.allSettled(ligas.map(async([slug,nome])=>{ const B=raiz(slug), LD=esporte==='nba'?lideresNBA:lider;
       // A ESPN só aceita um dia por busca, e o dia dela vira às 5h daqui: jogo de madrugada nas Américas vem no dia anterior
-      const [j,j0]=await Promise.all([json(`${ESPN}${slug}/scoreboard?dates=${a}`), /^(usa|fifa|conmebol|arg)/.test(slug)?json(`${ESPN}${slug}/scoreboard?dates=${ant}`).catch(()=>({})):{}]), lg=(j.leagues&&j.leagues[0])||{}, ls=lg.logos||[];
+      const [j,j0]=await Promise.all([json(`${B}${slug}/scoreboard?dates=${a}`), /^(usa|fifa|conmebol|arg|basket)/.test(slug)?json(`${B}${slug}/scoreboard?dates=${ant}`).catch(()=>({})):{}]), lg=(j.leagues&&j.leagues[0])||{}, ls=lg.logos||[];
       const logo=(ls.find(l=>(l.rel||[]).includes('dark'))||ls[0]||{}).href||'';
       return [...(j0.events||[]),...(j.events||[])].filter(e=>dia(new Date(e.date))===iso).map(e=>{ const c=e.competitions[0].competitors, h=c.find(x=>x.homeAway==='home'), v=c.find(x=>x.homeAway==='away');
-        return { id:e.id, liga:slug, comp:nome, compLogo:logo, data:e.date, local:lugar(e.competitions[0].venue), casa:{...lerTime(h.team,slug),lideres:lider(h)}, fora:{...lerTime(v.team,slug),lideres:lider(v)} }; });
+        return { id:e.id, liga:slug, esporte:esporte||'', comp:nome, compLogo:logo, data:e.date, local:lugar(e.competitions[0].venue), casa:{...lerTime(h.team,slug),esporte:esporte||'',lideres:LD(h)}, fora:{...lerTime(v.team,slug),esporte:esporte||'',lideres:LD(v)} }; });
     }));
     if(rs.every(r=>r.status==='rejected')) throw new Error('sem resposta');
     return rs.flatMap(r=>r.status==='fulfilled'?r.value:[]);
@@ -56,6 +69,8 @@ const Fontes = (() => {
     if(rapido&&(time.lideres||[]).length) return time.lideres.slice(0,quantos);
     const nomes=new Map(); (time.lideres||[]).forEach(l=>nomes.set(limpa(l.nome),{nome:l.nome,inteiro:l.inteiro,gols:l.gols||0,pos:'F'}));
     if(PRONTO) return [...nomes.values()];
+    if(time.esporte==='luta') return time.lideres;
+    if(time.esporte==='nba'){ let as=[]; try{ as=(await json(`${raiz(time.liga)}${time.liga}/teams/${time.id}/roster`)).athletes||[]; }catch(e){} const r=new Map(time.lideres.map(l=>[l.nome,l])); as.forEach(a=>{ if(!r.has(a.displayName)&&(a.headshot||{}).href) r.set(a.displayName,{nome:a.displayName,inteiro:a.fullName,reserva:a.headshot.href}); }); return [...r.values()].slice(0,quantos); }
     // Clube brasileiro: vale o Brasileirão, também em copa e estadual. No começo da temporada a ESPN ainda não tem elenco ou gols: vale a anterior
     const br=/^(bra|conmebol|fifa\.cwc)/.test(time.liga), ano=+hoje().slice(0,4);
     const elenco=async(lg,s)=>{ try{ const j=await json(`${ESPN}${lg}/teams/${time.id}/roster${s?'?season='+s:''}`); return (j.athletes||[]).flatMap(a=>a.items||[a]); }catch(e){ return []; } };
@@ -73,13 +88,14 @@ const Fontes = (() => {
   let fila=Promise.resolve(); const horas=[];
   const vaga=()=>fila=fila.then(async()=>{ while(horas.length&&Date.now()-horas[0]>61e3) horas.shift(); if(horas.length>=SITES.recortesPorMinuto) await new Promise(r=>setTimeout(r,61e3-(Date.now()-horas[0]))); horas.push(Date.now()); });
   const guardado=(url,h)=>{ try{ const g=JSON.parse(localStorage.getItem('gb2_'+url)); return g&&Date.now()-g.t<h*36e5; }catch(e){ return false; } };
-  async function recorte(nome,clube,inteiro){
+  async function recorte(nome,clube,inteiro,{esporte='',reserva=''}={}){
+    if(reserva&&!PRONTO) return {nome,clube,foto:reserva,acao:''};
     if(PRONTO){ const k=limpa(nome), a=Object.keys(PRONTO.fotos).find(n=>limpa(n)===k||limpa(n).includes(k)); return a?{nome:a,clube,foto:PRONTO.fotos[a]}:null; }
     const especial=NOMES_DE_BUSCA[limpa(nome)+'|'+limpa(clube)]; if(especial) inteiro=especial;
     for(const n of [...new Set([inteiro,nome].filter(Boolean))]){
       const url=`${TSDB}searchplayers.php?p=${encodeURIComponent(n)}`; let j; try{ if(!memo[url]&&!guardado(url,168)) await vaga(); j=await json(url,168); }catch(e){ if(/429/.test(e.message)) throw e; continue; }
-      const ps=(j.player||[]).filter(p=>(!p.strSport||p.strSport==='Soccer')); guarda(url,{player:ps.map(({strPlayer,strTeam,strCutout,strRender,strSport})=>({strPlayer,strTeam,strCutout,strRender,strSport}))});
-      const p=ps.find(p=>(p.strCutout||p.strRender)&&(!clube||mesmoClube(clube,p.strTeam)));
+      const ps=(j.player||[]).filter(p=>!p.strSport||p.strSport===({nba:'Basketball',luta:'Fighting'}[esporte]||'Soccer')); guarda(url,{player:ps.map(({strPlayer,strTeam,strCutout,strRender,strSport})=>({strPlayer,strTeam,strCutout,strRender,strSport}))});
+      const p=ps.find(p=>(p.strCutout||p.strRender)&&(!clube||esporte==='luta'||mesmoClube(clube,p.strTeam)));
       if(p) return { nome:p.strPlayer, clube:p.strTeam, foto:p.strCutout||p.strRender, acao:p.strCutout?p.strRender:'' };
     }
     return null;
@@ -91,5 +107,5 @@ const Fontes = (() => {
     const u=t=>t.replace('.','').toUpperCase(); return `${u(p.weekday)} ${p.day}.${u(p.month)} ${+p.hour}H${p.minute==='00'?'':p.minute}`; }
   async function noticias(){ if(PRONTO) return PRONTO.noticias; const j=await json(SITES.noticias);
     return (j.articles||[]).map(a=>({titulo:a.headline,quando:a.published,link:((a.links||{}).web||{}).href||'',fonte:'ESPN Brasil'})).filter(n=>n.titulo&&/^https:\/\//.test(n.link)); }
-  return { pronto:!!PRONTO, noticias, LIGAS, hoje, jogos, times, comCor, logoLiga, destaques, recorte, imagem, quando, limpa, mesmoClube };
+  return { pronto:!!PRONTO, noticias, LIGAS, hoje, jogos, eventos, lutas, times, comCor, logoLiga, destaques, recorte, imagem, quando, limpa, mesmoClube };
 })();
