@@ -9,7 +9,7 @@ const SITES = {
   retratos: 'https://a.espncdn.com/i/headshots/',                      // NBA e UFC: foto recortada
   corpo:    'https://r2.thesportsdb.com/images/media/player/render/',   // fotos de corpo inteiro (lista em fotos.js)
   recortesPorMinuto: 27,                                              // o plano grátis aceita 30
-  filmes:   '',                                                       // endereço do intermediário (servidor-filmes), que lê o catálogo do Quasar Play. Vazio: mostra os exemplos
+  filmes:   'https://quasar-filmes.pedrinhoolindio.workers.dev',                                                       // endereço do intermediário (servidor-filmes), que lê o catálogo do Quasar Play. Vazio: mostra os exemplos
   ponte:    'https://wsrv.nl/?output=webp&q=92&url=',                // entrega recortes e escudos no mesmo tamanho, com um quarto do peso; se falhar, a imagem abre direto do site dela
   estadio:  'img/estadio.webp',   // foto de Mario Klassen, no Unsplash
   // fundos: imagens do Pedro, em cinza. forca (0 a 1) segura os mais carregados; sobe tira um pedaço do alto; luz abaixo de 1 clareia
