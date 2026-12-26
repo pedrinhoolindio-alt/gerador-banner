@@ -28,6 +28,8 @@ async function pintar(p){ await ajudanteOk; if(!ajudante) return atender(p); con
 const urlDe=async p=>{ const r=await pintar(p); if(!r||!r.blob) return null; const u=URL.createObjectURL(r.blob); if(r.zonas) ZONAS_DE[u]=r; return u; }, ZONAS_DE={}; // onde a logo e o telefone ficaram em cada imagem
 const mandarMarca=()=>ajudante&&ajudante.postMessage({marca:{logo:cliente.logoUrl,telefone:cliente.telefone,redes:cliente.redes,lugares:cliente.lugares,livre:cliente.livre}});
 let PE=false;
+// o que está escondido atrás do banner não recebe foco nem é lido
+new MutationObserver(()=>{ const f=document.body.dataset.tela==='fila'; ['fila','topo','noticias'].forEach(k=>$(k).inert=!f); $('painel').inert=document.body.dataset.tela!=='painel'; }).observe(document.body,{attributes:true,attributeFilter:['data-tela']});
 
 // ---------- o que entra em cada fila ----------
 const intercalar=(a,b,cada=2)=>{ const r=[], x=[...a], y=[...b]; while(x.length||y.length){ r.push(...x.splice(0,cada)); if(y.length) r.push(y.shift()); } return r; };
