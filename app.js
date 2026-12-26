@@ -22,16 +22,19 @@ async function abrirDia(iso){
     const c=[...cards]; await Promise.all([0,1,2,3].map(async()=>{ while(c.length&&v===vez) await montar(c.shift(),v); }));
   }catch(e){ if(v===vez) $('avisoJogos').textContent='Não consegui buscar os jogos agora. Confira a internet e toque no dia de novo.'; }
 }
+// espaço escuro, já no tamanho do formato, enquanto o banner não fica pronto
+const vaga=c=>{ const F=Banner.FORMATOS[formato]; c.img.width=F.w; c.img.height=F.h; c.img.src=`data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='${F.w}' height='${F.h}'/>`; };
 function novoCard(j){
-  const c={jogo:j,d:null,pronto:false}, F=Banner.FORMATOS[formato]; c.img=el('img',{alt:`${j.casa.nome} x ${j.fora.nome}`,width:F.w,height:F.h}); c.st=el('p',{className:'st',textContent:'Na fila'});
+  const c={jogo:j,d:null,pronto:false}; c.img=el('img',{alt:`${j.casa.nome} x ${j.fora.nome}`}); vaga(c); c.st=el('p',{className:'st',textContent:'Na fila'});
   const b=(t,f,cl='')=>{ const x=el('button',{textContent:t,disabled:true,className:cl}); x.onclick=f; return x; };
   const av=t=>{ if(t) c.st.textContent=t; else situacao(c); };
   c.bts=[b('Outro fundo',()=>{ c.d.fundo=(c.d.fundo+1)%Banner.FUNDOS.length; mostrar(c); }),b('Outro modelo',()=>{ trocarModelo(c.d); mostrar(c); }),b('Outro efeito',async()=>{ await proximoEfeito(c.d); mostrar(c); }),b('Baixar',()=>baixar(c.d,[formato],av),'cheio'),b('Os 3 formatos',()=>baixar(c.d,Object.keys(Banner.FORMATOS),av)),b('Ajustar',()=>abrirAjuste(c))];
   c.no=el('article',{className:'card'},el('h3',{textContent:j.comp}),c.img,c.st,el('div',{className:'fila'},...c.bts)); cards.push(c); return c;
 }
 const trocarModelo=e=>{ const l=Banner.modelosPara(e), i=l.findIndex(m=>m.id===e.modelo); e.modelo=l[(i+1)%l.length].id; return Banner.MODELOS.find(m=>m.id===e.modelo).nome; };
-const tmp=document.createElement('canvas');
-async function mostrar(c){ if(!c.d) return; Banner.desenhar(tmp,c.d,formato); const p=document.createElement('canvas'), k=720/tmp.width; p.width=720; p.height=Math.round(tmp.height*k); const x=p.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(tmp,0,0,p.width,p.height);
+let tmp=document.createElement('canvas');
+async function mostrar(c){ if(c.d) try{ await pintarCard(c); }catch(e){ tmp=document.createElement('canvas'); if(c.d.efeito){ c.d.efeito=0; return mostrar(c); } c.st.textContent='Não consegui desenhar este banner. Toque em Ajustar e troque a foto.'; } }
+async function pintarCard(c){ Banner.desenhar(tmp,c.d,formato); const p=document.createElement('canvas'), k=720/tmp.width; p.width=720; p.height=Math.round(tmp.height*k); const x=p.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(tmp,0,0,p.width,p.height);
   const u=URL.createObjectURL(await new Promise(r=>p.toBlob(r,'image/jpeg',.9))), a=c.url; c.img.width=p.width; c.img.height=p.height; c.img.src=u; c.url=u; if(a) setTimeout(()=>URL.revokeObjectURL(a),3e3); }
 async function montar(c,v){
   const j=c.jogo; c.st.textContent='Montando';
@@ -109,7 +112,7 @@ const avisoAjuste=t=>$('aviso').textContent=t; $('baixar').onclick=()=>baixar(d,
 if(navigator.canShare&&navigator.canShare({files:[new File(['a'],'a.png',{type:'image/png'})]})){ $('enviar').hidden=false; $('enviar').onclick=async()=>{ try{ await navigator.share({files:[await png(d,formato)]}); }catch(e){} }; }
 
 document.querySelectorAll('.formatos').forEach(n=>n.onclick=async e=>{ const f=e.target.dataset.f; if(!f) return; formato=f; document.querySelectorAll('.formatos button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.f===f)));
-  if(atual) pintar(); const F=Banner.FORMATOS[f]; cards.filter(c=>!c.d).forEach(c=>{ c.img.width=F.w; c.img.height=F.h; }); for(const c of cards.filter(c=>c.d)){ if(formato!==f) return; await mostrar(c); await respiro(); } });
+  if(atual) pintar(); cards.filter(c=>!c.d).forEach(vaga); for(const c of cards.filter(c=>c.d)){ if(formato!==f) return; await mostrar(c); await respiro(); } });
 const somar=n=>{ const t=new Date(Fontes.hoje()+'T12:00:00Z'); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0,10); };
 const marcar=n=>document.querySelectorAll('#dias button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.d===String(n))));
 document.querySelectorAll('#dias button').forEach(b=>b.onclick=()=>{ marcar(b.dataset.d); abrirDia(somar(+b.dataset.d)); });

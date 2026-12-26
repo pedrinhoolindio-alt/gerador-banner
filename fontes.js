@@ -70,7 +70,7 @@ const Fontes = (() => {
     return null;
   }
   const carregar=(src,cors=true)=>new Promise(ok=>{ const i=new Image(); if(cors) i.crossOrigin='anonymous'; i.onload=()=>ok(i); i.onerror=()=>ok(null); i.src=src; });
-  async function imagem(url){ if(!url) return null; if(/^(blob|data):|^[^:]+$/.test(url)) return carregar(url,false);
+  async function imagem(url){ if(!url) return null; if(/^(blob|data):/.test(url)) return carregar(url,false); if(!/:/.test(url)) return (await carregar(url))||carregar(url,false);
     return (await carregar(url+(url.includes('?')?'&':'?')+'cors=1')) || carregar(SITES.ponte+encodeURIComponent(url.replace(/^https?:\/\//,''))); }
   function quando(iso){ const p=Object.fromEntries(new Intl.DateTimeFormat('pt-BR',{timeZone:FUSO,weekday:'short',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date(iso)).map(x=>[x.type,x.value]));
     const u=t=>t.replace('.','').toUpperCase(); return `${u(p.weekday)} ${p.day}.${u(p.month)} ${p.hour}H${p.minute==='00'?'':p.minute}`; }
