@@ -192,22 +192,13 @@ body:not(.chegou) #inicio{visibility:hidden}.indo #inicio{overflow:hidden}
 .trancado{opacity:.62}#modos .trancado::after,#falas .trancado::before{content:"";flex:none;width:13px;height:15px;background:currentColor;-webkit-mask:var(--cadeado) center/contain no-repeat;mask:var(--cadeado) center/contain no-repeat}:root{--cadeado:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M17 9V7A5 5 0 0 0 7 7v2H5v13h14V9zm-8 0V7a3 3 0 0 1 6 0v2z'/%3E%3C/svg%3E")}#falas .trancado::before{float:right;margin-top:2px}#falas small{display:block;font-weight:500;font-size:max(12.5px,.84em);opacity:.8;margin-top:1px}
 
 
-/* Player de trailer dentro da arte do Quasar Studio */
-#trailerBanner{position:fixed;z-index:4;left:0;top:0;display:none;grid-template-rows:auto minmax(0,1fr);gap:8px;overflow:hidden;pointer-events:none}
-#trailerBanner.vista{display:grid}
-#trailerBanner .tb-video{position:relative;width:100%;aspect-ratio:16/9;max-height:58%;overflow:hidden;border-radius:9px;background:#02050b;box-shadow:0 12px 30px rgba(0,0,0,.42);pointer-events:auto}
-#trailerBanner iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-#trailerBanner .tb-info{align-self:start;max-height:36%;overflow:auto;padding:10px 12px;border:1px solid rgba(40,132,255,.7);border-left:4px solid #ff9b24;border-radius:8px;background:linear-gradient(115deg,rgba(4,28,72,.96),rgba(5,11,25,.94));color:#f7f9ff;box-shadow:0 10px 26px rgba(0,0,0,.34);pointer-events:auto}
-#trailerBanner .tb-kicker{margin:0 0 4px;color:#ffb34f;font-size:clamp(10px,1.2vw,13px);font-weight:800;letter-spacing:.12em;text-transform:uppercase}
-#trailerBanner .tb-title{margin:0 0 5px;color:#fff;font-size:clamp(13px,1.65vw,19px);font-weight:800;line-height:1.15}
-#trailerBanner .tb-synopsis{margin:0;color:#e6edf8;font-size:clamp(11px,1.15vw,14px);line-height:1.35;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-#trailerBanner .tb-meta{margin-top:5px;color:#ffbd68;font-size:clamp(10px,1vw,12px);font-weight:700}
-#trailerBanner .tb-actions{display:flex;align-items:center;gap:8px;margin-top:7px}
-#trailerBanner .tb-retry{border:1px solid rgba(255,177,74,.72);border-radius:99px;padding:6px 11px;background:#0b3978;color:#fff;font:inherit;font-size:12px;font-weight:800;pointer-events:auto}
-#trailerBanner .tb-status{margin:0;color:#ffd18e;font-size:11px}
-.pe #trailerBanner{gap:5px}
-.pe #trailerBanner .tb-info{padding:7px 9px;border-radius:7px}
-.pe #trailerBanner .tb-title{font-size:clamp(12px,3.4vw,16px)}
-.pe #trailerBanner .tb-synopsis{-webkit-line-clamp:3;font-size:clamp(10px,2.65vw,12px)}
-.pe #trailerBanner .tb-meta{font-size:10px}
-.pe #trailerBanner .tb-retry{padding:5px 9px;font-size:11px}
+/* Trailer como janela de vídeo dentro da arte do banner.
+   A moldura acompanha o formato Story/Feed/Quadrado; os dados seguem no canvas. */
+#trailerBanner{position:fixed;z-index:5;display:none;overflow:hidden;pointer-events:none}
+#trailerBanner.vista{display:block}
+#trailerBanner .tb-frame{position:relative;width:100%;height:100%;overflow:hidden;border:2px solid rgba(100,157,255,.9);border-radius:clamp(5px,1vw,12px);background:#02050b;box-shadow:0 0 0 1px rgba(255,163,57,.85),0 8px 26px rgba(0,0,0,.55);pointer-events:auto}
+#trailerBanner iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#02050b}
+#trailerBanner .tb-status{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:12px;background:rgba(3,8,18,.92);color:#fff;text-align:center;font-size:clamp(12px,2.8vw,18px);font-weight:700}
+#trailerBanner .tb-status[hidden],#trailerBanner .tb-retry[hidden]{display:none}
+#trailerBanner .tb-retry{position:absolute;right:6px;top:6px;width:32px;height:32px;border:1px solid rgba(255,255,255,.75);border-radius:50%;background:rgba(3,10,24,.78);color:#fff;font-size:20px;line-height:1;pointer-events:auto}
+#trailerBanner .tb-retry:disabled{opacity:.5}
