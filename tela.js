@@ -79,7 +79,7 @@ function medir(){ const W=innerWidth,H=innerHeight, pe=W/H<.92; if(pe!==PE){ PE=
 function medirTitulo(){ const h=$('titulo').offsetHeight; B.style.setProperty('--th',h+'px'); const y=PE?L.H-L.ab-L.ha-h-Math.max(12,L.u*2.4):L.H-L.ab-h-L.u*1; B.style.setProperty('--td',Math.max(0,y-L.ty)+'px'); L.yTitulo=y; if(PE&&est.item) L.phPe=Math.min(L.ph,y-L.ht*.62-14); }
 // onde o banner grande mora, por formato
 function lugarPeca(tela=est.tela,f=est.formato){ const r=razao(f); if(PE){ const topo=58, alt=tela==='painel'?L.pt-topo-16:Math.max(150,L.yTitulo-topo-18), h=Math.min(alt,(L.W-2*L.m)/r,820), w=h*r; return {x:(L.W-w)/2,y:topo+(alt-h)/2,w,h}; }
-  const teto=Math.max(18,L.u*3), livre=L.H-L.ha-($('somVideo').hidden?0:L.hf+L.ag)-L.ab-teto-L.u*2.4, h=Math.min(livre,L.col/r,820), w=h*r; return {x:L.W-L.m-L.col+(L.col-w)/2,y:teto+(livre-h)/2,w,h}; }
+  const teto=Math.max(18,L.u*3), livre=L.H-L.ha-L.ab-teto-L.u*2.4, h=Math.min(livre,L.col/r,820), w=h*r; return {x:L.W-L.m-L.col+(L.col-w)/2,y:teto+(livre-h)/2,w,h}; }
 function posicionarPeca(anima=true){ const p=$('peca'); if(est.tela==='fila') return; if(!anima) p.style.transition='none'; colocar(lugarPeca()); if(!anima){ p.getBoundingClientRect(); p.style.transition=''; } }
 // a peça tem tamanho fixo e só muda por transform
 function colocar(r){ const p=$('peca'), bw=L.bw||(L.bw=400), f=razao(est.formato), bh=bw/f; p.style.width=bw+'px'; p.style.height=bh+'px'; p.style.transform=`translate3d(${r.x}px,${r.y}px,0) scale(${r.w/bw},${r.h/bh})`; Movimento.lugar(r); }
