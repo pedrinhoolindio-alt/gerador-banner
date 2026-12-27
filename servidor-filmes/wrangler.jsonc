@@ -2,6 +2,6 @@
   "name": "quasar-filmes",
   "main": "index.js",
   "compatibility_date": "2026-11-19",
-  "vars": { "ORIGENS": "https://pedrinhoolindio-alt.github.io,https://quasar-studio.pedrinhoolindio.workers.dev,https://raw.githack.com" },
+  "vars": { "TRAILER_API_URL": "https://quasar-trailer.onrender.com", "ORIGENS": "https://pedrinhoolindio-alt.github.io,https://quasar-studio.pedrinhoolindio.workers.dev,https://raw.githack.com" },
   "ratelimits": [ { "name": "LIMITE", "namespace_id": "2612", "simple": { "limit": 240, "period": 60 } } ]
 }
