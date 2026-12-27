@@ -32,13 +32,16 @@ export default {
     if (rota === 'imagem' && partes.length === 1) { const c = url.searchParams.get('c') || ''; if (!lista.caminhoServe(c)) return resposta({ erro: 'imagem' }, 400); const r = await lista.arquivo(c); if (!r) return resposta({ erro: 'imagem' }, 404); return new Response(r.body, { headers: { ...cab, 'Content-Type': r.headers.get('content-type'), 'Cache-Control': 'public, max-age=604800' } }); }
     if (rota === 'trailer' && partes.length === 1) {
       if (!await ehLiberado(request)) return resposta({ erro: 'nao_autorizado' }, 403);
-      const yt = (url.searchParams.get('yt') || '').trim(), baseTr = String(env.TRAILER_API_URL || '').replace(/\/+$/, '');
-      if (!baseTr || !YT_ID.test(yt)) return resposta({ ok: false, motivo: !baseTr ? 'sem_servico' : 'sem_trailer' }, 404);
+      const yt = (url.searchParams.get('yt') || '').trim(), q = (url.searchParams.get('q') || '').trim().slice(0, 100), baseTr = String(env.TRAILER_API_URL || '').replace(/\/+$/, '');
+      if (!baseTr || (!YT_ID.test(yt) && q.length < 2)) return resposta({ ok: false, motivo: !baseTr ? 'sem_servico' : 'sem_trailer' }, 404);
       const durRaw = parseInt(url.searchParams.get('dur') || '0', 10);
       const dur = isFinite(durRaw) && durRaw > 0 ? Math.min(180, durRaw) : 0;
       const h = { 'User-Agent': 'QuasarStudio/1.0' };
       if (env.TRAILER_API_KEY) h['Authorization'] = 'Bearer ' + env.TRAILER_API_KEY;
-      const vid = await fetch(`${baseTr}/clip?yt=${encodeURIComponent(yt)}&dur=${dur}`, { headers: h, signal: AbortSignal.timeout(60000) });
+      const qs = new URLSearchParams({ dur: String(dur) });
+      if (YT_ID.test(yt)) qs.set('yt', yt);
+      if (q) qs.set('q', q);
+      const vid = await fetch(`${baseTr}/clip?${qs.toString()}`, { headers: h, signal: AbortSignal.timeout(90000) });
       if (!vid.ok || !vid.body) return resposta({ ok: false, motivo: 'falha_video' }, 502);
       const hVid = { ...cab, 'Content-Type': vid.headers.get('content-type') || 'video/mp4', 'Cache-Control': 'public, max-age=86400', 'X-Trailer-Fonte': 'lista' };
       if (vid.headers.get('content-length')) hVid['Content-Length'] = vid.headers.get('content-length');
@@ -53,7 +56,7 @@ export default {
 
     // três memórias: a deste processo, a da Cloudflare e a do navegador (pelo Cache-Control).
     async function guardada(chave, vale, buscar) { const tem = memoria.get(chave); if (tem && tem.ate > Date.now()) return tem.corpo;
-      const guardado = typeof caches !== 'undefined' && caches.default, ficha = new Request('https://memoria.quasar/lista6/' + chave), guardar = corpo => { memoria.set(chave, { corpo, ate: Date.now() + vale * 1000 }); if (memoria.size > 200) memoria.delete(memoria.keys().next().value); return corpo; };
+      const guardado = typeof caches !== 'undefined' && caches.default, ficha = new Request('https://memoria.quasar/lista7/' + chave), guardar = corpo => { memoria.set(chave, { corpo, ate: Date.now() + vale * 1000 }); if (memoria.size > 200) memoria.delete(memoria.keys().next().value); return corpo; };
       try { const r = guardado && await guardado.match(ficha); if (r) return guardar(await r.text()); } catch (e) {}
       const corpo = guardar(JSON.stringify({ itens: await buscar() })); if (guardado) { const g = guardado.put(ficha, new Response(corpo, { headers: { 'Cache-Control': `public, max-age=${vale}` } })).catch(() => 0); ctx && ctx.waitUntil ? ctx.waitUntil(g) : await g; } return corpo; }
     const chave = partes.join('/'), antiga = memoria.get(chave), liberado = await ehLiberado(request);
