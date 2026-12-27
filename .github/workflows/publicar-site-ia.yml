@@ -1,0 +1,44 @@
+name: "Site da Quasar IA: publicar"
+
+# Publica só o Worker quasar-ia-vitrine, com os arquivos já montados do commit aprovado. Não cria serviço novo e não toca nos outros.
+on:
+  push:
+    branches: [publicar-site-quasar-ia]
+
+permissions:
+  contents: read
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
+      NOME: quasar-ia-vitrine
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7ea9334e8231e8e91b7a6f56292d003aac96e2e1
+          path: site
+          persist-credentials: false
+      - name: Guardar a versão de antes
+        run: |
+          set -euo pipefail
+          mkdir /tmp/w && cd /tmp/w
+          # se o serviço não existir, para aqui: nada novo é criado
+          npx --yes wrangler@4.36.0 deployments list --name "$NOME" --json > d.json 2>/tmp/erro.txt || { echo "Não consegui ler o serviço."; exit 1; }
+          jq -r 'sort_by(.created_on) | .[-3:][] | "antes: \(.created_on) versao \([.versions[].version_id] | join(","))"' d.json
+          V=$(jq -r 'sort_by(.created_on) | .[-1].versions[0].version_id' d.json)
+          npx --yes wrangler@4.36.0 versions view "$V" --name "$NOME" --json > v.json 2>/tmp/erro.txt || { echo "Não consegui ler a versão."; exit 1; }
+          jq -c '{ligacoes: [.resources.bindings[]? | .type], script: .resources.script.handlers}' v.json
+          # com alguma ligação além dos arquivos, para e deixa como está
+          jq -e '[.resources.bindings[]? | select(.type != "assets")] | length == 0' v.json
+      - name: Publicar
+        run: |
+          set -euo pipefail
+          rm -rf site/.git
+          test -f site/index.html && test -f site/arte/sala.webp && test -f site/assets/index-BOiQ4JM0.js
+          cd /tmp/w
+          npx --yes wrangler@4.36.0 deploy --name "$NOME" --assets "$GITHUB_WORKSPACE/site" --compatibility-date 2026-11-19 > saida.txt 2>&1 || { grep -iE 'error|code:' saida.txt | sed -E 's/[0-9a-f]{32}/(oculto)/g; s/[^ ]+@[^ ]+/(oculto)/g'; exit 1; }
+          grep -E 'Uploaded|Deployed|workers.dev|Version ID' saida.txt
