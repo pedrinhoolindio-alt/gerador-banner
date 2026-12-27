@@ -1,7 +1,7 @@
 // Liga a entrada animada (entrada.js) ao acesso de verdade e à tela de clientes do dono.
 { const A=window.QuasarAcesso, T=window.QuasarEntrada, $=i=>document.getElementById(i), B=document.body, DESTINO='../';
-  const frase={rede:'Sem internet agora. Confira a conexão e tente de novo.',limite:'Muitas tentativas. Espere um minuto e tente de novo.',servidor:'Não deu certo agora. Tente de novo.',bloqueado:'Seu acesso está pausado. Fale com quem cadastrou você.',sessao:'Seu acesso venceu. Entre de novo.',fraca:'Essa senha é fácil de descobrir. Escolha outra.'};
-  const dizer=e=>e.message&&e.tipo==='recado'?e.message:frase[e.tipo]||frase.servidor;
+  const frase={rede:'Sem internet agora. Confira a conexão e tente de novo.',limite:'Muitas tentativas. Espere um minuto e tente de novo.',servidor:'Não deu certo agora. Tente de novo.',bloqueado:'Seu acesso está pausado. Fale com quem cadastrou você.',vencido:'Seu plano venceu. Fale com quem cadastrou você para renovar.',sessao:'Seu acesso venceu. Entre de novo.',fraca:'Essa senha é fácil de descobrir. Escolha outra.'};
+  const dizer=e=>e.message&&(e.tipo==='recado'||e.tipo==='vencido')&&e.message!==e.tipo?e.message:frase[e.tipo]||frase.servidor;
   let eu=null, codigo='';
 
   // ---------- entrar ----------
@@ -16,10 +16,11 @@
   $('nova').addEventListener('input',()=>{ $('rNova').textContent=''; T.acender(Math.min(30,Math.round($('nova').value.length*30/8))); });
 
   // ---------- chegada ----------
-  function saudar(){ const d=eu.papel==='dono'; $('tituloDia').textContent=`Bem-vindo, ${eu.nome.split(/\s+/)[0]}`; $('abrirClientes').hidden=!d; $('chegadaTexto').textContent=d?'Abra o gerador ou cuide de quem pode entrar.':'Abrindo o gerador.'; }
+  const gere=()=>!!eu&&(eu.papel==='dono'||eu.revendedor);
+  function saudar(){ const d=gere(); $('tituloDia').textContent=`Bem-vindo, ${eu.nome.split(/\s+/)[0]}`; $('abrirClientes').hidden=!d; $('chegadaTexto').textContent=d?'Abra o gerador ou cuide dos seus clientes.':'Abrindo o gerador.'; }
   let indo=false; const ir=()=>{ if(indo) return; indo=true; location.assign(DESTINO); };
-  T.vai=()=>{ T.passagem=eu&&eu.papel!=='dono'?ir:null; adiantar(); };
-  T.chegou=()=>{ if(eu?.papel!=='dono') ir(); };
+  T.vai=()=>{ T.passagem=eu&&!gere()?ir:null; adiantar(); };
+  T.chegou=()=>{ if(!gere()) ir(); };
   // com o acesso liberado, baixa o gerador enquanto a animação passa: quando ela acaba, ele já está no aparelho
   let adiantou=false; async function adiantar(){ if(adiantou) return; adiantou=true; try{ const base=new URL(DESTINO,location.href), le=async u=>{ const r=await fetch(u,{credentials:'same-origin'}); if(!r.ok) throw 0; return r.text(); }, D=new DOMParser().parseFromString(await le(base),'text/html');
     const us=[...D.querySelectorAll('link[rel=stylesheet],link[rel=preload],script[src]')].filter(l=>!l.media||matchMedia(l.media).matches).map(l=>new URL(l.getAttribute('href')||l.getAttribute('src'),base)).filter(u=>u.origin===base.origin), ab=us.find(u=>/\/abertura\.js$/.test(u.pathname));
@@ -27,22 +28,10 @@
   T.saiu=()=>{ A.sair(); eu=null; mostrar(false); };
   addEventListener('pageshow',e=>{ if(e.persisted) location.reload(); });
   // quem já entrou neste aparelho não digita de novo
-  if(!codigo&&A.temSessao()){ T.ocupar(true); A.quem().then(c=>{ eu=c; saudar(); if(c.papel==='dono'){ T.direto(); adiantar(); } else location.replace(DESTINO); },e=>{ T.ocupar(false); if(e.tipo!=='sessao') T.recusar(dizer(e),false); }); }
+  if(!codigo&&A.temSessao()){ T.ocupar(true); A.quem().then(c=>{ eu=c; saudar(); if(gere()){ T.direto(); adiantar(); } else location.replace(DESTINO); },e=>{ T.ocupar(false); if(e.tipo!=='sessao') T.recusar(dizer(e),false); }); }
 
-  // ---------- clientes, só para o dono ----------
-  const novo=(t,o={},...f)=>{ const e=Object.assign(document.createElement(t),o); e.append(...f); return e; };
-  const dia=q=>new Date(q).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Fortaleza'});
-  function mostrar(v){ $('clientes').hidden=!v; B.classList.toggle('vendoClientes',v); if(v){ $('tClientes').focus({preventScroll:true}); listar(); } else { $('novoLink').hidden=true; $('linkConvite').value=''; } }
+  // ---------- o Painel fica em painel.js: do dono, e do revendedor com os clientes dele ----------
+  const P=window.QuasarPainel({A,dizer,eu:()=>eu,abriu:v=>{ $('clientes').hidden=!v; B.classList.toggle('vendoClientes',v); }});
+  function mostrar(v){ P.mostrar(v); }
   $('abrirClientes').addEventListener('click',()=>mostrar(true)); $('fecharClientes').addEventListener('click',()=>{ mostrar(false); $('abrirClientes').focus(); });
-  const recado=t=>{ $('rClientes').textContent=t; };
-  async function fazer(botao,f){ if(botao.disabled) return; botao.disabled=true; recado(''); try{ await f(); }catch(e){ if(e.tipo==='sessao'){ location.reload(); return; } recado(dizer(e)); } finally{ botao.disabled=false; } }
-  async function listar(){ let l; try{ l=(await A.clientes('listar')).clientes; }catch(e){ recado(dizer(e)); return; } const so=l.filter(c=>c.papel!=='dono'); $('vazioClientes').hidden=!!so.length; $('listaClientes').replaceChildren(...so.map(linha)); }
-  function linha(c){ const estado=!c.ativo?['Bloqueado','nao']:c.senha_criada?['Liberado','sim']:c.link_ate?['Esperando criar a senha','meio']:['Link venceu','meio'];
-    const link=novo('button',{type:'button',className:'vazio',textContent:'Link novo',hidden:!c.ativo}), trava=novo('button',{type:'button',className:'vazio'+(c.ativo?' perigo':''),textContent:c.ativo?'Bloquear':'Liberar'});
-    link.addEventListener('click',()=>fazer(link,async()=>{ const {codigo}=await A.clientes('link',{id:c.id}); darLink(c.nome,codigo); await listar(); }));
-    let certeza=0; trava.addEventListener('click',()=>{ if(c.ativo&&!certeza){ trava.textContent='Bloquear mesmo?'; certeza=setTimeout(()=>{ certeza=0; trava.textContent='Bloquear'; },4000); return; } clearTimeout(certeza); fazer(trava,async()=>{ await A.clientes('ativo',{id:c.id,ativo:!c.ativo}); await listar(); }); });
-    return novo('li',{},novo('div',{className:'quem'},novo('b',{textContent:c.nome}),novo('span',{textContent:c.email}),novo('small',{},novo('i',{className:estado[1]}),estado[0]+(c.ultimo_acesso&&c.ativo?`, entrou em ${dia(c.ultimo_acesso)}`:''))),novo('div',{className:'acoes'},link,trava)); }
-  function darLink(nome,codigo){ const u=new URL(location.pathname,location.origin).href+'#convite='+codigo; $('linkConvite').value=u; $('tLink').textContent=`Mande este link para ${nome}`; $('copiarLink').textContent='Copiar'; $('zapLink').href='https://wa.me/?text='+encodeURIComponent(`Seu acesso ao Quasar Studio está pronto. Abra este link para criar a sua senha. Ele vale por 7 dias e só uma vez:\n${u}`); $('novoLink').hidden=false; $('novoLink').scrollIntoView({block:'nearest'}); }
-  $('copiarLink').addEventListener('click',async()=>{ try{ await navigator.clipboard.writeText($('linkConvite').value); $('copiarLink').textContent='Copiado'; }catch{ $('linkConvite').select(); } });
-  $('cadastrar').addEventListener('submit',e=>{ e.preventDefault(); const n=$('cNome').value.trim(), m=$('cEmail').value.trim(); if(!n) return recado('Digite o nome.'), $('cNome').focus(); if(!/^\S+@\S+\.\S{2,}$/.test(m)) return recado('E-mail incompleto. Confira o @ e o final.'), $('cEmail').focus(); fazer($('bCadastrar'),async()=>{ const {codigo}=await A.clientes('criar',{nome:n,email:m}); $('cadastrar').reset(); darLink(n,codigo); await listar(); }); });
 }
