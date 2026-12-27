@@ -15,7 +15,7 @@ const curta = (status, extra = {}) => new Response(null, { status, headers: { 'C
 async function cliente(passe, base) { const h = { apikey: CHAVE, Authorization: 'Bearer ' + passe }, pega = async c => { const r = await fetch(base + c, { headers: h, signal: AbortSignal.timeout(8000) }); if (r.status === 401 || r.status === 403) throw 401; if (!r.ok) throw 502; return r.json(); };
   // as duas perguntas vão juntas para o Supabase; o número lido do passe só vale se o Supabase disser que o passe é mesmo dessa pessoa
   let de = ''; try { de = JSON.parse(atob(passe.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch { /* passe estragado */ } if (!/^[0-9a-f-]{36}$/.test(de || '')) throw 401;
-  const [{ id }, [c]] = await Promise.all([pega('/auth/v1/user'), pega('/rest/v1/clientes?select=ativo&id=eq.' + de)]); if (id !== de) throw 401; if (!c || c.ativo !== true) throw 403; return id; }
+  const [{ id }, [c]] = await Promise.all([pega('/auth/v1/user'), pega('/rest/v1/clientes?select=ativo,vence_em&id=eq.' + de)]); if (id !== de) throw 401; if (!c || c.ativo !== true) throw 403; if (c.vence_em && Date.parse(c.vence_em) <= Date.now()) throw 402; return id; }
 
 // sem o cookie, a página do gerador vira esta passagem, que não tem nada dele: quem já entrou neste aparelho renova o acesso aqui mesmo, e os outros vão para a entrada
 const PASSAGEM = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quasar Studio</title><meta name="color-scheme" content="dark"><meta name="theme-color" content="#04070d"><style>html{background:#04070d;color:#fff;font:16px sans-serif}</style></head><body><script>
@@ -32,7 +32,7 @@ async function sessao(req, env, url) {
   if (env.LIMITE) { const { success } = await env.LIMITE.limit({ key: req.headers.get('CF-Connecting-IP') || 'sem-ip' }); if (!success) return curta(429); }
   const m = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(req.headers.get('Authorization') || ''); if (!m || m[1].length > 4000) return curta(401);
   try { const t = `${await cliente(m[1], env.SUPABASE || BASE)}.${Math.floor(Date.now() / 1000) + VALE}`; return curta(204, { 'Set-Cookie': biscoito(`${t}.${await assinar(env.SESSAO_SEGREDO, t)}`, VALE) }); }
-  catch (e) { return curta(typeof e === 'number' ? e : 502, e === 401 || e === 403 ? { 'Set-Cookie': biscoito('', 0) } : {}); } }
+  catch (e) { return curta(typeof e === 'number' ? e : 502, e === 401 || e === 402 || e === 403 ? { 'Set-Cookie': biscoito('', 0) } : {}); } }
 
 // o iPhone só toca vídeo se o servidor souber entregar um pedaço do arquivo
 async function pedaco(req, r) { const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('Range') || ''); if (r.status !== 200 || !m || (!m[1] && !m[2])) return r; const b = await r.arrayBuffer(), n = b.byteLength, de = m[1] ? +m[1] : Math.max(0, n - +m[2]), ate = m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1, h = new Headers(r.headers);
