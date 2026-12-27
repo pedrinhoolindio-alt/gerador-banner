@@ -49,7 +49,25 @@ function montarOpcoes(jaAberto){ const it=est.item, d=it.d, a=est.aba, o=$('opco
 // ---------- trailer de filme/série ----------
 function abaTrailer(it,{por,regua,linhaDe,chave,rs}){
   const tr=it.trailer||{}, tem=!!tr.url, durAtual=tr.dur!=null?Number(tr.dur):(tem?0:8);
+  const filme=it.f||{}, yt=String(filme.youtube||'').match(/^[A-Za-z0-9_-]{11}$/)?.[0]||'';
+  // O trailer é localizado no catálogo e reproduzido pelo player oficial do YouTube.
+  if(!yt && it.completar && !it._ytMetadataLoading){
+    it._ytMetadataLoading=true;
+    Promise.resolve(it.completar()).finally(()=>{ it._ytMetadataLoading=false; if(est.item===it&&est.tela==='painel') montarOpcoes(); });
+  }
   const atualizar=mud=>{ it.trailer={...tr,...mud}; it.v++; Movimento.marcar(); if(est.modo!=='movimento') Movimento.escolher('movimento'); else{ Movimento.sair(); Movimento.preparar(); } montarOpcoes(); };
+  if(yt){
+    const moldura=el('div',{className:'opcao',style:{width:'100%',padding:'10px',boxSizing:'border-box',background:'#080d16',border:'1px solid rgba(255,255,255,.12)',borderRadius:'14px'}});
+    const rotulo=el('p',{className:'sub',textContent:'TRAILER OFICIAL • YOUTUBE',style:{margin:'0 0 9px',letterSpacing:'.08em'}});
+    const quadro=el('div',{style:{position:'relative',width:'100%',aspectRatio:'16 / 9',overflow:'hidden',borderRadius:'10px',background:'#000'}});
+    quadro.append(el('iframe',{src:'https://www.youtube-nocookie.com/embed/'+yt+'?autoplay=0&rel=0',title:'Trailer de '+(filme.titulo||it.nome||'filme')+' no YouTube',allow:'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share',referrerPolicy:'strict-origin-when-cross-origin',allowFullscreen:true,style:{position:'absolute',inset:'0',width:'100%',height:'100%',border:'0'}}));
+    moldura.append(rotulo,quadro);
+    por(moldura);
+    por(el('a',{className:'ficha opcao',href:'https://www.youtube.com/watch?v='+yt,target:'_blank',rel:'noopener noreferrer',textContent:'Abrir trailer no YouTube ↗'}));
+  } else {
+    const q=encodeURIComponent(((filme.titulo||it.nome||'')+(filme.ano?' '+filme.ano:'')+' trailer oficial').trim());
+    por(el('a',{className:'ficha opcao',href:'https://www.youtube.com/results?search_query='+q,target:'_blank',rel:'noopener noreferrer',textContent:'Procurar trailer oficial no YouTube ↗'}));
+  }
   const inp=el('input',{type:'file',accept:'video/*,.mp4,.mov,.webm,.m4v','aria-label':'Escolher vídeo do trailer',style:{display:'none'}});
   inp.onchange=async()=>{ const arq=inp.files[0]; inp.value=''; if(!arq) return; avisar('Lendo o trailer...',true); try{ const info=await VideoFilme.lerTrailer(arq); if(tr.url) URL.revokeObjectURL(tr.url); it._semTrailerAuto=false; it.trailer={...info,auto:false,ini:0,dur:0,modo:tr.modo||'cinema',anim:tr.anim||'suave',som:tr.som!==false}; it.v++; est.modo='movimento'; Movimento.marcar(); if(est.tela==='painel') voltarPara('detalhe'); else{ Movimento.sair(); Movimento.preparar(); } avisar(`Trailer completo carregado (${Math.round(info.duracao)}s). Montando vídeo...`); }catch(e){ avisar(e&&e.message||'Não consegui abrir esse vídeo. Tente um MP4.'); } };
   por(inp);
