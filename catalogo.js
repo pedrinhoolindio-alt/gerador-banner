@@ -50,6 +50,7 @@ const Catalogo=(()=>{
     await Promise.all([um(),um(),um()]); if(!valendo()) return; cat.andando=false; if(!cat.itens.length) cat.estado=falhas&&falhas===categorias.length?'erro':'vazio'; avisar(); }
   const texto=()=>({buscando:cat.busca&&cat.total?`Procurando “${cat.busca}” no catálogo: ${Math.round(cat.feitas/cat.total*100)}%`:'Buscando os títulos',erro:`Não consegui abrir o catálogo agora${cat.por?` (${cat.por})`:''}. Toque de novo em uma opção.`,vazio:cat.busca?`Nada encontrado para “${cat.busca}”.`:'Nada por aqui agora. Tente outra opção.'}[cat.estado]||(cat.busca?`Resultado para “${cat.busca}”. ${cat.andando?`Procurando mais: ${Math.round(cat.feitas/cat.total*100)}%.`:'Toque em um título e o banner sai pronto.'}`:'Toque em um título e o banner sai pronto.'));
   const esquecer=()=>caches.delete(CAIXA).catch(()=>0);
-  const trailerUrl=it=>{ if(!ligado()||!it||!it.f) return ''; const f=it.f, p=new URLSearchParams(); if(f.youtube) p.set('yt',f.youtube); const q=((f.titulo||it.nome||'')+(f.ano?' '+f.ano:'')).trim(); if(q) p.set('q',q); if(!p.has('yt')&&!p.has('q')) return ''; return 'https://quasar-trailer.onrender.com/clip?'+p.toString(); };
+  // O trailer do catálogo é reproduzido pelo player oficial do YouTube em trailer-banner.js. Não baixar pelo antigo servidor /clip.
+  const trailerUrl=()=>'';
   return {esquecer,ligado,cat,buscar,texto,trailerUrl,filtros:()=>['Novidades',...GENEROS.filter(g=>!categorias.length||categorias.some(c=>g[1].test(c.nome))).map(g=>g[0])]};
 })();
