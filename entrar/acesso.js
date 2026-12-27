@@ -33,6 +33,11 @@ window.QuasarAcesso=(()=>{
     temSessao:()=>!!ler(), quem, lembrado,
     passe, // passe de curta duração, só para mandar a um servidor nosso que confira o dono (veja CONFERIR-DONO.md)
     async entrar(email,senha,manter){ gravar(await pedir('/auth/v1/token?grant_type=password',{corpo:{email:email.trim().toLowerCase(),password:senha}}),manter); return quem(); },
+    // envia o link oficial de recuperação de senha direto para o e-mail cadastrado no Supabase
+    async recuperar(email){ const para=new URL(location.pathname,location.origin).href; return pedir('/auth/v1/recover?redirect_to='+encodeURIComponent(para),{corpo:{email:email.trim().toLowerCase()}}); },
+    // grava a senha nova usando o token vindo do link de recuperação por e-mail
+    async definirSenha(d,senha){ if(d.token_hash&&!d.access_token) d=await pedir('/auth/v1/verify',{corpo:{type:'recovery',token_hash:d.token_hash}});
+      try{ await pedir('/auth/v1/user',{metodo:'PUT',corpo:{password:senha},passe:d.access_token}); }catch(e){ if(e.tipo!=='mesma') throw e; } gravar(d,true); return quem(); },
     // link de convite: troca o código por uma sessão e grava a senha que a pessoa escolheu
     async criarSenha(codigo,senha){ if(convidado.codigo!==codigo){ const {passe}=await pedir('/functions/v1/clientes',{corpo:{acao:'convite',codigo}}); convidado.d=await pedir('/auth/v1/verify',{corpo:{type:'recovery',token_hash:passe}}); convidado.codigo=codigo; }
       try{ await pedir('/auth/v1/user',{metodo:'PUT',corpo:{password:senha},passe:convidado.d.access_token}); }catch(e){ if(e.tipo!=='mesma') throw e; } gravar(convidado.d,true); return {...await quem(),email:convidado.d.user?.email}; },
