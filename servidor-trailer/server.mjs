@@ -99,7 +99,26 @@ async function prepararTrailer(yt, q, dur) {
   return prom;
 }
 
+const ORIGENS_PERMITIDAS = new Set([
+  'https://pedrinhoolindio-alt.github.io',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173'
+]);
+
 const server = http.createServer(async (req, res) => {
+  const origem = req.headers.origin || '';
+  if (ORIGENS_PERMITIDAS.has(origem)) {
+    res.setHeader('Access-Control-Allow-Origin', origem);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition, Content-Length');
+  }
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
   const url = new URL(req.url || '/', `http://localhost:${PORT}`);
   if (req.method === 'GET' && url.pathname === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json' });
