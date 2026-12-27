@@ -34,10 +34,11 @@ export default {
       if (!await ehLiberado(request)) return resposta({ erro: 'nao_autorizado' }, 403);
       const yt = (url.searchParams.get('yt') || '').trim(), baseTr = String(env.TRAILER_API_URL || '').replace(/\/+$/, '');
       if (!baseTr || !YT_ID.test(yt)) return resposta({ ok: false, motivo: !baseTr ? 'sem_servico' : 'sem_trailer' }, 404);
-      const dur = Math.max(6, Math.min(15, parseInt(url.searchParams.get('dur') || '10', 10) || 10));
+      const durRaw = parseInt(url.searchParams.get('dur') || '0', 10);
+      const dur = isFinite(durRaw) && durRaw > 0 ? Math.min(180, durRaw) : 0;
       const h = { 'User-Agent': 'QuasarStudio/1.0' };
       if (env.TRAILER_API_KEY) h['Authorization'] = 'Bearer ' + env.TRAILER_API_KEY;
-      const vid = await fetch(`${baseTr}/clip?yt=${encodeURIComponent(yt)}&dur=${dur}`, { headers: h, signal: AbortSignal.timeout(25000) });
+      const vid = await fetch(`${baseTr}/clip?yt=${encodeURIComponent(yt)}&dur=${dur}`, { headers: h, signal: AbortSignal.timeout(60000) });
       if (!vid.ok || !vid.body) return resposta({ ok: false, motivo: 'falha_video' }, 502);
       const hVid = { ...cab, 'Content-Type': vid.headers.get('content-type') || 'video/mp4', 'Cache-Control': 'public, max-age=86400', 'X-Trailer-Fonte': 'lista' };
       if (vid.headers.get('content-length')) hVid['Content-Length'] = vid.headers.get('content-length');

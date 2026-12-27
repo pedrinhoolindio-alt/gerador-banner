@@ -3,7 +3,7 @@
 const VideoFilme = (() => {
   const FPS = 30, SR = 48000;
   const TIPOS = l => l > 800 ? ['avc1.640028', 'avc1.4d0028', 'avc1.42e028'] : ['avc1.64001f', 'avc1.4d001f', 'avc1.42e01f'];
-  const PESO = 6.8e6 * 8, TAXA = (w, h, s = 0) => Math.round(Math.min(w * h * FPS * (w > 800 ? .075 : .105), s ? PESO / s : 1 / 0));
+  const PESO = 14e6 * 8, TAXA = (w, h, s = 0) => Math.round(Math.min(w * h * FPS * (w > 800 ? .075 : .105), s ? PESO / s : 1 / 0));
   const FS = { story: { alt: .60, tit: .092, s: 44, min: 30, cabe: .30 }, feed: { alt: .585, tit: .088, s: 37, min: 27, cabe: .25 }, quadrado: { alt: .52, tit: .086, s: 32, min: 24, cabe: .24 } };
   const espera = ms => new Promise(r => setTimeout(r, ms));
   const lim = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
@@ -374,9 +374,8 @@ const VideoFilme = (() => {
       const file = new File([blob], nome, { type: ct });
       const info = await lerTrailer(file);
       const prev = it.trailer || {};
-      const dur0 = Math.max(4, Math.min(10, Number(prev.dur) || Math.floor(info.duracao)));
-      const ini0 = info.duracao > dur0 + 3 ? 2 : 0;
-      it.trailer = { ...info, auto: true, fonte: 'Apple Trailers', ini: ini0, dur: dur0, modo: prev.modo || 'cinema', anim: prev.anim || 'suave', som: prev.som !== false };
+      const dur0 = prev.dur != null ? Number(prev.dur) : 0; // 0 = trailer completo
+      it.trailer = { ...info, auto: true, fonte: 'Lista', ini: 0, dur: dur0, modo: prev.modo || 'cinema', anim: prev.anim || 'suave', som: prev.som !== false };
       return it.trailer;
     } catch (e) {
       console.warn('trailer auto', e && e.message);
@@ -406,8 +405,11 @@ const VideoFilme = (() => {
 
     const tr = it.trailer || null;
     if (tr && tr.url) status('Montando vídeo com trailer...');
-    const dur = Math.max(4, Math.min(15, Number(tr && tr.dur) || (tr && tr.url ? Math.min(10, Math.floor(tr.duracao)) : 8)));
-    const ini = tr && tr.url ? lim(Number(tr.ini) || 0, 0, Math.max(0, tr.duracao - dur)) : 0;
+    const durReq = tr && tr.dur != null ? Number(tr.dur) : (tr && tr.url ? 0 : 8);
+    const dur = tr && tr.url
+      ? Math.max(4, Math.min(180, durReq > 0 ? Math.min(durReq, tr.duracao) : tr.duracao))
+      : Math.max(4, Math.min(30, durReq || 8));
+    const ini = tr && tr.url && durReq > 0 ? lim(Number(tr.ini) || 0, 0, Math.max(0, tr.duracao - dur)) : 0;
     const modo = (tr && tr.modo) || 'cinema';
     const anim = (tr && tr.anim) || 'suave';
     const querSom = !!(tr && tr.url && tr.som !== false && comprimirSom);
@@ -492,42 +494,5 @@ const VideoFilme = (() => {
     }
   }
 
-  // Captura um trecho do trailer direto de uma aba do navegador (vídeo + áudio da aba, sem baixar nada)
-  async function capturarAba(durSeg = 10, aoContar = () => 0) {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || typeof MediaRecorder === 'undefined') {
-      throw new Error('Captura de aba disponível no Chrome/Edge do computador. No celular, use "Escolher vídeo do trailer".');
-    }
-    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true, preferCurrentTab: false });
-    const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
-    const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 4500000 } : { videoBitsPerSecond: 4500000 });
-    const partes = [];
-    const pararTudo = () => stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
-    return new Promise((ok, no) => {
-      let rest = durSeg, timer = null;
-      aoContar(rest);
-      timer = setInterval(() => {
-        rest--;
-        if (rest > 0) aoContar(rest);
-        else { clearInterval(timer); if (rec.state === 'recording') rec.stop(); }
-      }, 1000);
-      stream.getVideoTracks()[0].addEventListener('ended', () => { clearInterval(timer); if (rec.state === 'recording') rec.stop(); }, { once: true });
-      rec.ondataavailable = e => { if (e.data && e.data.size) partes.push(e.data); };
-      rec.onerror = e => { clearInterval(timer); pararTudo(); no(e.error || new Error('Erro ao gravar a aba')); };
-      rec.onstop = async () => {
-        clearInterval(timer); pararTudo();
-        try {
-          const tipo = rec.mimeType || mime || 'video/webm';
-          const blob = new Blob(partes, { type: tipo });
-          if (blob.size < 10000) throw new Error('Captura muito curta. Tente novamente.');
-          const file = new File([blob], 'trailer-capturado.webm', { type: tipo });
-          const info = await lerTrailer(file);
-          if (!isFinite(info.duracao) || info.duracao < 1) info.duracao = Math.max(4, durSeg - rest);
-          ok(info);
-        } catch (err) { no(err); }
-      };
-      rec.start(250);
-    });
-  }
-
-  return { fazer, lerTrailer, capturarAba, FPS };
+  return { fazer, lerTrailer, FPS };
 })();
