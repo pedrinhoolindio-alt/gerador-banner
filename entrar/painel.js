@@ -278,14 +278,98 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     box.replaceChildren(colEsq,colDir);
   }
 
-  function pintar(){ if(!D) return; const t=D.clientes, rs=sub()?t.filter(c=>c.revendedor):[], cs=sub()?t.filter(c=>!c.revendedor):t, abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length],['whatsapp','WhatsApp',Z.conversas.reduce((s,c)=>s+(c.unread||0),0)||null]]:[['clientes','Clientes',cs.length],['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
+  // ---------- Tickets de suporte interno dentro do app (Pedro vê todos; revendedor abre e acompanha os próprios) ----------
+  const TK_CATS={duvida:'Dúvida de uso',tecnico:'Problema técnico',video:'Vídeo / Narração',plano:'Plano / Acesso',revenda:'Revenda',outro:'Outro'};
+  const TK_STATUS={aberto:['Aberto','meio'],em_atendimento:['Em atendimento','plano'],aguardando_cliente:['Respondido','sim'],resolvido:['Resolvido','']};
+  let TK={carregando:false,lista:[],sel:'',atual:null,filtro:'',busca:'',novo:false};
+  const horaBr=q=>q?new Date(q).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',...FUSO}):'';
+  async function carregarTickets(silencioso=false){
+    if(!silencioso){ TK.carregando=true; pintarTickets(); }
+    try{
+      const r=await A.clientes('ticket_listar');
+      TK.carregando=false; TK.lista=Array.isArray(r.tickets)?r.tickets:[];
+      if(!TK.sel&&TK.lista.length) TK.sel=TK.lista[0].id;
+      if(TK.sel&&!TK.lista.some(t=>t.id===TK.sel)) TK.sel=TK.lista[0]?.id||'';
+      if(TK.sel&&!TK.novo) await abrirTicket(TK.sel,true);
+      else { TK.atual=null; pintarTickets(); }
+    }catch(e){ TK.carregando=false; recado(dizer(e)); pintarTickets(); }
+  }
+  async function abrirTicket(id,silencioso=false){
+    TK.sel=id; TK.novo=false; if(!silencioso) pintarTickets();
+    try{ TK.atual=await A.clientes('ticket_ver',{id}); }catch(e){ recado(dizer(e)); }
+    pintarTickets();
+  }
+  function pintarTickets(){
+    const box=$('ticketsPainel'); if(!box) return;
+    box.style.display=aba==='tickets'?'grid':'none';
+    box.style.gridTemplateColumns=window.innerWidth<=900?'1fr':'320px minmax(0,1fr)';
+    box.style.gap='14px';
+    const q=TK.busca.toLowerCase();
+    const filtrados=TK.lista.filter(t=>(!TK.filtro||t.status===TK.filtro)&&(!q||[t.protocolo,t.assunto,t.cliente_nome,t.cliente_email,TK_CATS[t.categoria]].some(v=>String(v||'').toLowerCase().includes(q))));
+    const bAtt=el('button',{type:'button',className:'p-btn',textContent:TK.carregando?'Atualizando...':'Atualizar',disabled:TK.carregando,onclick:()=>carregarTickets()});
+    const bNovo=!dono()?el('button',{type:'button',className:'p-btn prim',textContent:'+ Abrir ticket',onclick:()=>{ TK.novo=true; pintarTickets(); }}):null;
+    const inBusca=el('input',{type:'search',value:TK.busca,placeholder:'Buscar protocolo, cliente ou assunto...'});
+    inBusca.addEventListener('input',e=>{ TK.busca=e.target.value; pintarTickets(); });
+    const fBtns=[['','Todos'],['aberto','Abertos'],['em_atendimento','Atendendo'],['aguardando_cliente','Respondidos'],['resolvido','Resolvidos']].map(([k,n])=>el('button',{type:'button',className:'f-chip','aria-pressed':String(TK.filtro===k),textContent:n,onclick:()=>{ TK.filtro=k; pintarTickets(); }}));
+    const ul=el('ul',{className:'z-lista'},...(filtrados.length?filtrados.map(t=>{
+      const [rot,cor]=TK_STATUS[t.status]||[t.status,''];
+      const b=el('button',{type:'button',className:'z-item'+(t.id===TK.sel&&!TK.novo?' sel':''),onclick:()=>abrirTicket(t.id)},
+        el('div',{className:'z-item-top'},el('b',{textContent:`${t.protocolo} · ${t.assunto}`}),el('time',{textContent:horaBr(t.atualizado_em)})),
+        el('span',{className:'z-item-prev',textContent:dono()?`${t.cliente_nome}${t.revendedor_nome?` (rev: ${t.revendedor_nome})`:''} — ${t.ultima_mensagem||''}`:(t.ultima_mensagem||TK_CATS[t.categoria]||'')}),
+        el('div',{className:'z-badges'},el('span',{className:'c-tag '+cor,textContent:rot}),el('span',{className:'c-tag',textContent:TK_CATS[t.categoria]||t.categoria})));
+      return el('li',{},b);
+    }):[el('li',{className:'z-vazio',textContent:TK.carregando?'Carregando tickets...':'Nenhum ticket nesta visualização.'})]));
+    const colEsq=el('div',{className:'z-col'},
+      el('div',{className:'z-head'},el('div',{},el('b',{textContent:dono()?'Tickets de suporte':'Meus tickets'}),el('small',{textContent:`${TK.lista.filter(x=>x.status!=='resolvido').length} em aberto`})),el('div',{className:'acoes'},bNovo,bAtt)),
+      el('div',{className:'z-busca'},inBusca,el('div',{className:'z-filtros'},...fBtns)),ul);
+
+    const colDir=el('div',{className:'z-col'});
+    if(TK.novo&&!dono()){
+      const selCat=el('select',{},...Object.entries(TK_CATS).map(([k,v])=>el('option',{value:k,textContent:v})));
+      const inAss=el('input',{maxLength:120,placeholder:'Assunto do atendimento'});
+      const inMsg=el('textarea',{rows:5,maxLength:2000,placeholder:'Descreva sua dúvida ou problema...'});
+      const bCriar=el('button',{type:'button',className:'p-btn prim',textContent:'Enviar ticket'});
+      bCriar.addEventListener('click',()=>fazer(bCriar,async()=>{
+        if(inAss.value.trim().length<3||!inMsg.value.trim()){ recado('Preencha assunto e descrição.'); return; }
+        const r=await A.clientes('ticket_abrir',{categoria:selCat.value,assunto:inAss.value.trim(),mensagem:inMsg.value.trim()});
+        TK.novo=false; TK.sel=r.id; await carregarTickets(true); recado(`Ticket ${r.protocolo} aberto!`,true);
+      }));
+      colDir.append(el('div',{className:'z-head'},el('b',{textContent:'Novo ticket de suporte'}),el('button',{type:'button',className:'p-btn',textContent:'Cancelar',onclick:()=>{ TK.novo=false; pintarTickets(); }})),
+        el('div',{className:'z-composer',style:'flex:1'},el('div',{className:'z-meta-bar',style:'border:0;padding:0;background:none'},el('small',{textContent:'Categoria:'}),selCat,inAss),el('div',{className:'z-comp-row'},inMsg),el('div',{style:'display:flex;justify-content:flex-end'},bCriar)));
+    }else if(!TK.atual?.ticket){
+      colDir.append(el('div',{className:'z-vazio',textContent:'Selecione um ticket à esquerda para ver o histórico e responder.'}));
+    }else{
+      const tk=TK.atual.ticket, msgs=TK.atual.mensagens||[], [rot,cor]=TK_STATUS[tk.status]||[tk.status,''];
+      const selSt=dono()?el('select',{'aria-label':'Status do ticket'},...Object.entries(TK_STATUS).map(([k,[l]])=>el('option',{value:k,textContent:l,selected:tk.status===k}))):null;
+      if(selSt) selSt.addEventListener('change',()=>fazer(selSt,async()=>{ await A.clientes('ticket_status',{id:tk.id,status:selSt.value}); await carregarTickets(true); recado(`Status do ${tk.protocolo} atualizado.`,true); }));
+      const bResolv=!dono()&&tk.status!=='resolvido'?el('button',{type:'button',className:'p-btn zap',textContent:'Marcar resolvido',onclick:e=>fazer(e.currentTarget,async()=>{ await A.clientes('ticket_status',{id:tk.id,status:'resolvido'}); await carregarTickets(true); recado(`Ticket ${tk.protocolo} resolvido.`,true); })}):null;
+      colDir.append(el('div',{className:'z-head'},
+        el('div',{},el('b',{textContent:`${tk.protocolo} — ${tk.assunto}`}),el('small',{textContent:`${tk.cliente_nome} (${tk.cliente_email}) · ${PLANOS[tk.cliente_plano]||tk.cliente_plano}${tk.revendedor_nome?` · Revendedor: ${tk.revendedor_nome}`:''}`})),
+        el('div',{className:'acoes'},el('span',{className:'c-tag '+cor,textContent:rot}),selSt,bResolv)));
+      const corpo=el('div',{className:'z-chat-body'},...msgs.map(m=>el('div',{className:'z-msg '+(m.papel==='dono'?'out':'in')},m.mensagem,el('small',{textContent:`${m.papel==='dono'?'Suporte Quasar IA':m.autor_nome} · ${horaBr(m.criado_em)}`}))))
+      colDir.append(corpo);
+      requestAnimationFrame(()=>{ corpo.scrollTop=corpo.scrollHeight; });
+      const tx=el('textarea',{placeholder:dono()?'Escreva sua resposta ao cliente...':'Escreva uma mensagem no ticket...'});
+      const bEnv=el('button',{type:'button',className:'p-btn prim',textContent:'Responder'});
+      bEnv.addEventListener('click',()=>fazer(bEnv,async()=>{
+        const m=tx.value.trim(); if(!m){ recado('Digite sua resposta.'); return; }
+        await A.clientes('ticket_responder',{id:tk.id,mensagem:m});
+        tx.value=''; await carregarTickets(true); recado(`Resposta registrada no ticket ${tk.protocolo}.`,true);
+      }));
+      colDir.append(el('div',{className:'z-composer'},el('div',{className:'z-comp-row'},tx,bEnv)));
+    }
+    box.replaceChildren(colEsq,colDir);
+  }
+
+  function pintar(){ if(!D) return; const t=D.clientes, rs=sub()?t.filter(c=>c.revendedor):[], cs=sub()?t.filter(c=>!c.revendedor):t, abertosTk=TK.lista.filter(x=>x.status!=='resolvido').length||null, abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length],['tickets','Tickets',abertosTk],['whatsapp','WhatsApp',Z.conversas.reduce((s,c)=>s+(c.unread||0),0)||null]]:[['clientes','Clientes',cs.length],['tickets','Suporte',abertosTk],['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
     $('tClientes').textContent=dono()?'Painel Administrativo':'Painel de Revenda';
     $('saldo').hidden=dono(); $('saldo').replaceChildren(el('b',{textContent:D.eu.creditos_por_plano?resumoSaldos(D.eu):D.eu.creditos}),D.eu.creditos_por_plano?'':(D.eu.creditos===1?' crédito':' créditos'));
-    $('abas').replaceChildren(...abas.map(([k,n,q])=>{ const b=el('button',{type:'button',role:'tab'},n,q!=null&&el('em',{textContent:q})); b.setAttribute('aria-selected',k===aba); b.addEventListener('click',()=>{ aba=k; filtro=''; aberto=''; recado(''); if(k==='whatsapp'){ iniciarTimerZap(); carregarZap(); } else { pararTimerZap(); } pintar(); }); return b; }));
-    const ul=$('listaClientes'), ext=aba==='extrato', res=aba==='resumo', zap=aba==='whatsapp';
-    $('resumo').hidden=!res; $('zapPainel').hidden=!zap; $('pTools').hidden=res||ext||zap; $('meuExtrato').hidden=!ext; ul.hidden=res||ext||zap;
+    $('abas').replaceChildren(...abas.map(([k,n,q])=>{ const b=el('button',{type:'button',role:'tab'},n,q!=null&&el('em',{textContent:q})); b.setAttribute('aria-selected',k===aba); b.addEventListener('click',()=>{ aba=k; filtro=''; aberto=''; recado(''); if(k==='whatsapp'){ iniciarTimerZap(); carregarZap(); } else { pararTimerZap(); } if(k==='tickets') carregarTickets(); pintar(); }); return b; }));
+    const ul=$('listaClientes'), ext=aba==='extrato', res=aba==='resumo', zap=aba==='whatsapp', tks=aba==='tickets';
+    $('resumo').hidden=!res; $('zapPainel').hidden=!zap; $('ticketsPainel').hidden=!tks; $('pTools').hidden=res||ext||zap||tks; $('meuExtrato').hidden=!ext; ul.hidden=res||ext||zap||tks;
     if(res){ $('vazioClientes').hidden=true; pintarResumo(); if(!R) buscarResumo(); if(!V) buscarVoz(); return; }
     if(zap){ $('vazioClientes').hidden=true; pintarZap(); return; }
+    if(tks){ $('vazioClientes').hidden=true; pintarTickets(); return; }
     if(ext){ extrato('',$('meuExtrato')); $('vazioClientes').hidden=true; return; }
 
     const base=aba==='revendedores'?rs:cs;

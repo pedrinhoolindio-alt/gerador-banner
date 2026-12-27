@@ -48,6 +48,7 @@ const DO_BANCO: Record<string, [number, string]> = {
   um_nivel: [409, "Somente a Quasar IA pode cadastrar revendedores."],
   tem_credito: [409, "Recolha os créditos dele antes de tirar a revenda."],
   tem_clientes: [409, "Ele ainda tem clientes. Bloqueie o cadastro em vez de tirar a revenda."],
+  limite_tickets: [429, "Você já tem 5 tickets em aberto. Aguarde retorno ou encerre um deles para abrir outro."],
 };
 // deno-lint-ignore no-explicit-any
 const vale = (r: { data: any; error: any }) => { if (r.error) { const m = DO_BANCO[r.error.message]; if (m) throw new Recusa(m[0], m[1], r.error.message); console.error(r.error); throw new Recusa(500, RUIM); } return r.data; };
@@ -69,13 +70,20 @@ function conferirCrm(req: Request) {
   if (!igualConstante(segredo, recebido)) throw new Recusa(401, "Chave do CRM inválida.");
 }
 
-// quem está pedindo no painel: o dono ou um revendedor cadastrado pelo dono (de IS NULL)
-async function quem(req: Request, soDono = false): Promise<Eu> {
+// qualquer usuário logado e ativo (cliente, revendedor ou dono) — usado nos tickets de suporte interno
+async function quemQualquer(req: Request): Promise<Eu> {
   const t = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
   const { data } = t ? await adm.auth.getUser(t) : { data: { user: null } };
   if (!data.user) throw new Recusa(401, "Entre de novo.");
   const c = vale(await adm.from("clientes").select("id,nome,email,fone,papel,ativo,revendedor,de,plano,vence_em,creditos").eq("id", data.user.id).maybeSingle());
-  if (!c?.ativo || (c.papel !== "dono" && (soDono || !c.revendedor || c.de !== null))) {
+  if (!c?.ativo) throw new Recusa(403, "Seu acesso está pausado.");
+  return c;
+}
+
+// quem está pedindo no painel: o dono ou um revendedor cadastrado pelo dono (de IS NULL)
+async function quem(req: Request, soDono = false): Promise<Eu> {
+  const c = await quemQualquer(req);
+  if (c.papel !== "dono" && (soDono || !c.revendedor || c.de !== null)) {
     throw new Recusa(403, soDono ? "Só o dono pode fazer isso." : "Você não pode fazer isso.");
   }
   const vencido = !!c?.vence_em && new Date(c.vence_em) <= new Date();
@@ -365,6 +373,44 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
       return await callCrm(`/scheduled/${encodeURIComponent(sid)}`, "DELETE");
     }
     throw new Recusa(400, "Operação de WhatsApp inválida.");
+  },
+
+  // ---------- Suporte interno por Tickets de Atendimento (dentro do app) ----------
+  async ticket_abrir(p, req) {
+    const eu = await quemQualquer(req);
+    const cat = String(p.categoria ?? "duvida").trim();
+    const ass = String(p.assunto ?? "").trim().slice(0, 120);
+    const msg = String(p.mensagem ?? "").trim().slice(0, 2000);
+    if (ass.length < 3) throw new Recusa(400, "Escreva um assunto curto (mínimo 3 letras).");
+    if (!msg) throw new Recusa(400, "Descreva como podemos ajudar.");
+    return vale(await adm.rpc("abrir_ticket", { quem: eu.id, cat, ass, msg }));
+  },
+  async ticket_listar(p, req) {
+    const eu = await quemQualquer(req);
+    const filtro = p.status ? String(p.status).trim() : null;
+    return { tickets: vale(await adm.rpc("listar_tickets", { quem: eu.id, filtro_status: filtro })) };
+  },
+  async ticket_ver(p, req) {
+    const eu = await quemQualquer(req);
+    const tid = String(p.id ?? "");
+    if (!/^[0-9a-f-]{36}$/.test(tid)) throw new Recusa(404, "Ticket não encontrado.");
+    return vale(await adm.rpc("ver_ticket", { quem: eu.id, tid }));
+  },
+  async ticket_responder(p, req) {
+    const eu = await quemQualquer(req);
+    const tid = String(p.id ?? "");
+    const msg = String(p.mensagem ?? "").trim().slice(0, 2000);
+    const novoStatus = p.status ? String(p.status).trim() : null;
+    if (!/^[0-9a-f-]{36}$/.test(tid)) throw new Recusa(404, "Ticket não encontrado.");
+    if (!msg) throw new Recusa(400, "Digite sua resposta.");
+    return vale(await adm.rpc("responder_ticket", { quem: eu.id, tid, msg, novo_status: novoStatus }));
+  },
+  async ticket_status(p, req) {
+    const eu = await quemQualquer(req);
+    const tid = String(p.id ?? "");
+    const novoStatus = String(p.status ?? "").trim();
+    if (!/^[0-9a-f-]{36}$/.test(tid)) throw new Recusa(404, "Ticket não encontrado.");
+    return vale(await adm.rpc("mudar_status_ticket", { quem: eu.id, tid, novo_status: novoStatus }));
   },
 
   // ---------- API de integração do CRM (WhatsApp-CRM-Teste) ----------
