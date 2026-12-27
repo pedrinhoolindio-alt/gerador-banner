@@ -1,0 +1,58 @@
+<!doctype html><meta charset=utf-8>
+<style>
+@font-face{font-family:BC;font-weight:900;src:url(../../letras/barlow-condensed-latin-900-italic.woff2)}
+@font-face{font-family:BC;font-weight:700;src:url(../../letras/barlow-condensed-latin-800-italic.woff2)}
+*{margin:0;box-sizing:border-box}body{background:#000}
+#a{position:relative;width:1080px;height:var(--H);overflow:hidden;font-family:BC;font-weight:900;color:#fff;text-transform:uppercase;line-height:.86}
+#a>*{position:absolute}
+.f{left:0;top:0;width:100%;height:100%}
+.fundo{object-fit:cover;object-position:50% var(--fp);filter:saturate(1.25) contrast(1.08)}
+.som{background:linear-gradient(180deg,rgba(10,2,14,.72) 0,rgba(10,2,14,.34) 30%,rgba(10,2,14,0) 46%,rgba(8,3,8,.35) 62%,rgba(6,3,6,.94) 80%,#050305 100%)}
+.pe{background:linear-gradient(180deg,transparent 70%,rgba(6,3,6,.8) 84%,rgba(5,3,5,.96) 100%)}
+.halo{left:-10%;top:var(--by);width:120%;height:calc(var(--bw)*.9);background:radial-gradient(closest-side,rgba(255,170,40,.75),rgba(255,80,10,.32) 55%,transparent);mix-blend-mode:screen}
+.fx{mix-blend-mode:screen;object-fit:cover}
+.bg{left:calc((1080px - var(--bw))/2);top:var(--by);width:var(--bw);transform:rotate(-4deg);filter:drop-shadow(0 34px 30px rgba(0,0,0,.75)) drop-shadow(0 0 34px rgba(255,140,30,.45)) contrast(1.06) saturate(1.12)}
+.k{left:0;width:100%;text-align:center;top:var(--ky)}
+.k span{display:inline-block;background:#fff;color:#160a04;font-size:var(--ks);padding:.16em .5em .2em;transform:skewX(-12deg)}
+.t{left:0;width:100%;text-align:center;top:var(--ty)}
+.t div{white-space:nowrap;filter:drop-shadow(0 10px 14px rgba(0,0,0,.6))}
+.t1{font-size:var(--t1);background:linear-gradient(180deg,#fff 35%,#d9dbe2 60%,#fff);-webkit-background-clip:text;color:transparent;padding:.05em .1em}
+.t2{font-size:var(--t2);background:linear-gradient(180deg,#fff3b0 18%,#ffc42e 48%,#ff7a12 88%);-webkit-background-clip:text;color:transparent;padding:.05em .1em;margin-top:-.06em}
+.p{right:var(--px);top:var(--py);background:linear-gradient(120deg,#ff2d1a,#d3000f);transform:skewX(-10deg) rotate(-4deg);padding:.09em .2em .1em;font-size:var(--ps);line-height:.8;box-shadow:0 0 0 7px #fff,0 0 60px rgba(255,50,20,.8),0 24px 30px rgba(0,0,0,.55);display:flex;align-items:flex-start}
+.p small{font-size:.34em;margin:.12em .16em 0 0;line-height:1}.p sup{font-size:.48em;line-height:.9;margin:.02em 0 0 .16em}
+.i{left:0;width:100%;text-align:center;top:var(--iy);font-weight:700;font-size:var(--is);letter-spacing:.01em;text-shadow:0 4px 14px #000}
+.i b{color:#ffc42e;font-weight:900}
+.c{left:70px;right:70px;top:var(--cy);height:var(--ch);display:flex;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:.22em;font-size:calc(var(--ch)*.42);line-height:.84;text-align:left}
+.logo svg{height:calc(var(--ch)*.98)}.logo em{color:#ffc42e;font-style:normal;display:block;font-size:.66em;letter-spacing:.1em;margin-top:.12em}
+.w{display:flex;align-items:center;background:#17b85a;transform:skewX(-10deg);height:100%;padding:0 .5em;font-size:calc(var(--ch)*.42);gap:.35em;box-shadow:0 0 44px rgba(23,184,90,.55)}
+.w svg{height:1.35em}.w small{display:block;font-size:.55em;font-weight:700;margin-bottom:.16em}
+</style>
+<div id=a>
+<img class="f fundo" src="../../fundos/cor-por-do-sol.webp"><div class="f som"></div>
+<canvas id=cz class=f></canvas><div class=halo></div>
+<img class="f fx" style="opacity:.55" src="../../efeitos/fumaca.webp">
+<img class=bg src=burger.png>
+<img class="f fx" style="opacity:.8;-webkit-mask:radial-gradient(48% 24% at 48% 60%,transparent 70%,#000);filter:sepia(1) saturate(6) hue-rotate(-14deg)" src="../../efeitos/faiscas.webp">
+<div class="f pe"></div>
+<div class=k><span>Hoje tem jogo</span></div>
+<div class=t><div class=t1>Combo da</div><div class=t2>Torcida</div></div>
+<div class=p><small>R$</small>39<sup>,90</sup></div>
+<div class=i>2 smash duplos <b>+</b> batata <b>+</b> refri de 1 litro</div>
+<div class=c><div class=logo><svg viewBox="0 0 100 100"><path d="M50 2 92 26v48L50 98 8 74V26z" fill="#ffc42e"/><path d="M24 46c0-16 12-24 26-24s26 8 26 24z" fill="#160a04"/><path d="M20 51h60v8H20z" fill="#e0301a"/><path d="M24 64h52c0 9-6 13-13 13H37c-7 0-13-4-13-13z" fill="#160a04"/></svg><div>Burger<em>do Pedro</em></div></div>
+<div class=w><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M4 4h16v12H10l-5 4v-4H4z"/></svg><div><small>Peça agora no WhatsApp</small>(85) 90000-0000</div></div></div>
+<canvas id=cb class=f></canvas></div>
+<script src="../../config.js"></script><script src="../../fotos.js"></script><script src="../../banner.js"></script><script src="../../efeitos.js"></script><script src="../../modelo-classico.js"></script><script src="../../estilos-nome.js"></script><script src="../../modelo-lista.js"></script><script src="../../modelo-neon.js"></script><script src="../../estilo-texto.js"></script><script src="../../energia.js"></script>
+<script>
+const V={story:{H:1920,fp:'50%',by:790,bw:1010,ky:170,ks:62,ty:268,t1:190,t2:318,px:64,py:1358,ps:200,iy:1590,is:55,cy:1690,ch:124,cx:560,c0:60,c1:1150},
+feed:{H:1350,fp:'35%',by:478,bw:800,ky:78,ks:48,ty:152,t1:128,t2:226,px:60,py:905,ps:158,iy:1108,is:48,cy:1192,ch:104,cx:560,c0:30,c1:800},
+quadrado:{H:1080,fp:'30%',by:372,bw:650,ky:58,ks:40,ty:116,t1:98,t2:178,px:64,py:690,ps:136,iy:876,is:42,cy:948,ch:88,cx:560,c0:20,c1:640}}[location.hash.slice(1)||'story'];
+const a=document.getElementById('a');for(const k in V)a.style.setProperty('--'+k,typeof V[k]=='number'?V[k]+'px':V[k]);
+for(const i of[cz,cb]){i.width=1080;i.height=V.H}
+const N=Banner.energia,E='#ffb21f',D='#ff3a1a';
+N.corte(cz.getContext('2d'),{x:V.cx,y0:V.c0,y1:V.c1,E,D,g:1});
+const m=34,h=74,x1=1080-m,y1=V.H-m;
+N.borda(cb.getContext('2d'),[[m+h,m],[x1,m],[x1,y1-h],[x1-h,y1],[m,y1],[m,m+h]],E,{e:3,forca:.8,quentes:[[m+h,m,.9],[x1-h,y1,.8]]});
+N.riscos(cb.getContext('2d'),x1-120,m+34,34,E);
+Promise.all([document.fonts.load('900 50px BC'),document.fonts.load('700 50px BC'),...[...document.images].map(i=>i.decode())]).then(()=>document.title='ok');
+</script>
