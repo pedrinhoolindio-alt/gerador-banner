@@ -18,6 +18,7 @@ const DO_BANCO: Record<string, [number, string]> = {
   mensalidade_vencida: [402, "Sua mensalidade precisa estar em dia para comprar créditos de revenda."],
   sem_aceite_politica: [409, "Aceite a Política de Uso de Revendedores no WhatsApp antes de comprar créditos."],
   plano_nao_liberado: [403, "Este tipo de crédito ainda não está liberado para a sua revenda."],
+  minimo_creditos: [400, "Compra mínima de 10 créditos por pedido."],
   limite_mensal: [429, "Limite mensal de créditos atingido. Fale com a Quasar IA."],
   sem_preco: [409, "Esta opção ainda não está à venda."],
   sem_vencimento: [409, "Este cadastro já tem acesso sem prazo."]

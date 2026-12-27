@@ -23,6 +23,7 @@ where creditos > 0 and (creditos_imagem + creditos_video + creditos_narracao) = 
 insert into public.regras (chave, valor) values
   ('politica_revenda_versao', '"1.0"'),
   ('creditos_validade_dias', '90'),
+  ('creditos_minimo_compra', '10'),
   ('precos_creditos_centavos', '{"imagem":1000,"video":1500,"narracao":2000}')
 on conflict (chave) do nothing;
 
@@ -251,6 +252,7 @@ declare c public.clientes; b public.cobrancas; preco numeric; p_cred text; usado
     if not private.politica_em_dia(c) then raise exception 'sem_aceite_politica' using errcode = 'P0001'; end if;
     p_cred := coalesce(nullif(p, ''), 'imagem');
     if p_cred not in ('imagem','video','narracao') or q is null or q not between 1 and 100 then raise exception 'pedido' using errcode = 'P0001'; end if;
+    if q < greatest(1, coalesce((private.regra('creditos_minimo_compra') #>> '{}')::integer, 10)) then raise exception 'minimo_creditos' using errcode = 'P0001'; end if;
     if not (p_cred = any(c.planos_revenda)) then raise exception 'plano_nao_liberado' using errcode = 'P0001'; end if;
     if c.limite_creditos_mes is not null then
       select coalesce(sum(creditos), 0) into usados_mes from public.extrato
@@ -315,6 +317,35 @@ declare b public.cobrancas; c public.clientes; r text := 'mp:' || mp; feito json
     'plano', b.plano, 'meses', b.meses, 'vence_em', feito -> 'vence_em',
     'creditos', b.creditos, 'saldo', saldo, 'valor_centavos', valor)));
   return jsonb_strip_nulls(jsonb_build_object('situacao', 'liberado', 'tipo', b.tipo, 'vence_em', feito -> 'vence_em', 'saldo', saldo));
+end $$;
+
+-- 9b) Chargeback / estorno de compra de créditos: cancela créditos correspondentes (idempotente) e avisa Pedro
+create or replace function public.devolver_pagamento(cob uuid, mp text, como text, valor integer) returns void language plpgsql security definer set search_path to '' as $$
+declare b public.cobrancas; c public.clientes; p_cred text; estorno_ref text := 'estorno:mp:' || mp; retirar integer := 0; novo_total integer; begin
+  if como is null or como not in ('devolucao','devolucao_parcial','contestacao') then raise exception 'pedido' using errcode = 'P0001'; end if;
+  select * into b from public.cobrancas where id = cob for update;
+  if not found then return; end if;
+  if como <> 'devolucao_parcial' then
+    update public.pagamentos set devolvido_em = coalesce(devolvido_em, now()) where id = 'mp:' || mp;
+  end if;
+  select * into c from public.clientes where id = b.cliente for update;
+  if found and como in ('devolucao','contestacao') and b.tipo = 'creditos' and coalesce(b.creditos, 0) > 0
+     and not exists (select 1 from public.extrato where ref = estorno_ref) then
+    p_cred := coalesce(b.plano, 'imagem');
+    if p_cred = 'imagem' then
+      retirar := least(c.creditos_imagem, b.creditos);
+      update public.clientes set creditos_imagem = creditos_imagem - retirar, creditos = (creditos_imagem - retirar) + creditos_video + creditos_narracao where id = c.id returning creditos into novo_total;
+    elsif p_cred = 'video' then
+      retirar := least(c.creditos_video, b.creditos);
+      update public.clientes set creditos_video = creditos_video - retirar, creditos = creditos_imagem + (creditos_video - retirar) + creditos_narracao where id = c.id returning creditos into novo_total;
+    else
+      retirar := least(c.creditos_narracao, b.creditos);
+      update public.clientes set creditos_narracao = creditos_narracao - retirar, creditos = creditos_imagem + creditos_video + (creditos_narracao - retirar) where id = c.id returning creditos into novo_total;
+    end if;
+    insert into public.extrato(conta, tipo, creditos, saldo, plano, ref)
+    values (c.id, 'retirada', -retirar, novo_total, p_cred, estorno_ref);
+  end if;
+  perform private.avisar_dono(como, mp, c, valor);
 end $$;
 
 -- 10) Atualiza buscar_cliente_crm e painel_de com os novos campos de revenda segura
