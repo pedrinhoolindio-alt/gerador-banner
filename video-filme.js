@@ -179,9 +179,29 @@ const VideoFilme = (() => {
     rad.addColorStop(0, U.cor(k, .22)); rad.addColorStop(1, U.cor(k, 0));
     cFun.save(); cFun.globalCompositeOperation = 'screen'; cFun.fillStyle = rad; cFun.fillRect(0, 0, W, H); cFun.restore();
 
-    // Arte nítida para o modo automático (sem trailer)
+    // Arte nítida para o modo automático (sem trailer): respeita escolha Arte cheia ou Cartaz
     const camArte = novaTela(W, H), cArt = U.ctxDe(camArte);
-    cArt.drawImage(d.arte(W, H), 0, 0, W, H);
+    if (d.modelo === 'cartaz' && d.cartazImg) {
+      cArt.drawImage(camFundo, 0, 0, W, H);
+      const ci = d.cartazImg, [ca, cb] = [ci.naturalWidth || ci.width, ci.naturalHeight || ci.height];
+      const padT = H * .045, maxH = Math.max(H * .32, yT - padT - H * .02), maxW = W * .82;
+      const sc = Math.min(maxW / ca, maxH / cb), cw = ca * sc, ch = cb * sc, cx = (W - cw) / 2, cy = padT + (maxH - ch) * .5;
+      cArt.save(); cArt.shadowColor = U.cor(k, .75); cArt.shadowBlur = W * .075; cArt.fillStyle = '#000'; cArt.fillRect(cx, cy, cw, ch); cArt.restore();
+      cArt.imageSmoothingQuality = 'high'; cArt.drawImage(ci, cx, cy, cw, ch);
+      cArt.strokeStyle = 'rgba(255,255,255,.26)'; cArt.lineWidth = 2; cArt.strokeRect(cx + 1, cy + 1, cw - 2, ch - 2);
+    } else {
+      cArt.drawImage(d.arte(W, H), 0, 0, W, H);
+    }
+
+    // Camada de efeito (borda e riscos de energia do modelo-filme.js quando ativo)
+    let camEfeito = null;
+    const ef = typeof d.efeito === 'number' ? Banner.EFEITOS[d.efeito] : (Banner.EFEITOS || []).find(e => e.nome === d.efeito) || Banner.EFEITOS[d.efeito || 0];
+    if (N && ef && ef.energia) {
+      camEfeito = novaTela(W, H); const cEf = U.ctxDe(camEfeito);
+      const x0 = W * .035, y0e = W * .035, x1 = W - x0, y1 = H - y0e, ch = W * .07;
+      N.borda(cEf, [[x0 + ch, y0e], [x1, y0e], [x1, y1 - ch], [x1 - ch, y1], [x0, y1], [x0, y0e + ch]], k, { e: 3, forca: .8, quentes: [[x0 + ch, y0e, .9], [x1 - ch, y1, .8]] });
+      N.riscos(cEf, x1 - W * .12, y0e + W * .03, W * .034, k);
+    }
 
     // Partículas discretas para dar vida de cinema
     const particulas = Array.from({ length: 26 }, (_, i) => ({
@@ -189,7 +209,7 @@ const VideoFilme = (() => {
       r: 1.5 + (i % 4) * 1.1, v: 0.015 + (i % 5) * 0.008, fase: i * 1.3
     }));
 
-    return { W, H, m, a, k, y0, yT, P, d, camTit, camSelos, camSin, camMarca, camFundo, camArte, particulas };
+    return { W, H, m, a, k, y0, yT, P, d, camTit, camSelos, camSin, camMarca, camFundo, camArte, camEfeito, particulas };
   }
 
   function retanguloArredondado(c, x, y, w, h, r) {
@@ -202,7 +222,7 @@ const VideoFilme = (() => {
   }
 
   // Desenha um quadro em tempo t (segundos) no canvas final (escala s = cfg.width / W)
-  function desenharQuadro(c, L, t, dur, vEl, modo) {
+  function desenharQuadro(c, L, t, dur, vEl, modo, anim) {
     const U = Banner.util, { W, H, m, a, k, y0, yT, P } = L;
     const p = dur > 0 ? lim(t / dur) : 0;
     c.save();
@@ -261,6 +281,13 @@ const VideoFilme = (() => {
     g.addColorStop(0, 'rgba(5,7,12,.48)'); g.addColorStop(1, 'rgba(5,7,12,0)');
     c.fillStyle = g; c.fillRect(0, 0, W, H * .16);
 
+    // Efeito energia (borda + riscos) quando habilitado
+    if (L.camEfeito) {
+      c.save(); c.globalAlpha = 0.72 + 0.22 * Math.sin(t * 2.4);
+      c.drawImage(L.camEfeito, 0, 0, W, H);
+      c.restore();
+    }
+
     // Partículas de luz discretas na cor do filme
     c.save();
     for (const pt of L.particulas) {
@@ -273,8 +300,14 @@ const VideoFilme = (() => {
     }
     c.restore();
 
+    const direto = anim === 'continuo', impacto = anim === 'impacto';
+    // Flash suave inicial no estilo Impacto
+    if (impacto && t < 0.35) {
+      c.save(); c.fillStyle = U.cor(k, (1 - t / 0.35) * 0.24); c.fillRect(0, 0, W, H); c.restore();
+    }
+
     // Barra luminosa animada
-    const pBar = suave((t - .08) / .45);
+    const pBar = direto ? 1 : suave((t - .08) / (impacto ? .30 : .45));
     if (pBar > 0.01) {
       c.save(); c.shadowColor = k; c.shadowBlur = 18; c.fillStyle = k;
       c.fillRect(m, y0 - a / 2 - a * .34, W * .10 * pBar, Math.max(5, a * .07));
@@ -282,15 +315,21 @@ const VideoFilme = (() => {
     }
 
     // Título animado
-    const pTit = suave((t - .18) / .55);
+    const pTit = direto ? 1 : suave((t - (impacto ? .10 : .18)) / (impacto ? .38 : .55));
     if (pTit > 0.01) {
-      c.save(); c.globalAlpha = pTit; c.translate(0, (1 - pTit) * 26);
+      c.save(); c.globalAlpha = pTit;
+      if (impacto) {
+        const scT = 1.08 - 0.08 * pTit;
+        c.translate(m, y0); c.scale(scT, scT); c.translate(-m, -y0);
+      } else {
+        c.translate(0, (1 - pTit) * 26);
+      }
       c.drawImage(L.camTit, 0, 0, W, H);
       c.restore();
     }
 
     // Selos (nota, gênero, ano, duração)
-    const pSel = suave((t - .50) / .50);
+    const pSel = direto ? 1 : suave((t - (impacto ? .34 : .50)) / .48);
     if (pSel > 0.01) {
       c.save(); c.globalAlpha = pSel; c.translate(0, (1 - pSel) * 18);
       c.drawImage(L.camSelos, 0, 0, W, H);
@@ -298,7 +337,7 @@ const VideoFilme = (() => {
     }
 
     // Sinopse inteira
-    const pSin = suave((t - .80) / .60);
+    const pSin = direto ? 1 : suave((t - (impacto ? .55 : .80)) / .55);
     if (pSin > 0.01) {
       c.save(); c.globalAlpha = pSin; c.translate(0, (1 - pSin) * 16);
       c.drawImage(L.camSin, 0, 0, W, H);
@@ -306,7 +345,7 @@ const VideoFilme = (() => {
     }
 
     // Marca do cliente no rodapé
-    const pMar = suave(t / .35);
+    const pMar = direto ? 1 : suave(t / .35);
     if (pMar > 0.01) {
       c.save(); c.globalAlpha = pMar;
       c.drawImage(L.camMarca, 0, 0, W, H);
@@ -333,81 +372,87 @@ const VideoFilme = (() => {
     const dur = Math.max(4, Math.min(15, Number(tr && tr.dur) || (tr && tr.url ? Math.min(10, Math.floor(tr.duracao)) : 8)));
     const ini = tr && tr.url ? lim(Number(tr.ini) || 0, 0, Math.max(0, tr.duracao - dur)) : 0;
     const modo = (tr && tr.modo) || 'cinema';
+    const anim = (tr && tr.anim) || 'suave';
     const querSom = !!(tr && tr.url && tr.som !== false && comprimirSom);
 
     let vEl = null;
     if (tr && tr.url) {
       try { vEl = await abrirVideo(tr.url); } catch (e) { console.warn('trailer', e && e.message); vEl = null; }
     }
-    if (parou()) return null;
+    const limparVideo = () => { if (!vEl) return; try { vEl.pause(); vEl.removeAttribute('src'); vEl.load(); } catch (e) {} vEl = null; };
+    if (parou()) { limparVideo(); return null; }
 
-    const L = prepararLayout(d, formato);
-    const total = Math.round(dur * FPS);
+    try {
+      const L = prepararLayout(d, formato);
+      const total = Math.round(dur * FPS);
 
-    // Áudio do trailer em paralelo com o setup (se habilitado)
-    let somProm = null;
-    if (querSom && tr.file) {
-      somProm = extrairAudio(tr.file, ini, dur).then(pcm => pcm ? comprimirSom(pcm) : null).catch(() => null);
-    }
-
-    aviso(0.06);
-    let falha = null;
-    for (const l of largura > 800 ? [1080, 720] : [720]) {
-      const cfg = await aceita(...medidas(formato, l), dur);
-      if (!cfg) continue;
-      if (parou()) return null;
-
-      const cv = novaTela(cfg.width, cfg.height), ctx = cv.getContext('2d', { alpha: false });
-      const esc = cfg.width / L.W;
-      const quadros = [];
-      let avcC = null, cor = null, erro = null;
-      const enc = new VideoEncoder({
-        error: e => { erro = e; },
-        output: (k, meta) => {
-          const dados = new Uint8Array(k.byteLength); k.copyTo(dados);
-          quadros.push({ dados, chave: k.type === 'key', tempo: k.timestamp });
-          const dec = meta && meta.decoderConfig;
-          if (dec && dec.description && !avcC) {
-            const x = dec.description;
-            avcC = new Uint8Array(x.buffer ? x.buffer.slice(x.byteOffset, x.byteOffset + x.byteLength) : x);
-            cor = dec.colorSpace && (dec.colorSpace.toJSON ? dec.colorSpace.toJSON() : dec.colorSpace);
-          }
-        }
-      });
-
-      try {
-        enc.configure(cfg);
-        const passoChave = Math.round(FPS / 2);
-        for (let i = 0; i < total; i++) {
-          if (erro) throw erro;
-          if (parou()) return null;
-          const t = i === total - 1 ? dur : i / FPS;
-          if (vEl) await irPara(vEl, Math.min(Math.max(0, (vEl.duration || dur) - 0.04), ini + t));
-          if (parou()) return null;
-          ctx.save();
-          ctx.setTransform(esc, 0, 0, esc, 0, 0);
-          desenharQuadro(ctx, L, t, dur, vEl, modo);
-          ctx.restore();
-          const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
-          enc.encode(f, { keyFrame: i === 0 || i % passoChave === 0 });
-          f.close();
-          while (enc.encodeQueueSize > 2 && !erro) await espera(1);
-          if (i % 3 === 2) { aviso(0.08 + 0.88 * (i / total)); await espera(0); }
-        }
-        await enc.flush();
-        if (erro) throw erro;
-        if (!avcC || !quadros.length) throw new Error('sem dados');
-        const som = somProm ? await somProm : null;
-        const base = { w: cfg.width, h: cfg.height, fps: FPS, quadros, avcC, cor };
-        return { blob: Mp4.montar({ ...base, som }), mudo: som ? Mp4.montar(base) : null, som: !!som, w: cfg.width, h: cfg.height, ms: Math.round(performance.now() - t0), falta: d.falta };
-      } catch (e) {
-        falha = e; console.warn('vídeo filme', l, e && e.message);
-      } finally {
-        if (enc.state !== 'closed') enc.close();
+      // Áudio do trailer em paralelo com o setup (se habilitado)
+      let somProm = null;
+      if (querSom && tr.file) {
+        somProm = extrairAudio(tr.file, ini, dur).then(pcm => pcm ? comprimirSom(pcm) : null).catch(() => null);
       }
+
+      aviso(0.06);
+      let falha = null;
+      for (const l of largura > 800 ? [1080, 720] : [720]) {
+        const cfg = await aceita(...medidas(formato, l), dur);
+        if (!cfg) continue;
+        if (parou()) return null;
+
+        const cv = novaTela(cfg.width, cfg.height), ctx = cv.getContext('2d', { alpha: false });
+        const esc = cfg.width / L.W;
+        const quadros = [];
+        let avcC = null, cor = null, erro = null;
+        const enc = new VideoEncoder({
+          error: e => { erro = e; },
+          output: (k, meta) => {
+            const dados = new Uint8Array(k.byteLength); k.copyTo(dados);
+            quadros.push({ dados, chave: k.type === 'key', tempo: k.timestamp });
+            const dec = meta && meta.decoderConfig;
+            if (dec && dec.description && !avcC) {
+              const x = dec.description;
+              avcC = new Uint8Array(x.buffer ? x.buffer.slice(x.byteOffset, x.byteOffset + x.byteLength) : x);
+              cor = dec.colorSpace && (dec.colorSpace.toJSON ? dec.colorSpace.toJSON() : dec.colorSpace);
+            }
+          }
+        });
+
+        try {
+          enc.configure(cfg);
+          const passoChave = Math.round(FPS / 2);
+          for (let i = 0; i < total; i++) {
+            if (erro) throw erro;
+            if (parou()) return null;
+            const t = i === total - 1 ? dur : i / FPS;
+            if (vEl) await irPara(vEl, Math.min(Math.max(0, (vEl.duration || dur) - 0.04), ini + t));
+            if (parou()) return null;
+            ctx.save();
+            ctx.setTransform(esc, 0, 0, esc, 0, 0);
+            desenharQuadro(ctx, L, t, dur, vEl, modo, anim);
+            ctx.restore();
+            const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+            enc.encode(f, { keyFrame: i === 0 || i % passoChave === 0 });
+            f.close();
+            while (enc.encodeQueueSize > 2 && !erro) await espera(1);
+            if (i % 3 === 2) { aviso(0.08 + 0.88 * (i / total)); await espera(0); }
+          }
+          await enc.flush();
+          if (erro) throw erro;
+          if (!avcC || !quadros.length) throw new Error('sem dados');
+          const som = somProm ? await somProm : null;
+          const base = { w: cfg.width, h: cfg.height, fps: FPS, quadros, avcC, cor };
+          return { blob: Mp4.montar({ ...base, som }), mudo: som ? Mp4.montar(base) : null, som: !!som, w: cfg.width, h: cfg.height, ms: Math.round(performance.now() - t0), falta: d.falta };
+        } catch (e) {
+          falha = e; console.warn('vídeo filme', l, e && e.message);
+        } finally {
+          if (enc.state !== 'closed') enc.close();
+        }
+      }
+      if (falha) throw falha;
+      return { semSuporte: true };
+    } finally {
+      limparVideo();
     }
-    if (falha) throw falha;
-    return { semSuporte: true };
   }
 
   return { fazer, lerTrailer, FPS };

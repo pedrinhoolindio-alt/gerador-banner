@@ -37,7 +37,7 @@ const Movimento=(()=>{
   addEventListener('click',e=>{ if(!lista.contains(e.target)&&!bSom.contains(e.target)) lista.hidden=true; });
 
   // ---------- fazer o vídeo ----------
-  const chave=(it,f)=>{ if(ehFilme(it)){ const tr=it.trailer||{}; return `${versao(it)}|${f}|filme|${tr.id||''}|${tr.ini||0}|${tr.dur||0}|${tr.modo||'cinema'}|${tr.som===false?0:1}`; } return `${versao(it)}|${f}|${(nar(it)||{}).id||somDe(it)}`; };
+  const chave=(it,f)=>{ if(ehFilme(it)){ const tr=it.trailer||{}; return `${versao(it)}|${f}|filme|${tr.id||''}|${tr.ini||0}|${tr.dur||0}|${tr.modo||'cinema'}|${tr.anim||'suave'}|${tr.som===false?0:1}`; } return `${versao(it)}|${f}|${(nar(it)||{}).id||somDe(it)}`; };
   const esperaSom=new Map();
   const ligar=()=>filmador||(filmador=new Promise((ok,no)=>{ const w=new Worker('filmador.js'+SELO); w.onerror=e=>{ filmador=null; no(e); }; w.onmessage=e=>{ if(e.data.pronto){ mandarMarca(w); return ok(w); } if('som' in e.data){ const fn=esperaSom.get(e.data.n); if(fn){ esperaSom.delete(e.data.n); fn(e.data.som); } return; } const q=espera; if(!q||e.data.n!==q.n) return; if(e.data.parte!=null) return q.aviso(e.data.parte); espera=null; q.ok(e.data.r); }; }));
   const comprimirSom=async pcm=>{ const w=await ligar(), n=++num; return new Promise(ok=>{ esperaSom.set(n,ok); w.postMessage({n,comprimirSom:pcm},[pcm.e.buffer,pcm.d.buffer]); }); };

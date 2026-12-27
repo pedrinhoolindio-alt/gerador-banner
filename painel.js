@@ -1,8 +1,8 @@
 // O painel Personalizar: tudo o que muda no banner, com miniaturas. Também o menu de baixar.
-const ABAS={ jogo:['Fundo','Modelo','Foto','Nomes e cores','Textos','Efeito'], lista:['Fundo','Modelo','Cores e letra','Jogos','Efeito'], filme:['Trailer','Modelo','Estilo do título','Cor','Textos'] };
+const ABAS={ jogo:['Fundo','Modelo','Foto','Nomes e cores','Textos','Efeito'], lista:['Fundo','Modelo','Cores e letra','Jogos','Efeito'], filme:['Trailer','Modelo','Estilo do título','Cor','Efeito','Textos'] };
 const PALETA=[['Azul','#2f8bff'],['Verde','#19e35a'],['Vermelho','#ff3b46'],['Dourado','#ffb21f'],['Roxo','#b56bff'],['Rosa','#ff6ab5'],['Ciano','#29d6e6'],['Branco','#f2f5f8']];
 let ladoFoto='casa', modoFoto='fotos', vezPainel=0;
-function montarPainel(){ const m=emMov(est.item), l=m&&est.item.tipo==='jogo'?ABAS.jogo.filter(a=>!['Modelo','Efeito'].includes(a)):m&&est.item.tipo==='filme'?['Trailer','Estilo do título','Cor','Textos']:ABAS[est.item.tipo].filter(a=>a!=='Modelo'||est.item.tipo!=='filme'||(est.item.f.cartaz&&(est.item.f.fundo||est.item.f.limpo))); if(!l.includes(est.aba)) est.aba=l[0]; $('abas').replaceChildren(...l.map(a=>el('button',{className:'ficha',role:'tab',textContent:a,'aria-selected':String(a===est.aba),onclick:e=>{ if(a===est.aba) return; est.aba=a; [...$('abas').children].forEach(b=>b.setAttribute('aria-selected',String(b.textContent===a))); e.currentTarget.scrollIntoView({block:'nearest',inline:'center',behavior:calmo?'auto':'smooth'}); montarOpcoes(true); }}))); montarOpcoes(); }
+function montarPainel(){ const m=emMov(est.item), l=m&&est.item.tipo==='jogo'?ABAS.jogo.filter(a=>!['Modelo','Efeito'].includes(a)):ABAS[est.item.tipo].filter(a=>a!=='Modelo'||est.item.tipo!=='filme'||(est.item.f.cartaz&&(est.item.f.fundo||est.item.f.limpo))); if(!l.includes(est.aba)) est.aba=l[0]; $('abas').replaceChildren(...l.map(a=>el('button',{className:'ficha',role:'tab',textContent:a,'aria-selected':String(a===est.aba),onclick:e=>{ if(a===est.aba) return; est.aba=a; [...$('abas').children].forEach(b=>b.setAttribute('aria-selected',String(b.textContent===a))); e.currentTarget.scrollIntoView({block:'nearest',inline:'center',behavior:calmo?'auto':'smooth'}); montarOpcoes(true); }}))); montarOpcoes(); }
 // muda o item, marca a miniatura certa e redesenha. mexeu: as fotos que chegarem depois não trocam o que a pessoa escolheu
 function aplicar(f,{salvar,recontar}={}){ const it=est.item; mudar(it,f); it.mexeu=true; if(salvar) for(const [k,v] of Object.entries(salvar)) guarda.gravar(k,v); [...$('opcoes').children,...$('reguas').querySelectorAll('.ficha')].forEach(x=>x._m&&x.setAttribute('aria-pressed',String(!!x._m()))); if(recontar) preencher(it); redesenhar(); }
 function montarOpcoes(jaAberto){ const it=est.item, d=it.d, a=est.aba, o=$('opcoes'), l=[], rs=[]; vezPainel++; o.scrollTop=0; o.scrollLeft=0; let n=0; o.className=a==='Textos'||a==='Jogos'||a==='Trailer'||(a==='Foto'&&modoFoto==='encaixe')?'campos':['Nomes e cores','Cores e letra','Estilo do título','Cor'].includes(a)?'cores':'';
@@ -57,12 +57,13 @@ function abaTrailer(it,{por,regua,linhaDe,chave,rs}){
   const durs=(tem?[6,8,10,12,15].filter(s=>s<=Math.max(6,Math.floor(tr.duracao))):[6,8,10]);
   if(!durs.includes(durAtual)&&durAtual>=4) durs.unshift(durAtual);
   linhaDe(...durs.map(s=>chave(s+'s',()=>durAtual===s,()=>atualizar({dur:s,ini:tem?Math.min(tr.ini||0,Math.max(0,tr.duracao-s)):0}))));
+  linhaDe(chave('Cinema suave',()=>(tr.anim||'suave')==='suave',()=>atualizar({anim:'suave'})),chave('Impacto',()=>tr.anim==='impacto',()=>atualizar({anim:'impacto'})),chave('Direto',()=>tr.anim==='continuo',()=>atualizar({anim:'continuo'})));
   if(tem){
     linhaDe(chave('Cinema (16:9)',()=>(tr.modo||'cinema')==='cinema',()=>atualizar({modo:'cinema'})),chave('Tela cheia',()=>tr.modo==='cheia',()=>atualizar({modo:'cheia'})),el('i',{className:'risco'}),chave('Com som',()=>tr.som!==false,()=>atualizar({som:true})),chave('Sem som',()=>tr.som===false,()=>atualizar({som:false})));
     const maxIni=Math.max(0,Math.floor(tr.duracao-durAtual));
     if(maxIni>=1) regua('Começo do trailer',0,maxIni/100,Math.min(maxIni,tr.ini||0)/100,v=>atualizar({ini:Math.round(v*100)}),rs,x=>Math.round(x*100)+'s');
   } else {
-    por(el('p',{className:'sub opcao',textContent:'Sem trailer enviado, o vídeo anima a arte do filme com título, selos e sinopse automaticamente.'}));
+    por(el('p',{className:'sub opcao',textContent:'Sem trailer enviado, o vídeo anima a arte ou o cartaz do filme com título, selos e sinopse automaticamente.'}));
   }
 }
 
