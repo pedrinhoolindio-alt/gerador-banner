@@ -1,4 +1,4 @@
--- Quasar Studio: planos, teste de 7 dias, revendedor e créditos. Só acrescenta: quem já tinha conta fica no plano completo, sem vencimento.
+-- Quasar Studio: planos, teste de 3 dias, revendedor e créditos. Só acrescenta: quem já tinha conta fica no plano completo, sem vencimento.
 alter table public.clientes
   add column if not exists revendedor boolean not null default false,
   add column if not exists de uuid references public.clientes(id),
@@ -14,8 +14,8 @@ create index if not exists clientes_de on public.clientes(de) where de is not nu
 create table if not exists public.regras (chave text primary key, valor jsonb not null);
 alter table public.regras enable row level security;
 revoke all on public.regras from anon, authenticated;
-insert into public.regras values ('teste_dias','7'), ('teste_narrados','1'), ('creditos_por_mes','{"imagem":1,"video":1,"narracao":1}'),
-  ('precos','{"imagem":{"1":30.00,"3":81.00,"6":153.00,"12":288.00},"video":{"1":49.90,"3":134.70,"6":254.40,"12":479.00},"narracao":{"1":69.90,"3":188.70,"6":356.40,"12":671.00}}') on conflict do nothing;
+insert into public.regras values ('teste_dias','3'), ('teste_narrados','1'), ('creditos_por_mes','{"imagem":1,"video":1,"narracao":1}'),
+  ('precos','{"imagem":{"1":29.90,"3":81.00,"6":153.00,"12":288.00},"video":{"1":49.90,"3":134.70,"6":254.40,"12":479.00},"narracao":{"1":69.90,"3":188.70,"6":356.40,"12":671.00}}') on conflict do nothing;
 
 -- tudo o que mexe em crédito ou plano deixa uma linha. ref: número do pagamento, que só vale uma vez
 create table if not exists public.extrato (id bigint generated always as identity primary key, conta uuid not null references public.clientes(id), tipo text not null check (tipo in ('entrada','retirada','uso','plano','teste')),
