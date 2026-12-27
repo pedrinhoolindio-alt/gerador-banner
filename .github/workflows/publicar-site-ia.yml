@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 8e84f831a591f9d968b36331307b7e400b5e84c9
+          ref: f302da53e80a6e5121711ba2d884c5499f1b9a4e
           path: site
           persist-credentials: false
       - name: Guardar a versão de antes
@@ -38,7 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf site/.git
-          test -f site/index.html && test -f site/arte/sala.webp && test -f site/assets/index-fq5IV8EM.js
+          test -f site/index.html && test -f site/arte/sala.webp && test -f site/assets/index-Dog46n78.js
           cd /tmp/w
           npx --yes wrangler@4.36.0 deploy --name "$NOME" --assets "$GITHUB_WORKSPACE/site" --compatibility-date 2026-11-19 > saida.txt 2>&1 || { grep -iE 'error|code:' saida.txt | sed -E 's/[0-9a-f]{32}/(oculto)/g; s/[^ ]+@[^ ]+/(oculto)/g'; exit 1; }
           grep -E 'Uploaded|Deployed|workers.dev|Version ID' saida.txt
