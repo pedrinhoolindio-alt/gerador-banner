@@ -36,7 +36,7 @@ async function artesDoFilme(d,cena,menor){ const f=d.f; if(!f.real) return {...f
 const ladoDe=i=>[i.naturalWidth||i.width,i.naturalHeight||i.height];
 function cobrir(c,i,W,H,fy=.3){ const [a,b]=ladoDe(i), k=Math.max(W/a,H/b), w=a*k, h=b*k; c.imageSmoothingQuality='high'; c.drawImage(i,(W-w)/2,(H-h)*fy,w,h); }
 function borrar(c,i,W,H){ const n=novaTela(26,26*H/W), x=n.getContext('2d'); cobrir(x,i,n.width,n.height,.3); c.imageSmoothingQuality='high'; c.drawImage(n,-W*.04,-H*.04,W*1.08,H*1.08); }
-async function montar(p){ const d=p.d; if(p.tipo==='filme') return {...await artesDoFilme(d,false,p.menor),efeito:EF_ENERGIA};
+async function montar(p){ const d=p.d; if(p.tipo==='filme') return {...await artesDoFilme(d,false,p.menor),efeito:d.efeito?await porEfeito(d):EF_ENERGIA};
   const [fundo,efeito]=await Promise.all([porFundo(d),porEfeito(d)]), x=Banner.fundoExtra(fundo), estadio=x&&x.img?null:await img(SITES.estadio), comum={...d,fundo,efeito,estadio};
   if(p.tipo==='lista'){ comum.falta=!!(x&&!x.img); const mini=async u=>{ const m=await miniDe(u); if(u&&!m) comum.falta=true; return m; }; comum.grupos=await Promise.all(d.grupos.map(async g=>({comp:g.comp,logo:await mini(g.logo),itens:await Promise.all(g.itens.map(async i=>({...i,casa:{...i.casa,img:await mini(i.casa.escudo)},fora:{...i.fora,img:await mini(i.fora.escudo)}})))}))); return comum; }
   let falta=!!(x&&!x.img); // alguma imagem não abriu: o banner sai, mas não fica guardado no aparelho

@@ -48,8 +48,8 @@ const filtrosDe={ futebol:()=>{ const c=campeonatos(); return [...(c.length>1?['
 
 // ---------- imagens prontas (guardadas) ----------
 const pronto={}, ordem=[], versao=it=>`${it.id}|${it.v}|${it.pagina||0}|${cliente.v||0}`;
-const emMov=it=>est.modo==='movimento'&&!!it&&it.tipo==='jogo';
-const pedido=(it,o)=>({tipo:it.tipo,d:it.d,chave:`${it.id}|${it.v}`,pagina:it.pagina||0,...o}), preNome=(it,k)=>{ const c=((it.jogo||{})[k]||{}).completo||'', n=it.d[k].nome||''; return c.toLowerCase().endsWith(n.toLowerCase())?c.slice(0,c.length-n.length).trim():''; }, pedidoMov=(it,o)=>pedido(it,{d:{...it.d,modelo:'chegada',...(it.esporte?{esporte:it.esporte,pre:['casa','fora'].map(k=>preNome(it,k))}:{})},chave:`${it.id}|${it.v}|mov`,...o}), pedidoVisto=(it,o)=>emMov(it)?pedidoMov(it,o):pedido(it,o);
+const emMov=it=>est.modo==='movimento'&&!!it&&(it.tipo==='jogo'||it.tipo==='filme');
+const pedido=(it,o)=>({tipo:it.tipo,d:it.d,chave:`${it.id}|${it.v}`,pagina:it.pagina||0,...o}), preNome=(it,k)=>{ const c=((it.jogo||{})[k]||{}).completo||'', n=it.d[k].nome||''; return c.toLowerCase().endsWith(n.toLowerCase())?c.slice(0,c.length-n.length).trim():''; }, pedidoMov=(it,o)=>it.tipo==='filme'?pedido(it,o):pedido(it,{d:{...it.d,modelo:'chegada',...(it.esporte?{esporte:it.esporte,pre:['casa','fora'].map(k=>preNome(it,k))}:{})},chave:`${it.id}|${it.v}|mov`,...o}), pedidoVisto=(it,o)=>emMov(it)?pedidoMov(it,o):pedido(it,o);
 const capa=(it,p=0)=>pedir(`capa|${versao(it)}`,()=>urlDe(pedido(it,{formato:'feed',menor:[720,900],q:.88})),p,it);
 const pecaChave=(it,f)=>`peca|${versao(it)}|${f}${emMov(it)?'|mov':''}`, peca=(it,f,p=5)=>{ const m=emMov(it); return pedir(pecaChave(it,f),()=>urlDe((m?pedidoMov:pedido)(it,{formato:f,q:.95})),p,it); };
 const cenaChave=it=>`cena|${it.id}|${it.tipo==='jogo'?[it.d.fundo,it.d.fundoMeu?1:0,it.d.casa.foto,it.d.fora.foto,it.d.casa.cor,it.d.fora.cor,it.d.colorido,it.d.luzTimes]:it.f?[it.f.limpo,it.f.fundo]:''}|${PE}`;
