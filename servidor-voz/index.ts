@@ -8,7 +8,6 @@ const adm = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_S
 const LETRAS = 240, TETO_DIA = 60, VERSAO = "v1", PASTA = "narracoes";
 const BRIAN = "V4EwucLeOdud0GK978gm", LUCIANO = "BbljysVaBxL76YAmLikO";
 const VOZES: Record<string, [string, string]> = { seria: [BRIAN, "[dramatically]"], engracada: [BRIAN, "[playful]"], empolgada: [BRIAN, "[shouting]"], cearense: [LUCIANO, "[strong Northeastern Brazilian accent] [playful]"] };
-const PROVA = "Vem com a Quasar Play!";
 
 class Recusa extends Error { codigo: number; tipo: string; constructor(codigo: number, tipo: string, m: string) { super(m); this.codigo = codigo; this.tipo = tipo; } }
 const vale = <T>(r: { data: T; error: unknown }) => { if (r.error) { console.error(r.error); throw new Recusa(500, "servidor", "Não deu certo agora. Tente de novo."); } return r.data; };
@@ -101,8 +100,6 @@ Deno.serve(async (req) => {
   const o = req.headers.get("origin") ?? "", h = { "Access-Control-Allow-Origin": SITES.includes(o) ? o : SITES[0], "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST", "Vary": "Origin", "Content-Type": "application/json", "Cache-Control": "no-store" };
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
   try {
-    // prova da chave: uma frase fixa, que depois de gravada nunca mais é gerada. Não devolve o som, só se funcionou
-    if (req.method === "GET") { const r = await gerar(null, "cearense", PROVA); return new Response(JSON.stringify({ ok: true, guardada: r.guardada, creditos: r.creditos, bytes: r.audio.length, tempos: r.tempos }), { headers: h }); }
     if (req.method !== "POST") throw new Recusa(405, "pedido", "Pedido inválido.");
     const eu = await quem(req), p = await req.json().catch(() => ({})), a = String(p.acao ?? "gravar"), f = Object.hasOwn(acoes, a) ? acoes[a] : null; if (!f) throw new Recusa(400, "pedido", "Pedido inválido.");
     return new Response(JSON.stringify(await f(p, eu)), { headers: h });
