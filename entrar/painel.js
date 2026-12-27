@@ -143,13 +143,149 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
       kpis,
       el('div',{className:'p-grid'},vence,vendas,rev,voz,nps,...[limites()].filter(Boolean))); }
 
-  function pintar(){ if(!D) return; const t=D.clientes, rs=sub()?t.filter(c=>c.revendedor):[], cs=sub()?t.filter(c=>!c.revendedor):t, abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length]]:[['clientes','Clientes',cs.length],...(sub()?[['revendedores','Sub-revendedores',rs.length]]:[]),['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
+  // ---------- WhatsApp unificado dentro do app (Pedro vê tudo; revendedor vê só os próprios clientes) ----------
+  const FUNIL_LABELS={novo:'Novo',teste:'Teste',negociacao:'Negociação',cliente:'Cliente',revendedor:'Revendedor',suporte:'Suporte',perdido:'Perdido'};
+  const RAPIDAS=['Olá! Como posso ajudar você hoje?','Seu acesso ao Quasar Studio já foi liberado!','Pode enviar o comprovante por aqui para eu conferir na hora.'];
+  let Z={carregando:false,conectado:false,naoConfig:false,erro:'',conversas:[],sel:'',chat:null,agendados:[],busca:'',filtro:'',anexo:null,timer:0};
+  const lerArquivoBase64=arq=>new Promise((ok,err)=>{ const r=new FileReader(); r.onload=()=>{ const s=String(r.result||''); ok(s.includes(',')?s.split(',')[1]:s); }; r.onerror=()=>err(new Error('Falha ao ler arquivo.')); r.readAsDataURL(arq); });
+  const tipoMidia=mime=>mime.startsWith('image/')?'image':mime.startsWith('video/')?'video':mime.startsWith('audio/')?'audio':'document';
+  async function carregarZap(silencioso=false){
+    if(!silencioso){ Z.carregando=true; pintarZap(); }
+    try{
+      const r=await A.clientes('whatsapp',{op:'listar'});
+      Z.carregando=false; Z.naoConfig=!!r.nao_configurado; Z.erro=r.erro||''; Z.conectado=!!r.connected;
+      Z.conversas=Array.isArray(r.conversations)?r.conversations:[];
+      if(!Z.sel&&Z.conversas.length) Z.sel=Z.conversas[0].id;
+      if(Z.sel&&!Z.conversas.some(c=>c.id===Z.sel)) Z.sel=Z.conversas[0]?.id||'';
+      if(dono()&&!Z.naoConfig){ const ag=await A.clientes('whatsapp',{op:'agendados'}).catch(()=>({scheduled:[]})); Z.agendados=Array.isArray(ag.scheduled)?ag.scheduled:[]; }
+      if(Z.sel) await abrirChatZap(Z.sel,true);
+      else { Z.chat=null; pintarZap(); }
+    }catch(e){ Z.carregando=false; Z.erro=dizer(e); pintarZap(); }
+  }
+  async function abrirChatZap(cid,silencioso=false){
+    Z.sel=cid; if(!silencioso) pintarZap();
+    try{ Z.chat=await A.clientes('whatsapp',{op:'mensagens',conversationId:cid}); Z.conectado=!!Z.chat.connected; }
+    catch(e){ Z.erro=dizer(e); }
+    pintarZap();
+  }
+  function pararTimerZap(){ if(Z.timer){ clearInterval(Z.timer); Z.timer=0; } }
+  function iniciarTimerZap(){ pararTimerZap(); Z.timer=setInterval(()=>{ if(aba==='whatsapp'&&!document.hidden) carregarZap(true); },12000); }
+
+  function pintarZap(){
+    const box=$('zapPainel'); if(!box) return;
+    if(Z.naoConfig){ box.replaceChildren(el('div',{className:'p-card larga'},el('h3',{textContent:'WhatsApp ainda não conectado neste ambiente'}),P(Z.erro||'Configure CRM_WEBHOOK_URL e QUASAR_CRM_API_KEY nos segredos do Supabase para controlar todas as conversas por aqui.'))); return; }
+    const listaFiltrada=Z.conversas.filter(c=>{
+      if(Z.filtro==='nao_lidas'&&!(c.unread>0)) return false;
+      if(Z.filtro==='humano'&&!c.botPaused) return false;
+      if(Z.filtro==='robo'&&c.botPaused) return false;
+      if(!Z.busca) return true;
+      const q=Z.busca.toLowerCase();
+      return [c.name,c.phone,c.lastMessage,c.funnelStage,...(c.tags||[])].some(v=>String(v||'').toLowerCase().includes(q));
+    });
+    const bAtualizar=el('button',{type:'button',className:'p-btn',textContent:Z.carregando?'Atualizando...':'Atualizar',disabled:Z.carregando});
+    bAtualizar.addEventListener('click',()=>carregarZap());
+    const inBusca=el('input',{type:'search',value:Z.busca,placeholder:'Buscar conversa, número ou etiqueta...'});
+    inBusca.addEventListener('input',e=>{ Z.busca=e.target.value; pintarZap(); });
+    const fBtns=[['','Todas'],['nao_lidas','Não lidas'],['humano','Humano'],['robo','Robô']].map(([k,t])=>{ const b=el('button',{type:'button',className:'f-chip','aria-pressed':String(Z.filtro===k),textContent:t}); b.addEventListener('click',()=>{ Z.filtro=k; pintarZap(); }); return b; });
+    const ul=el('ul',{className:'z-lista'},...(listaFiltrada.length?listaFiltrada.map(c=>{
+      const b=el('button',{type:'button',className:'z-item'+(c.id===Z.sel?' sel':'')},
+        el('div',{className:'z-item-top'},el('b',{textContent:c.name||fone(c.phone)||c.phone}),el('time',{textContent:c.time||''})),
+        el('span',{className:'z-item-prev',textContent:c.lastMessage||'Sem mensagens'}),
+        el('div',{className:'z-badges'},
+          el('span',{className:'c-tag '+(c.botPaused?'meio':'sim'),textContent:c.botPaused?'Humano':'Robô'}),
+          c.funnelStage&&el('span',{className:'c-tag plano',textContent:FUNIL_LABELS[c.funnelStage]||c.funnelStage}),
+          c.unread>0&&el('span',{className:'c-tag nao',textContent:`${c.unread} nova${c.unread>1?'s':''}`}),
+          ...(c.tags||[]).slice(0,2).map(tg=>el('span',{className:'c-tag',textContent:tg}))));
+      b.addEventListener('click',()=>abrirChatZap(c.id));
+      return el('li',{},b);
+    }):[el('li',{className:'z-vazio',textContent:Z.carregando?'Carregando conversas...':'Nenhuma conversa encontrada.'})]));
+    const colEsq=el('div',{className:'z-col'},
+      el('div',{className:'z-head'},el('div',{},el('b',{textContent:'Caixa de entrada'}),el('small',{textContent:Z.conectado?'WhatsApp conectado':'WhatsApp desconectado'})),bAtualizar),
+      el('div',{className:'z-busca'},inBusca,el('div',{className:'z-filtros'},...fBtns)),
+      ul);
+
+    const colDir=el('div',{className:'z-col'});
+    if(!Z.chat||!Z.chat.conversation){
+      colDir.append(el('div',{className:'z-vazio',textContent:Z.erro||'Selecione uma conversa à esquerda para ver o histórico e responder direto pelo app.'}));
+    }else{
+      const cv=Z.chat.conversation, bt=Z.chat.bot||{paused:false}, mt=Z.chat.meta||{tags:[],funnelStage:'novo'};
+      const bRobo=dono()?el('button',{type:'button',className:'p-btn '+(bt.paused?'zap':'meio'),textContent:bt.paused?'Reativar robô':'Assumir conversa (pausar robô)'}):null;
+      if(bRobo) bRobo.addEventListener('click',()=>fazer(bRobo,async()=>{ await A.clientes('whatsapp',{op:'robo',conversationId:cv.id,paused:!bt.paused}); await carregarZap(true); recado(bt.paused?'Robô reativado nesta conversa.':'Robô pausado. Você assumiu o atendimento.',true); }));
+      colDir.append(el('div',{className:'z-head'},
+        el('div',{},el('b',{textContent:cv.name||cv.phone}),el('small',{textContent:`${fone(cv.phone)||cv.phone} · ${bt.paused?'🙋 Atendimento humano':'🤖 Robô ativo'}`})),
+        el('div',{className:'acoes'},bRobo)));
+
+      const corpo=el('div',{className:'z-chat-body'},...(Z.chat.messages||[]).map(m=>{
+        const bolha=el('div',{className:'z-msg '+(m.fromMe?'out':'in')},m.text||'');
+        if(m.attachment?.id){
+          const bVer=el('button',{type:'button',className:'p-btn',textContent:`Abrir ${m.attachment.kind==='image'?'imagem':m.attachment.kind==='video'?'vídeo':m.attachment.kind==='audio'?'áudio':'arquivo'} (${m.attachment.originalName||'anexo'})`});
+          bVer.addEventListener('click',()=>fazer(bVer,async()=>{
+            const md=await A.clientes('whatsapp',{op:'midia',mediaId:m.attachment.id});
+            const src=`data:${md.mimetype};base64,${md.dataBase64}`;
+            if(md.kind==='image') bVer.replaceWith(el('img',{src,alt:md.originalName}));
+            else if(md.kind==='video') bVer.replaceWith(el('video',{src,controls:true}));
+            else if(md.kind==='audio') bVer.replaceWith(el('audio',{src,controls:true}));
+            else { const a=el('a',{href:src,download:md.originalName,className:'p-btn prim',textContent:`Baixar ${md.originalName}`}); bVer.replaceWith(a); }
+          }));
+          bolha.append(el('div',{style:'margin-top:6px'},bVer));
+        }
+        bolha.append(el('small',{textContent:[m.time,m.fromMe&&m.deliveryStatus].filter(Boolean).join(' · ')}));
+        return bolha;
+      }));
+      colDir.append(corpo);
+      requestAnimationFrame(()=>{ corpo.scrollTop=corpo.scrollHeight; });
+
+      if(dono()){
+        const selFunil=el('select',{'aria-label':'Etapa do funil'},...Object.entries(FUNIL_LABELS).map(([k,v])=>el('option',{value:k,textContent:v,selected:mt.funnelStage===k})));
+        const inTags=el('input',{value:(mt.tags||[]).join(', '),placeholder:'Etiquetas separadas por vírgula (ex.: VIP, P2)'});
+        const bMeta=el('button',{type:'button',className:'p-btn prim',textContent:'Salvar funil/etiquetas'});
+        bMeta.addEventListener('click',()=>fazer(bMeta,async()=>{ await A.clientes('whatsapp',{op:'meta',conversationId:cv.id,funnelStage:selFunil.value,tags:inTags.value.split(',').map(s=>s.trim()).filter(Boolean)}); await carregarZap(true); recado('Funil e etiquetas salvos.',true); }));
+        colDir.append(el('div',{className:'z-meta-bar'},el('small',{textContent:'Funil:'}),selFunil,inTags,bMeta));
+      }
+
+      const txt=el('textarea',{placeholder:'Escreva sua mensagem para enviar pelo WhatsApp...'});
+      const inArq=el('input',{type:'file',accept:'image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt',hidden:true});
+      const bAnexo=el('button',{type:'button',className:'p-btn',textContent:Z.anexo?`📎 ${Z.anexo.fileName}`:'📎 Mídia'});
+      bAnexo.addEventListener('click',()=>inArq.click());
+      inArq.addEventListener('change',async()=>{ const f=inArq.files?.[0]; if(!f) return; if(f.size>10*1024*1024){ recado('Escolha um arquivo de até 10 MB.'); return; } Z.anexo={kind:tipoMidia(f.type||''),mimetype:f.type||'application/octet-stream',fileName:f.name,dataBase64:await lerArquivoBase64(f)}; bAnexo.textContent=`📎 ${f.name}`; });
+      const bEnviar=el('button',{type:'button',className:'p-btn prim',textContent:'Enviar'});
+      bEnviar.addEventListener('click',()=>fazer(bEnviar,async()=>{
+        const t=txt.value.trim(); if(!t&&!Z.anexo){ recado('Digite uma mensagem ou anexe uma mídia.'); return; }
+        await A.clientes('whatsapp',{op:'enviar',conversationId:cv.id,phone:cv.phone,text:t,media:Z.anexo||undefined,pauseBot:true});
+        txt.value=''; Z.anexo=null; await carregarZap(true); recado('Mensagem enviada no WhatsApp.',true);
+      }));
+      const quick=el('div',{className:'z-quick'},...RAPIDAS.map(r=>{ const b=el('button',{type:'button',className:'f-chip',textContent:r.slice(0,32)+(r.length>32?'…':'')}); b.addEventListener('click',()=>{ txt.value=r; txt.focus(); }); return b; }));
+      colDir.append(el('div',{className:'z-composer'},quick,el('div',{className:'z-comp-row'},txt,inArq,bAnexo,bEnviar)));
+
+      if(dono()){
+        const dt=el('input',{type:'datetime-local'}); const txAg=el('input',{placeholder:'Mensagem para agendar...',style:'flex:1 1 180px'});
+        const bAg=el('button',{type:'button',className:'p-btn',textContent:'Agendar envio'});
+        bAg.addEventListener('click',()=>fazer(bAg,async()=>{
+          if(!dt.value||!txAg.value.trim()){ recado('Informe data/hora e texto para agendar.'); return; }
+          await A.clientes('whatsapp',{op:'agendar',conversationId:cv.id,phone:cv.phone,text:txAg.value.trim(),sendAt:new Date(dt.value).toISOString()});
+          txAg.value=''; dt.value=''; await carregarZap(true); recado('Mensagem agendada com sucesso.',true);
+        }));
+        const agChat=Z.agendados.filter(a=>a.status==='pending'&&(a.conversationId===cv.id||a.phone===cv.phone.replace(/\D/g,'')));
+        colDir.append(el('div',{className:'z-sched'},
+          el('div',{className:'z-sched-row'},el('small',{textContent:'Agendar:'}),dt,txAg,bAg),
+          agChat.length>0&&el('ul',{className:'z-sched-list'},...agChat.map(a=>{
+            const bc=el('button',{type:'button',className:'p-btn perigo',textContent:'Cancelar'});
+            bc.addEventListener('click',()=>fazer(bc,async()=>{ await A.clientes('whatsapp',{op:'cancelar_agendamento',id:a.id}); await carregarZap(true); }));
+            return el('li',{},el('span',{textContent:`🕒 ${new Date(a.sendAt).toLocaleString('pt-BR',FUSO)} — ${a.text}`}),bc);
+          }))));
+      }
+    }
+    box.replaceChildren(colEsq,colDir);
+  }
+
+  function pintar(){ if(!D) return; const t=D.clientes, rs=sub()?t.filter(c=>c.revendedor):[], cs=sub()?t.filter(c=>!c.revendedor):t, abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length],['whatsapp','WhatsApp',Z.conversas.reduce((s,c)=>s+(c.unread||0),0)||null]]:[['clientes','Clientes',cs.length],['whatsapp','WhatsApp',null],['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
     $('tClientes').textContent=dono()?'Painel Administrativo':'Painel de Revenda';
     $('saldo').hidden=dono(); $('saldo').replaceChildren(el('b',{textContent:D.eu.creditos_por_plano?resumoSaldos(D.eu):D.eu.creditos}),D.eu.creditos_por_plano?'':(D.eu.creditos===1?' crédito':' créditos'));
-    $('abas').replaceChildren(...abas.map(([k,n,q])=>{ const b=el('button',{type:'button',role:'tab'},n,q!=null&&el('em',{textContent:q})); b.setAttribute('aria-selected',k===aba); b.addEventListener('click',()=>{ aba=k; filtro=''; aberto=''; recado(''); pintar(); }); return b; }));
-    const ul=$('listaClientes'), ext=aba==='extrato', res=aba==='resumo';
-    $('resumo').hidden=!res; $('pTools').hidden=res||ext; $('meuExtrato').hidden=!ext; ul.hidden=res||ext;
+    $('abas').replaceChildren(...abas.map(([k,n,q])=>{ const b=el('button',{type:'button',role:'tab'},n,q!=null&&el('em',{textContent:q})); b.setAttribute('aria-selected',k===aba); b.addEventListener('click',()=>{ aba=k; filtro=''; aberto=''; recado(''); if(k==='whatsapp'){ iniciarTimerZap(); carregarZap(); } else { pararTimerZap(); } pintar(); }); return b; }));
+    const ul=$('listaClientes'), ext=aba==='extrato', res=aba==='resumo', zap=aba==='whatsapp';
+    $('resumo').hidden=!res; $('zapPainel').hidden=!zap; $('pTools').hidden=res||ext||zap; $('meuExtrato').hidden=!ext; ul.hidden=res||ext||zap;
     if(res){ $('vazioClientes').hidden=true; pintarResumo(); if(!R) buscarResumo(); if(!V) buscarVoz(); return; }
+    if(zap){ $('vazioClientes').hidden=true; pintarZap(); return; }
     if(ext){ extrato('',$('meuExtrato')); $('vazioClientes').hidden=true; return; }
 
     const base=aba==='revendedores'?rs:cs;
@@ -159,8 +295,8 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     const q=busca.toLowerCase(), l=base.filter(c=>!filtro||FILTROS[filtro][1](c)).filter(c=>!q||[c.nome,c.email,c.fone,c.de].some(x=>(x||'').toLowerCase().includes(q)));
     ul.replaceChildren(...l.map(linha));
     $('vazioClientes').hidden=!!l.length;
-    $('vazioClientes').textContent=q?'Ninguém encontrado com esse nome, e-mail ou telefone.':filtro?'Nenhum cadastro nesta situação.':aba==='revendedores'?(dono()?'Nenhum revendedor ainda. Clique em "+ Novo cliente" e marque Revendedor.':'Nenhum sub-revendedor ainda. Clique em "+ Novo cliente" e marque Sub-revendedor.'):'Nenhum cliente ainda. Clique em "+ Novo cliente" acima para começar.'; }
+    $('vazioClientes').textContent=q?'Ninguém encontrado com esse nome, e-mail ou telefone.':filtro?'Nenhum cadastro nesta situação.':aba==='revendedores'?'Nenhum revendedor ainda. Clique em "+ Novo cliente" e marque Revendedor.':'Nenhum cliente ainda. Clique em "+ Novo cliente" acima para começar.'; }
 
   $('buscar').addEventListener('input',e=>{ busca=e.target.value.trim(); pintar(); });
   async function listar(){ try{ D=await A.clientes('listar'); }catch(e){ if(e.tipo==='sessao') return location.reload(); recado(dizer(e)); return; } if(primeira){ primeira=false; if(dono()) aba='resumo'; } if(dono()&&R) buscarResumo(mes.slice(0,7)); pintar(); montarCadastro(); }
-  return { mostrar(v){ abriu(v); if(v){ $('tClientes').focus({preventScroll:true}); aberto=''; filtro=''; if(dono()) aba='resumo'; R=V=null; listar(); } else { abrirCad(false); $('novoLink').hidden=true; $('linkConvite').value=''; recado(''); } } }; };
+  return { mostrar(v){ abriu(v); if(v){ $('tClientes').focus({preventScroll:true}); aberto=''; filtro=''; if(dono()) aba='resumo'; R=V=null; listar(); } else { pararTimerZap(); abrirCad(false); $('novoLink').hidden=true; $('linkConvite').value=''; recado(''); } } }; };

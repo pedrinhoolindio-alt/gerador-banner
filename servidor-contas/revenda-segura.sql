@@ -407,6 +407,40 @@ create or replace function public.painel_de(quem uuid) returns jsonb language sq
       where c.papel <> 'dono' and ((select papel from eu) = 'dono' or c.de = quem)), '[]'::jsonb))
 $$;
 
+create or replace function public.clientes_para_aviso()
+returns jsonb
+language sql
+stable
+security definer
+set search_path to ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', c.id,
+    'nome', c.nome,
+    'email', c.email,
+    'fone', c.fone,
+    'plano', c.plano,
+    'revendedor', c.revendedor and c.de is null,
+    'vence_em', c.vence_em,
+    'teste_videos', c.teste_videos,
+    'dias_restantes', case when c.vence_em is not null then ceil(extract(epoch from (c.vence_em - now())) / 86400.0)::integer end,
+    'mensalidade_em_dia', private.mensalidade_em_dia(c),
+    'creditos', c.creditos,
+    'creditos_por_plano', jsonb_build_object('imagem', c.creditos_imagem, 'video', c.creditos_video, 'narracao', c.creditos_narracao),
+    'creditos_valem_ate', c.creditos_valem_ate,
+    'dias_creditos', case when c.creditos_valem_ate is not null then ceil(extract(epoch from (c.creditos_valem_ate - now())) / 86400.0)::integer end
+  ) order by coalesce(c.vence_em, c.creditos_valem_ate) asc), '[]'::jsonb)
+  from public.clientes c
+  where c.papel <> 'dono'
+    and c.de is null
+    and c.ativo
+    and (
+      (c.vence_em is not null and c.vence_em >= now() - interval '14 days' and c.vence_em <= now() + interval '3 days')
+      or (c.revendedor and c.creditos > 0 and c.creditos_valem_ate is not null and c.creditos_valem_ate >= now() - interval '7 days' and c.creditos_valem_ate <= now() + interval '31 days')
+      or (c.revendedor and c.creditos > 0 and c.creditos <= 2)
+    );
+$$;
+
 revoke all on function private.mensalidade_em_dia(public.clientes), private.politica_em_dia(public.clientes), private.pode_revender(public.clientes), private.pode_sub(public.clientes) from public, anon, authenticated;
-revoke all on function public.registrar_aceite_politica(uuid, text, text), public.configurar_revendedor(uuid, uuid, text[], integer), public.mexer_creditos_plano(uuid, uuid, text, integer, text) from public, anon, authenticated;
-grant execute on function public.registrar_aceite_politica(uuid, text, text), public.configurar_revendedor(uuid, uuid, text[], integer), public.mexer_creditos_plano(uuid, uuid, text, integer, text) to service_role;
+revoke all on function public.registrar_aceite_politica(uuid, text, text), public.configurar_revendedor(uuid, uuid, text[], integer), public.mexer_creditos_plano(uuid, uuid, text, integer, text), public.clientes_para_aviso() from public, anon, authenticated;
+grant execute on function public.registrar_aceite_politica(uuid, text, text), public.configurar_revendedor(uuid, uuid, text[], integer), public.mexer_creditos_plano(uuid, uuid, text, integer, text), public.clientes_para_aviso() to service_role;

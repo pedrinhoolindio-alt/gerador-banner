@@ -255,8 +255,46 @@ button.kpi:hover{border-color:rgba(255,255,255,.22);transform:translateY(-1px);b
 #clientes .extrato li:first-child{border-top:0}
 .extrato time,.extrato small{color:#8fa3b8;font-size:12.5px}.extrato small{text-align:right}.extrato b{font-weight:700;color:#fca5a5}.extrato b.mais{color:#86efac}.extrato li>:only-child{grid-column:1/-1;color:#93a4b8;padding:14px}
 #vazioClientes{color:#93a4b8;text-align:center;padding:36px 16px;background:rgba(13,21,37,.6);border:1px dashed rgba(255,255,255,.12);border-radius:12px;font-size:14px}
+/* WhatsApp unificado no painel */
+#zapPainel{display:grid;grid-template-columns:320px minmax(0,1fr);gap:14px;min-height:540px}
+.z-col{background:linear-gradient(180deg,rgba(16,25,43,.86),rgba(11,17,30,.96));border:1px solid rgba(255,255,255,.09);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;min-height:540px}
+.z-head{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:rgba(6,11,22,.55)}
+.z-head b{font-size:14.5px;color:#fff}.z-head small{font-size:12px;color:#93a4b8;display:block}
+.z-busca{padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:8px}
+.z-busca input{width:100%;height:34px;padding:0 11px;border-radius:8px;border:1px solid rgba(255,255,255,.12);background:#091020;color:#fff;font-size:13.5px;outline:0}
+.z-busca input:focus{border-color:var(--claro)}
+.z-filtros{display:flex;flex-wrap:wrap;gap:5px}
+.z-lista{list-style:none;margin:0;padding:6px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:4px;max-height:560px}
+.z-item{width:100%;text-align:left;padding:10px 11px;border-radius:9px;border:1px solid transparent;display:flex;flex-direction:column;gap:4px;transition:background .14s,border-color .14s;color:#dce6f2}
+.z-item:hover{background:rgba(255,255,255,.05)}
+.z-item.sel{background:rgba(18,104,240,.18);border-color:rgba(79,155,255,.45)}
+.z-item-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.z-item-top b{font-size:13.5px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.z-item-top time{font-size:11.5px;color:#8fa3b8;flex:none}
+.z-item-prev{font-size:12.5px;color:#9eb0c4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.z-badges{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.z-chat-body{flex:1;padding:14px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;max-height:380px;background:rgba(5,9,18,.52)}
+.z-msg{max-width:78%;padding:9px 12px;border-radius:11px;font-size:13.5px;line-height:1.45;word-break:break-word;white-space:pre-wrap;border:1px solid rgba(255,255,255,.07)}
+.z-msg.in{align-self:flex-start;background:#121e35;color:#eef4fa;border-top-left-radius:3px}
+.z-msg.out{align-self:flex-end;background:rgba(18,104,240,.28);border-color:rgba(79,155,255,.35);color:#fff;border-top-right-radius:3px}
+.z-msg small{display:block;font-size:11px;color:#9ab0c8;margin-top:4px;text-align:right}
+.z-msg img,.z-msg video{max-width:240px;border-radius:8px;margin-top:6px;display:block}
+.z-msg audio{max-width:240px;margin-top:6px;display:block}
+.z-meta-bar{padding:10px 14px;border-top:1px solid rgba(255,255,255,.07);background:rgba(7,13,25,.65);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.z-meta-bar select,.z-meta-bar input{height:32px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:#0a1222;color:#fff;padding:0 9px;font-size:12.5px}
+.z-composer{padding:10px 14px;border-top:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:8px;background:rgba(6,11,22,.72)}
+.z-quick{display:flex;flex-wrap:wrap;gap:5px}
+.z-comp-row{display:flex;gap:8px;align-items:flex-end}
+.z-comp-row textarea{flex:1;min-height:42px;max-height:110px;resize:vertical;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:#08101e;color:#fff;padding:9px 11px;font:inherit;font-size:13.5px;outline:0}
+.z-comp-row textarea:focus{border-color:var(--claro)}
+.z-sched{padding:10px 14px;border-top:1px solid rgba(255,255,255,.07);background:rgba(5,9,18,.6);display:flex;flex-direction:column;gap:8px}
+.z-sched-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.z-sched-row input{height:32px;border-radius:7px;border:1px solid rgba(255,255,255,.14);background:#091020;color:#fff;padding:0 9px;font-size:12.5px}
+.z-sched-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:12.5px}
+.z-sched-list li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 9px;border-radius:7px;background:rgba(255,255,255,.04);color:#cfe0f2}
+.z-vazio{padding:40px 20px;text-align:center;color:#93a4b8;font-size:14px;margin:auto}
 /* responsivo mobile e telas médias */
-@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.p-grid{grid-template-columns:1fr}#cadastrar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.p-grid{grid-template-columns:1fr}#cadastrar{grid-template-columns:repeat(2,minmax(0,1fr))}#zapPainel{grid-template-columns:1fr}}
 @media (max-width:600px){#cadastrar{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr;gap:10px}.kpi{padding:13px 14px}.kpi strong{font-size:23px}.p-marca img{height:20px}.p-marca i,.p-marca h2{display:none}.p-topo-in{padding:10px 14px}.p-topo-dir{width:100%;gap:6px;flex-wrap:wrap;justify-content:flex-end}.p-topo-dir .p-btn{padding:0 9px;font-size:13px}#saldo{margin-right:auto;padding:6px 10px;gap:4px;font-size:12px}.p-corpo{padding:16px 14px 44px}.p-busca{max-width:none;width:100%}.c-row{align-items:stretch}.acoes{width:100%}.acoes .p-btn{flex:1 1 auto;height:36px;padding:0 10px;font-size:13px}#clientes .extrato li{grid-template-columns:46px minmax(0,1fr) auto;gap:8px}.extrato small{grid-column:2/4;text-align:left}}
 button:disabled{opacity:.5;cursor:default}
 #nota{position:relative;margin-top:.8em;color:#c3ced9;font-size:.92em;text-wrap:balance;text-shadow:0 1px 6px #000}.pe #nota{text-align:center}.digitando.pe #nota{display:none}
@@ -342,6 +380,7 @@ function medir(){const w=innerWidth,h=innerHeight,c=document.documentElement;c.d
       <div class="cad-acoes"><button class="cheio" id="bCadastrar"><span class="agora">Cadastrar e gerar o link</span></button></div>
     </form>
     <div id="resumo" hidden></div>
+    <div id="zapPainel" hidden></div>
     <div id="pTools" class="p-tools" hidden>
       <div class="p-busca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="buscar" type="search" placeholder="Buscar por nome, e-mail ou telefone" aria-label="Buscar"></div>
       <div id="filtrosRapidos" role="group" aria-label="Filtrar lista"></div>
@@ -353,8 +392,8 @@ function medir(){const w=innerWidth,h=innerHeight,c=document.documentElement;c.d
 </div></section>
 <div id="brilho" aria-hidden="true"></div>
 <button id="pular" class="vazio" hidden>Pular</button>
-<script src="acesso.js?v=4f21f4e9"></script>
-<script src="entrada.js?v=4f21f4e9"></script>
-<script src="painel.js?v=4f21f4e9"></script>
-<script src="porta.js?v=4f21f4e9"></script>
+<script src="acesso.js?v=c0ac46fb"></script>
+<script src="entrada.js?v=c0ac46fb"></script>
+<script src="painel.js?v=c0ac46fb"></script>
+<script src="porta.js?v=c0ac46fb"></script>
 </body></html>

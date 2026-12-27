@@ -74,13 +74,63 @@ async function quem(req: Request, soDono = false): Promise<Eu> {
   const t = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
   const { data } = t ? await adm.auth.getUser(t) : { data: { user: null } };
   if (!data.user) throw new Recusa(401, "Entre de novo.");
-  const c = vale(await adm.from("clientes").select("id,papel,ativo,revendedor,de,plano,vence_em,creditos").eq("id", data.user.id).maybeSingle());
+  const c = vale(await adm.from("clientes").select("id,nome,email,fone,papel,ativo,revendedor,de,plano,vence_em,creditos").eq("id", data.user.id).maybeSingle());
   if (!c?.ativo || (c.papel !== "dono" && (soDono || !c.revendedor || c.de !== null))) {
     throw new Recusa(403, soDono ? "Só o dono pode fazer isso." : "Você não pode fazer isso.");
   }
   const vencido = !!c?.vence_em && new Date(c.vence_em) <= new Date();
   if (c.papel === "dono" && vencido) throw new Recusa(403, "Sessão expirada.");
   return c;
+}
+
+const MOTIVOS_ALERTA_REVENDA = new Set([
+  "auto_uso",
+  "duplicado",
+  "so_dono_revenda",
+  "plano_nao_liberado",
+  "credito_vencido",
+  "mensalidade_vencida",
+]);
+
+function crmWebhookConfig() {
+  const url = (Deno.env.get("CRM_WEBHOOK_URL") ?? "").trim();
+  const key = (Deno.env.get("QUASAR_CRM_API_KEY") ?? "").trim();
+  return { url, key };
+}
+
+function crmBaseUrl() {
+  const explicit = (Deno.env.get("CRM_BASE_URL") ?? "").trim().replace(/\/+$/, "");
+  if (explicit) return explicit;
+  const wh = (Deno.env.get("CRM_WEBHOOK_URL") ?? "").trim();
+  if (!wh) return "";
+  try {
+    return new URL(wh).origin;
+  } catch {
+    return "";
+  }
+}
+
+async function notificarUsoIndevido(eu: Eu, motivo: string, detalhe?: string) {
+  if (eu.papel === "dono" || !MOTIVOS_ALERTA_REVENDA.has(motivo)) return;
+  const { url, key } = crmWebhookConfig();
+  if (!url || !key) return;
+  const alertaId = `${eu.id.slice(0, 8)}:${motivo}:${Math.floor(Date.now() / 600_000)}`;
+  await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Quasar-Crm-Key": key },
+    body: JSON.stringify({
+      evento: "alerta_uso_indevido",
+      app: "quasar-studio",
+      alerta_id: alertaId,
+      motivo,
+      cliente_id: eu.id,
+      nome: eu.nome ?? "Revendedor",
+      email: eu.email ?? null,
+      fone: eu.fone ?? null,
+      detalhe: detalhe ?? null,
+    }),
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => {});
 }
 
 // o cadastro em que se vai mexer: Pedro enxerga TODOS; o revendedor só enxerga os dele
@@ -108,14 +158,20 @@ async function criar(eu: Eu, p: Record<string, unknown>) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) || e.length > 254) throw new Recusa(400, "E-mail incompleto. Confira o @ e o final.");
   if (!antigo && !/^[1-9]\d{9,10}$/.test(f)) throw new Recusa(400, "Telefone incompleto. Digite com o DDD.");
   if (plano !== "teste" && !PLANOS.includes(plano)) throw new Recusa(400, "Escolha o plano.");
-  if (!dono && rev) throw new Recusa(403, DO_BANCO.so_dono_revenda[1], "so_dono_revenda");
+  if (!dono && rev) {
+    await notificarUsoIndevido(eu, "so_dono_revenda", `Tentativa de cadastrar sub-revendedor (${e})`);
+    throw new Recusa(403, DO_BANCO.so_dono_revenda[1], "so_dono_revenda");
+  }
   if (vale(await adm.from("clientes").select("id").eq("email", e).maybeSingle())) throw new Recusa(409, "Esse e-mail já está cadastrado.");
   // o que daria errado depois é conferido antes de abrir a conta
   if (plano === "teste" && !(dono && p.mesmo === true) && vale(await adm.rpc("ja_testou", { e, f }))) throw new Recusa(409, DO_BANCO.ja_testou[1], "ja_testou");
   if (!dono) {
     if (plano !== "teste" && !m) throw new Recusa(400, "Escolha o período.");
     const d = vale(await adm.rpc("painel_de", { quem: eu.id })), custo = plano === "teste" ? 0 : (d.regras.creditos_por_mes[plano] ?? 1) * (m ?? 0);
-    if (d.eu.mensalidade_em_dia === false) throw new Recusa(402, DO_BANCO.mensalidade_vencida[1], "mensalidade_vencida");
+    if (d.eu.mensalidade_em_dia === false) {
+      await notificarUsoIndevido(eu, "mensalidade_vencida", `Tentativa de cadastrar cliente (${e}) com mensalidade vencida`);
+      throw new Recusa(402, DO_BANCO.mensalidade_vencida[1], "mensalidade_vencida");
+    }
     if (d.eu.politica_aceita === false) throw new Recusa(409, DO_BANCO.sem_aceite_politica[1], "sem_aceite_politica");
     const saldoPlano = d.eu.creditos_por_plano ? Number(d.eu.creditos_por_plano[plano] ?? 0) : Number(d.eu.creditos ?? 0);
     if (plano !== "teste" && saldoPlano < custo) throw new Recusa(402, DO_BANCO.sem_credito[1], "sem_credito");
@@ -127,7 +183,12 @@ async function criar(eu: Eu, p: Record<string, unknown>) {
   if (r.error) { console.error(r.error); await adm.auth.admin.deleteUser(id); throw new Recusa(500, "Não consegui cadastrar agora. Tente de novo."); }
   // plano, revenda e créditos iniciais entram juntos: se um falhar, nada é gasto e o cadastro é desfeito
   try { vale(await adm.rpc("abrir_conta", { quem: eu.id, alvo: id, p: plano, m, rev, cred, mesmo: dono && p.mesmo === true })); }
-  catch (x) { await adm.from("clientes").delete().eq("id", id); await adm.auth.admin.deleteUser(id); throw x; }
+  catch (x) {
+    await adm.from("clientes").delete().eq("id", id);
+    await adm.auth.admin.deleteUser(id);
+    if (!dono && x instanceof Recusa && x.motivo) await notificarUsoIndevido(eu, x.motivo, `Cadastro bloqueado (${e})`);
+    throw x;
+  }
   return { id, codigo: await novoLink(id) };
 }
 
@@ -177,7 +238,18 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
     }
     return { ativo: v };
   },
-  async plano(p, req) { const eu = await quem(req), c = await alvo(eu, p.id); if (!PLANOS.includes(String(p.plano))) throw new Recusa(400, "Escolha o plano."); return vale(await adm.rpc("dar_plano", { quem: eu.id, alvo: c.id, p: p.plano, m: meses(p.meses) })); },
+  async plano(p, req) {
+    const eu = await quem(req), c = await alvo(eu, p.id);
+    if (!PLANOS.includes(String(p.plano))) throw new Recusa(400, "Escolha o plano.");
+    try {
+      return vale(await adm.rpc("dar_plano", { quem: eu.id, alvo: c.id, p: p.plano, m: meses(p.meses) }));
+    } catch (x) {
+      if (eu.papel !== "dono" && x instanceof Recusa && x.motivo) {
+        await notificarUsoIndevido(eu, x.motivo, `Ativação bloqueada para cliente ${c.id.slice(0, 8)} (${String(p.plano)})`);
+      }
+      throw x;
+    }
+  },
   async teste(p, req) { const eu = await quem(req, true), c = await alvo(eu, p.id); return { vence_em: vale(await adm.rpc("dar_teste", { quem: eu.id, alvo: c.id, mesmo: true })) }; },
   // devolve o vídeo grátis com narração a quem está em teste
   async narrado(p, req) { const eu = await quem(req, true), c = await alvo(eu, p.id); vale(await adm.from("clientes").update({ teste_videos: 0, teste_som_ate: null }).eq("id", c.id)); return { ok: true }; },
@@ -218,6 +290,101 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
     return { usado: s.character_count, total: s.character_limit, renova: s.next_character_count_reset_unix ? new Date(s.next_character_count_reset_unix * 1000).toISOString() : null };
   },
 
+  // Ponte segura do WhatsApp no Admin do Quasar Studio (Pedro vê tudo; revendedor vê só os próprios clientes)
+  async whatsapp(p, req) {
+    const eu = await quem(req);
+    const base = crmBaseUrl();
+    const key = (Deno.env.get("QUASAR_CRM_API_KEY") ?? "").trim();
+    if (!base || !key) return { nao_configurado: true, erro: "Conecte CRM_WEBHOOK_URL e QUASAR_CRM_API_KEY no Supabase para gerir o WhatsApp aqui." };
+    const op = String(p.op ?? "");
+    const dono = eu.papel === "dono";
+    let fonesPermitidos: Set<string> | null = null;
+    if (!dono) {
+      const meus = vale(await adm.from("clientes").select("fone").eq("de", eu.id));
+      fonesPermitidos = new Set((meus ?? []).map((x: { fone: string | null }) => normFone(x.fone)).filter(Boolean));
+    }
+    const callCrm = async (path: string, method = "GET", body?: Record<string, unknown>) => {
+      const r = await fetch(`${base}/api/apps/quasar-studio/inbox${path}`, {
+        method,
+        headers: { "Content-Type": "application/json", "X-Quasar-Crm-Key": key },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(15000),
+      }).catch(() => null);
+      if (!r) throw new Recusa(502, "Não foi possível conectar ao servidor do WhatsApp agora.");
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Recusa(r.status, data?.error || "Falha ao falar com o WhatsApp.");
+      return data;
+    };
+    const cid = String(p.conversationId ?? "").trim();
+    if (op === "listar") {
+      const data = await callCrm("/conversations");
+      if (!dono && Array.isArray(data.conversations)) {
+        data.conversations = data.conversations.filter((c: { phone?: string }) => fonesPermitidos!.has(normFone(c.phone)));
+      }
+      return data;
+    }
+    if (op === "mensagens") {
+      if (!cid) throw new Recusa(400, "Informe a conversa.");
+      const data = await callCrm(`/conversations/${encodeURIComponent(cid)}/messages`);
+      if (!dono && !fonesPermitidos!.has(normFone(data?.conversation?.phone))) throw new Recusa(403, "Conversa não pertence aos seus clientes.");
+      return data;
+    }
+    if (op === "midia") {
+      const mid = String(p.mediaId ?? "").trim();
+      if (!/^[a-zA-Z0-9._-]{4,80}$/.test(mid)) throw new Recusa(400, "Mídia inválida.");
+      return await callCrm(`/media/${encodeURIComponent(mid)}`);
+    }
+    if (op === "enviar") {
+      const phone = normFone(p.phone);
+      if (!dono && (!phone || !fonesPermitidos!.has(phone))) throw new Recusa(403, "Você só pode enviar mensagens para seus próprios clientes.");
+      return await callCrm("/send", "POST", {
+        conversationId: cid || undefined,
+        phone: p.phone,
+        text: p.text,
+        media: p.media,
+        pauseBot: p.pauseBot !== false,
+        actor: eu.nome || eu.email || eu.id,
+      });
+    }
+    if (op === "robo") {
+      if (!dono) throw new Recusa(403, "Somente o administrador pode pausar/reativar o robô.");
+      if (!cid) throw new Recusa(400, "Informe a conversa.");
+      return await callCrm(`/conversations/${encodeURIComponent(cid)}/bot`, "POST", {
+        paused: p.paused === true,
+        actor: eu.nome || "Pedro",
+      });
+    }
+    if (op === "meta") {
+      if (!dono) throw new Recusa(403, "Somente o administrador pode editar etiquetas e funil.");
+      if (!cid) throw new Recusa(400, "Informe a conversa.");
+      return await callCrm(`/conversations/${encodeURIComponent(cid)}/meta`, "PUT", {
+        tags: Array.isArray(p.tags) ? p.tags : undefined,
+        funnelStage: typeof p.funnelStage === "string" ? p.funnelStage : undefined,
+      });
+    }
+    if (op === "agendados") {
+      if (!dono) throw new Recusa(403, "Somente o administrador pode ver agendamentos.");
+      return await callCrm("/scheduled");
+    }
+    if (op === "agendar") {
+      if (!dono) throw new Recusa(403, "Somente o administrador pode agendar mensagens.");
+      return await callCrm("/scheduled", "POST", {
+        conversationId: cid || undefined,
+        phone: p.phone,
+        text: p.text,
+        sendAt: p.sendAt,
+        actor: eu.nome || "Pedro",
+      });
+    }
+    if (op === "cancelar_agendamento") {
+      if (!dono) throw new Recusa(403, "Somente o administrador pode cancelar agendamentos.");
+      const sid = String(p.id ?? "").trim();
+      if (!sid) throw new Recusa(400, "Informe o agendamento.");
+      return await callCrm(`/scheduled/${encodeURIComponent(sid)}`, "DELETE");
+    }
+    throw new Recusa(400, "Operação de WhatsApp inválida.");
+  },
+
   // ---------- API de integração do CRM (WhatsApp-CRM-Teste) ----------
   async crm_catalogo(_p, req) {
     conferirCrm(req);
@@ -232,6 +399,7 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
       precos_creditos_centavos: regras.precos_creditos_centavos ?? { imagem: 1000, video: 1500, narracao: 2000 },
       politica_revenda_versao: String(regras.politica_revenda_versao ?? "1.0"),
       creditos_validade_dias: Number(regras.creditos_validade_dias ?? 90),
+      creditos_minimo_compra: Number(regras.creditos_minimo_compra ?? 10),
       pacotes_creditos: regras.pacotes_creditos ?? [],
       creditos_por_mes: regras.creditos_por_mes ?? { imagem: 1, video: 1, narracao: 1 },
     };
