@@ -19,7 +19,7 @@ async function cliente(passe, base) { const h = { apikey: CHAVE, Authorization: 
 
 // sem o cookie, a página do gerador vira esta passagem, que não tem nada dele: quem já entrou neste aparelho renova o acesso aqui mesmo, e os outros vão para a entrada
 const PASSAGEM = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quasar Studio</title><meta name="color-scheme" content="dark"><meta name="theme-color" content="#04070d"><style>html{background:#04070d;color:#fff;font:16px sans-serif}</style></head><body><script>
-(()=>{ const ir=()=>location.replace('/entrar/'); let s; for(const l of ['localStorage','sessionStorage']) try{ s=s||window[l].getItem('quasar-acesso'); }catch{} if(!s) return ir(); window.quasarPassagem=1;
+(()=>{ const ir=()=>location.replace('/entrar/'+location.search+location.hash); if(/(?:type=recovery|convite=|error=)/.test(location.hash+location.search)) return ir(); let s; for(const l of ['localStorage','sessionStorage']) try{ s=s||window[l].getItem('quasar-acesso'); }catch{} if(!s) return ir(); window.quasarPassagem=1;
 const a=document.createElement('script'); a.src='/entrar/acesso.js?v=${V}'; a.onerror=ir; a.onload=()=>QuasarAcesso.quem().then(()=>location.reload(),ir); document.head.append(a); })();
 </script><noscript><a href="/entrar/" style="color:#fff">Entrar no Quasar Studio</a></noscript></body></html>`;
 const passagem = () => new Response(PASSAGEM, { status: 401, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'X-Robots-Tag': 'noindex' } });
