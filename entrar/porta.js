@@ -51,19 +51,53 @@
   if(!codigo&&!recuperacao&&!erroLink&&A.temSessao()){ T.ocupar(true); A.quem().then(c=>{ eu=c; saudar(); if(c.papel==='dono'){ T.direto(); adiantar(); } else location.replace(DESTINO); },e=>{ T.ocupar(false); if(e.tipo!=='sessao') T.recusar(dizer(e),false); }); }
 
   // ---------- clientes, só para o dono ----------
-  const novo=(t,o={},...f)=>{ const e=Object.assign(document.createElement(t),o); e.append(...f); return e; };
-  const dia=q=>new Date(q).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Fortaleza'});
-  function mostrar(v){ $('clientes').hidden=!v; B.classList.toggle('vendoClientes',v); if(v){ $('tClientes').focus({preventScroll:true}); listar(); } else { $('novoLink').hidden=true; $('linkConvite').value=''; } }
+  const novo=(t,o={},...f)=>{ const e=document.createElement(t); for(const [k,v] of Object.entries(o)) k in e?e[k]=v:e.setAttribute(k,v); e.append(...f.filter(x=>x!=null&&x!==false)); return e; };
+  const dia=q=>new Date(q).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',timeZone:'America/Fortaleza'});
+  const iniciais=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(p=>p[0]).join('').toUpperCase();
+  let lista=[], busca='', filtro='';
+  const cad=$('cadastrar'), abrirCad=v=>{ cad.hidden=!v; $('abrirCadastro').setAttribute('aria-expanded',v); if(v){ $('novoLink').hidden=true; $('cNome').focus(); $('clientes').scrollTo({top:0,behavior:'smooth'}); } };
+  $('abrirCadastro').addEventListener('click',()=>abrirCad(cad.hidden));
+  $('cancelarCadastro').addEventListener('click',()=>abrirCad(false));
+  $('fecharLink').addEventListener('click',()=>{ $('novoLink').hidden=true; });
+  function mostrar(v){ $('clientes').hidden=!v; B.classList.toggle('vendoClientes',v); if(v){ $('tClientes').focus({preventScroll:true}); filtro=''; busca=''; $('buscar').value=''; listar(); } else { abrirCad(false); $('novoLink').hidden=true; $('linkConvite').value=''; recado(''); } }
   $('abrirClientes').addEventListener('click',()=>mostrar(true)); $('fecharClientes').addEventListener('click',()=>{ mostrar(false); $('abrirClientes').focus(); });
-  const recado=t=>{ $('rClientes').textContent=t; };
+  const recado=(t,bom)=>{ $('rClientes').textContent=t; $('rClientes').classList.toggle('bom',!!bom); };
   async function fazer(botao,f){ if(botao.disabled) return; botao.disabled=true; recado(''); try{ await f(); }catch(e){ if(e.tipo==='sessao'){ location.reload(); return; } recado(dizer(e)); } finally{ botao.disabled=false; } }
-  async function listar(){ let l; try{ l=(await A.clientes('listar')).clientes; }catch(e){ recado(dizer(e)); return; } const so=l.filter(c=>c.papel!=='dono'); $('vazioClientes').hidden=!!so.length; $('listaClientes').replaceChildren(...so.map(linha)); }
-  function linha(c){ const estado=!c.ativo?['Bloqueado','nao']:c.senha_criada?['Liberado','sim']:c.link_ate?['Esperando criar a senha','meio']:['Link venceu','meio'];
-    const link=novo('button',{type:'button',className:'vazio',textContent:'Link novo',hidden:!c.ativo}), trava=novo('button',{type:'button',className:'vazio'+(c.ativo?' perigo':''),textContent:c.ativo?'Bloquear':'Liberar'});
-    link.addEventListener('click',()=>fazer(link,async()=>{ const {codigo}=await A.clientes('link',{id:c.id}); darLink(c.nome,codigo); await listar(); }));
-    let certeza=0; trava.addEventListener('click',()=>{ if(c.ativo&&!certeza){ trava.textContent='Bloquear mesmo?'; certeza=setTimeout(()=>{ certeza=0; trava.textContent='Bloquear'; },4000); return; } clearTimeout(certeza); fazer(trava,async()=>{ await A.clientes('ativo',{id:c.id,ativo:!c.ativo}); await listar(); }); });
-    return novo('li',{},novo('div',{className:'quem'},novo('b',{textContent:c.nome}),novo('span',{textContent:c.email}),novo('small',{},novo('i',{className:estado[1]}),estado[0]+(c.ultimo_acesso&&c.ativo?`, entrou em ${dia(c.ultimo_acesso)}`:''))),novo('div',{className:'acoes'},link,trava)); }
-  function darLink(nome,codigo){ const u=new URL(location.pathname,location.origin).href+'#convite='+codigo; $('linkConvite').value=u; $('tLink').textContent=`Mande este link para ${nome}`; $('copiarLink').textContent='Copiar'; $('zapLink').href='https://wa.me/?text='+encodeURIComponent(`Seu acesso ao Quasar Studio está pronto. Abra este link para criar a sua senha. Ele vale por 7 dias e só uma vez:\n${u}`); $('novoLink').hidden=false; $('novoLink').scrollIntoView({block:'nearest'}); }
-  $('copiarLink').addEventListener('click',async()=>{ try{ await navigator.clipboard.writeText($('linkConvite').value); $('copiarLink').textContent='Copiado'; }catch{ $('linkConvite').select(); } });
-  $('cadastrar').addEventListener('submit',e=>{ e.preventDefault(); const n=$('cNome').value.trim(), m=$('cEmail').value.trim(); if(!n) return recado('Digite o nome.'), $('cNome').focus(); if(!/^\S+@\S+\.\S{2,}$/.test(m)) return recado('E-mail incompleto. Confira o @ e o final.'), $('cEmail').focus(); fazer($('bCadastrar'),async()=>{ const {codigo}=await A.clientes('criar',{nome:n,email:m}); $('cadastrar').reset(); darLink(n,codigo); await listar(); }); });
+  const situa=c=>!c.ativo?'bloqueados':c.senha_criada?'ativos':'pendentes';
+  const estadoDe=c=>!c.ativo?['Bloqueado','nao']:c.senha_criada?['Liberado','sim']:c.link_ate?['Aguardando criar senha','meio']:['Link venceu','meio'];
+  async function listar(){ let l; try{ l=(await A.clientes('listar')).clientes; }catch(e){ if(e.tipo==='sessao'){ location.reload(); return; } recado(dizer(e)); return; } lista=l.filter(c=>c.papel!=='dono'); pintar(); }
+  function pintar(){
+    const cAtivos=lista.filter(c=>situa(c)==='ativos').length, cPend=lista.filter(c=>situa(c)==='pendentes').length, cBloq=lista.filter(c=>situa(c)==='bloqueados').length;
+    const kpi=(k,rot,val,sub,dot)=>{ const b=novo('button',{type:'button',className:'kpi','aria-pressed':String(filtro===k)},novo('span',{className:'kpi-rot'},rot,novo('i',{className:'kpi-dot '+dot})),novo('strong',{textContent:String(val)}),novo('small',{textContent:sub})); b.addEventListener('click',()=>{ filtro=k; pintar(); }); return b; };
+    $('kpis').replaceChildren(
+      kpi('','Total de clientes',lista.length,'Cadastrados no painel',''),
+      kpi('ativos','Liberados',cAtivos,'Com senha e acesso ativo','verde'),
+      kpi('pendentes','Aguardando senha',cPend,'Convite pendente ou vencido','ouro'),
+      kpi('bloqueados','Bloqueados',cBloq,'Acesso pausado','vermelho'));
+    const chips=[['','Todos',lista.length],['ativos','Liberados',cAtivos],['pendentes','Aguardando',cPend],['bloqueados','Bloqueados',cBloq]];
+    $('filtrosRapidos').replaceChildren(...chips.map(([k,n,q])=>{ const b=novo('button',{type:'button',className:'f-chip','aria-pressed':String(filtro===k)},n,novo('em',{textContent:String(q)})); b.addEventListener('click',()=>{ filtro=k; pintar(); }); return b; }));
+    const q=busca.toLowerCase(), filtrados=lista.filter(c=>!filtro||situa(c)===filtro).filter(c=>!q||[c.nome,c.email].some(x=>(x||'').toLowerCase().includes(q)));
+    $('listaClientes').replaceChildren(...filtrados.map(linha));
+    $('vazioClientes').hidden=!!filtrados.length;
+    $('vazioClientes').textContent=q?'Nenhum cliente encontrado com esse nome ou e-mail.':filtro?'Nenhum cliente nesta situação.':'Nenhum cliente ainda. Clique em "+ Novo cliente" acima para começar.';
+  }
+  function linha(c){ const [texto,cor]=estadoDe(c);
+    const link=c.ativo?novo('button',{type:'button',className:'p-btn',textContent:'Link novo'}):null;
+    const trava=novo('button',{type:'button',className:'p-btn '+(c.ativo?'perigo':'zap'),textContent:c.ativo?'Bloquear':'Liberar'});
+    if(link) link.addEventListener('click',()=>fazer(link,async()=>{ const {codigo}=await A.clientes('link',{id:c.id}); darLink(c.nome,codigo); await listar(); }));
+    let certeza=0; trava.addEventListener('click',()=>{ if(c.ativo&&!certeza){ trava.textContent='Confirmar bloqueio?'; certeza=setTimeout(()=>{ certeza=0; trava.textContent='Bloquear'; },4000); return; } clearTimeout(certeza); fazer(trava,async()=>{ await A.clientes('ativo',{id:c.id,ativo:!c.ativo}); await listar(); recado(c.ativo?`${c.nome} foi bloqueado.`:`${c.nome} foi liberado.`,true); }); });
+    return novo('li',{},
+      novo('div',{className:'c-id'},
+        novo('div',{className:'c-ava '+cor,'aria-hidden':'true',textContent:iniciais(c.nome)}),
+        novo('div',{className:'quem'},
+          novo('div',{className:'c-nome-linha'},
+            novo('b',{textContent:c.nome}),
+            novo('span',{className:'c-tag '+cor},novo('i'),texto)),
+          novo('span',{className:'c-meta',textContent:c.email}),
+          c.ultimo_acesso&&c.ativo&&novo('span',{className:'c-meta mais',textContent:`Último acesso em ${dia(c.ultimo_acesso)}`}))),
+      novo('div',{className:'acoes'},link,trava)); }
+  function darLink(nome,codigo){ const u=new URL(location.pathname,location.origin).href+'#convite='+codigo; $('linkConvite').value=u; $('tLink').textContent=`Link de acesso pronto para ${nome}`; $('copiarLink').firstElementChild.textContent='Copiar'; $('zapLink').href='https://wa.me/?text='+encodeURIComponent(`Seu acesso ao Quasar Studio está pronto. Abra este link para criar a sua senha. Ele vale por 7 dias e só uma vez:\n${u}`); $('novoLink').hidden=false; $('novoLink').scrollIntoView({block:'nearest',behavior:'smooth'}); }
+  $('copiarLink').addEventListener('click',async()=>{ try{ await navigator.clipboard.writeText($('linkConvite').value); $('copiarLink').firstElementChild.textContent='Copiado!'; }catch{ $('linkConvite').select(); } });
+  $('buscar').addEventListener('input',e=>{ busca=e.target.value.trim(); pintar(); });
+  $('cadastrar').addEventListener('submit',e=>{ e.preventDefault(); const n=$('cNome').value.trim(), m=$('cEmail').value.trim(); if(!n) return recado('Digite o nome.'), $('cNome').focus(); if(!/^\S+@\S+\.\S{2,}$/.test(m)) return recado('E-mail incompleto. Confira o @ e o final.'), $('cEmail').focus(); fazer($('bCadastrar'),async()=>{ const {codigo}=await A.clientes('criar',{nome:n,email:m}); $('cadastrar').reset(); abrirCad(false); darLink(n,codigo); await listar(); }); });
 }
