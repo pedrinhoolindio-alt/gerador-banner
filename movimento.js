@@ -20,7 +20,7 @@ const Movimento=(()=>{
   // cada som é uma trilha pronta, misturada no vídeo na hora de fazer. O servidor só entrega a quem entrou
   const FALAS=[['','Sem som','Sem som'],['torcida','Som da torcida','Torcida'],['seria','Narração séria','Séria'],['engracada','Narração engraçada','Engraçada'],['empolgada','Narração empolgada','Empolgada'],['cearense','Narração cearense','Cearense']]; let fala=VOZ?guarda.ler('fala','seria')||'':'';
   // no login que grava, a voz é a que foi gravada para este jogo, com os nomes; sem gravação, fica a torcida. As falas prontas, sem nomes, são de quem não grava
-  const nar=it=>Narracao.pode()?Narracao.pronta(it):null, somDe=it=>{ const g=nar(it); return g?g.voz:Narracao.pode()&&fala&&fala!=='torcida'?'torcida':fala; };
+  const nar=it=>Narracao.pronta(it), somDe=it=>{ const g=nar(it); return g?g.voz:Narracao.pode()&&fala&&fala!=='torcida'?'torcida':fala; };
   function usarSom(k){ fala=k; guarda.gravar('fala',k); usarNarracao(); }
   function usarNarracao(){ if(!existe) return escolher('movimento'); est.modo='movimento'; sair(); marcar(); if(est.tela==='painel') montarPainel(); redesenhar(); }
   const lista=el('div',{id:'falas',role:'menu',hidden:true}); document.querySelector('main').append(lista);
@@ -38,7 +38,7 @@ const Movimento=(()=>{
   async function preparar(){ marcar(); const it=est.item, f=est.formato; if(!emMov(it)||est.tela!=='detalhe') return; const v=++vez; mostrarParte(0); const r=await fazer(it,f,x=>{ if(v===vez) mostrarParte(x); }); if(v!==vez) return r; barra.hidden=true; if(!r) return null; if(r.semSom){ fala=''; Narracao.tirar(it); botaoSom(); avisar('O som não veio agora. O vídeo vai sem som.'); return preparar(); } if(r.semSuporte||r.erro){ avisar(r.semSuporte?'Este aparelho não faz vídeo. A imagem continua pronta aqui.':'O vídeo não saiu desta vez. Toque em Vídeo para tentar de novo.'); est.modo='imagem'; marcar(); redesenhar(); return r; } tocar(r); return r; }
   async function tocar(r){ atual=r; video.src=r.url; video.loop=false; video.muted=!r.som; video.hidden=false; if(L.peca) setTimeout(()=>lugar(L.peca)); botaoSom(); bVer.hidden=true; const v=vez; const ir=async()=>{ try{ await video.play(); }catch(e){ video.muted=true; try{ await video.play(); }catch(x){} } }; video.onplaying=()=>{ if(v===vez) video.classList.add('vista'); }; video.onended=()=>{ if(v===vez) bVer.hidden=false; }; await ir(); }
   bVer.onclick=()=>{ bVer.hidden=true; video.currentTime=0; video.muted=!(atual&&atual.som); video.play().catch(()=>0); };
-  bSom.onclick=()=>{ if(!existe||est.item&&est.item.tipo==='lista') return escolher('movimento'); if(Narracao.pode()&&est.item) return Narracao.abrir(est.item); abrirFalas(); };
+  bSom.onclick=()=>{ if(!existe||est.item&&est.item.tipo==='lista') return escolher('movimento'); if((Narracao.pode()||Narracao.ouve())&&est.item) return Narracao.abrir(est.item); abrirFalas(); };
   function sair(){ lista.hidden=true; vez++; atual=null; barra.hidden=true; bVer.hidden=true; video.classList.remove('vista'); video.pause(); video.hidden=true; if(espera&&est.item){ const e=espera; espera=null; for(const [k,v] of prontos) if(v===e.g) prontos.delete(k); e.ok(null); filmador&&filmador.then(w=>w.postMessage({parar:true})).catch(()=>0); } }
 
   // ---------- baixar e compartilhar ----------
