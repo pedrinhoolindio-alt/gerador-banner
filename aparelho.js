@@ -1,6 +1,6 @@
 // Guarda no aparelho os banners que já foram desenhados: na próxima visita eles aparecem sem desenhar nem baixar de novo.
 // A chave junta tudo o que entra no desenho (jogo, fotos, fundo, cores, marca e a versão do desenho): mudou qualquer coisa, desenha de novo.
-const VERSAO_DO_DESENHO='a6d65568e8'; // trocada sozinha por ferramentas/versao.mjs quando algum arquivo de desenho muda
+const VERSAO_DO_DESENHO='eea0399b68'; // trocada sozinha por ferramentas/versao.mjs quando algum arquivo de desenho muda
 const Aparelho=(()=>{ const CAIXA='quasar-banners', MAX=90, liga='caches' in self&&!!(self.crypto&&crypto.subtle); let caixa=null;
   const abrir=()=>caixa||(caixa=caches.open(CAIXA).catch(()=>null));
   async function chave(p){ const t=JSON.stringify([VERSAO_DO_DESENHO,p.tipo,p.d,p.formato||'',p.cena||'',p.menor||0,p.q||0,p.pagina||0,p.cena?0:[cliente.logoUrl,cliente.telefone,cliente.redes,cliente.lugares,cliente.livre]]);
