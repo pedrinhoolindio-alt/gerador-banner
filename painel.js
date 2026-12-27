@@ -51,9 +51,9 @@ function abaTrailer(it,{por,regua,linhaDe,chave,rs}){
   const tr=it.trailer||{}, tem=!!tr.url, durMax=tem?Math.max(4,Math.min(15,Math.floor(tr.duracao))):10, durAtual=Number(tr.dur)||(tem?Math.min(10,durMax):8);
   const atualizar=mud=>{ it.trailer={...tr,...mud}; it.v++; Movimento.marcar(); if(est.modo!=='movimento') Movimento.escolher('movimento'); else{ Movimento.sair(); Movimento.preparar(); } montarOpcoes(); };
   const inp=el('input',{type:'file',accept:'video/*','aria-label':'Enviar trailer em vídeo',style:{display:'none'}});
-  inp.onchange=async()=>{ const f=inp.files[0]; inp.value=''; if(!f) return; avisar('Lendo o trailer',true); try{ const info=await VideoFilme.lerTrailer(f); if(tr.url) URL.revokeObjectURL(tr.url); const d0=Math.max(4,Math.min(10,Math.floor(info.duracao))); atualizar({...info,ini:0,dur:d0,modo:tr.modo||'cinema',som:tr.som!==false}); avisar(`Trailer pronto (${Math.round(info.duracao)}s). Feche Personalizar para assistir e baixar.`); }catch(e){ avisar(e&&e.message||'Não consegui abrir esse vídeo. Tente um MP4.'); } };
-  por(el('label',{className:'ficha opcao',style:{justifyContent:'center',cursor:'pointer'}},tem?`Trocar trailer (${tr.nome.slice(0,22)})`:'+ Enviar trailer (MP4 / vídeo)',inp));
-  if(tem) por(el('button',{className:'ficha opcao',textContent:'Tirar trailer (usar arte animada)',onclick:()=>{ if(tr.url) URL.revokeObjectURL(tr.url); it.trailer=null; it.v++; Movimento.marcar(); if(est.modo==='movimento'){ Movimento.sair(); Movimento.preparar(); } montarOpcoes(); }}));
+  inp.onchange=async()=>{ const f=inp.files[0]; inp.value=''; if(!f) return; avisar('Lendo o trailer',true); try{ const info=await VideoFilme.lerTrailer(f); if(tr.url) URL.revokeObjectURL(tr.url); it._semTrailerAuto=false; const d0=Math.max(4,Math.min(10,Math.floor(info.duracao))); atualizar({...info,auto:false,ini:0,dur:d0,modo:tr.modo||'cinema',som:tr.som!==false}); avisar(`Trailer pronto (${Math.round(info.duracao)}s). Feche Personalizar para assistir e baixar.`); }catch(e){ avisar(e&&e.message||'Não consegui abrir esse vídeo. Tente um MP4.'); } };
+  por(el('label',{className:'ficha opcao',style:{justifyContent:'center',cursor:'pointer'}},tem?(tr.auto?'Trocar trailer oficial por outro vídeo':`Trocar trailer (${tr.nome.slice(0,22)})`):'+ Enviar outro trailer (opcional)',inp));
+  if(tem) por(el('button',{className:'ficha opcao',textContent:'Tirar trailer (usar arte animada)',onclick:()=>{ if(tr.url) URL.revokeObjectURL(tr.url); it.trailer=null; it._semTrailerAuto=true; it.v++; Movimento.marcar(); if(est.modo==='movimento'){ Movimento.sair(); Movimento.preparar(); } montarOpcoes(); }}));
   const durs=(tem?[6,8,10,12,15].filter(s=>s<=Math.max(6,Math.floor(tr.duracao))):[6,8,10]);
   if(!durs.includes(durAtual)&&durAtual>=4) durs.unshift(durAtual);
   linhaDe(...durs.map(s=>chave(s+'s',()=>durAtual===s,()=>atualizar({dur:s,ini:tem?Math.min(tr.ini||0,Math.max(0,tr.duracao-s)):0}))));
@@ -63,7 +63,7 @@ function abaTrailer(it,{por,regua,linhaDe,chave,rs}){
     const maxIni=Math.max(0,Math.floor(tr.duracao-durAtual));
     if(maxIni>=1) regua('Começo do trailer',0,maxIni/100,Math.min(maxIni,tr.ini||0)/100,v=>atualizar({ini:Math.round(v*100)}),rs,x=>Math.round(x*100)+'s');
   } else {
-    por(el('p',{className:'sub opcao',textContent:'Sem trailer enviado, o vídeo anima a arte ou o cartaz do filme com título, selos e sinopse automaticamente.'}));
+    por(el('p',{className:'sub opcao',textContent:'Ao tocar em Vídeo, o app busca o trailer oficial automaticamente. Se o título não tiver trailer disponível, anima a arte ou o cartaz com a sinopse.'}));
   }
 }
 

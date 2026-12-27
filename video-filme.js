@@ -355,20 +355,57 @@ const VideoFilme = (() => {
     c.restore();
   }
 
+  // Busca automaticamente o trailer oficial pelo servidor-filmes (Apple/iTunes MP4/M4V) sem precisar enviar arquivo
+  async function buscarTrailerAuto(it, passe, status) {
+    if (it.trailer && it.trailer.url) return it.trailer;
+    if (it._semTrailerAuto || typeof Catalogo === 'undefined' || !Catalogo.ligado || !Catalogo.ligado()) return null;
+    const u = Catalogo.trailerUrl && Catalogo.trailerUrl(it);
+    if (!u) return null;
+    try {
+      status && status('Buscando trailer oficial...');
+      const h = passe ? { Authorization: 'Bearer ' + passe } : {};
+      const r = await fetch(u, { headers: h });
+      if (!r.ok) { it._semTrailerAuto = true; return null; }
+      const ct = r.headers.get('content-type') || 'video/mp4';
+      if (!ct.startsWith('video/')) { it._semTrailerAuto = true; return null; }
+      const blob = await r.blob();
+      if (!blob || blob.size < 20000) { it._semTrailerAuto = true; return null; }
+      const nome = decodeURIComponent(r.headers.get('x-trailer-titulo') || '') || (it.nome || 'trailer') + '.mp4';
+      const file = new File([blob], nome, { type: ct });
+      const info = await lerTrailer(file);
+      const prev = it.trailer || {};
+      const dur0 = Math.max(4, Math.min(10, Number(prev.dur) || Math.floor(info.duracao)));
+      const ini0 = info.duracao > dur0 + 3 ? 2 : 0;
+      it.trailer = { ...info, auto: true, fonte: 'Apple Trailers', ini: ini0, dur: dur0, modo: prev.modo || 'cinema', anim: prev.anim || 'suave', som: prev.som !== false };
+      return it.trailer;
+    } catch (e) {
+      console.warn('trailer auto', e && e.message);
+      it._semTrailerAuto = true;
+      return null;
+    }
+  }
+
   // Gera o vídeo MP4 completo do filme/série
-  async function fazer(it, formato, { aviso = () => 0, parou = () => false, largura = 1080, comprimirSom = null } = {}) {
+  async function fazer(it, formato, { aviso = () => 0, status = () => 0, parou = () => false, largura = 1080, comprimirSom = null, passe = '' } = {}) {
     const t0 = performance.now();
     if (!self.VideoEncoder || !self.VideoFrame || typeof Mp4 === 'undefined') return { semSuporte: true };
     if (it.completar && !it._cheio) await Promise.race([it.completar(), espera(2500)]);
     if (parou()) return null;
 
-    aviso(0.03);
+    aviso(0.02);
+    if (!(it.trailer && it.trailer.url) && !it._semTrailerAuto) {
+      await buscarTrailerAuto(it, passe, status);
+      if (parou()) return null;
+    }
+
+    aviso(0.05);
     const p = pedido(it, { formato });
     const d = await montar(p);
     d.cliente = visao(p);
     if (parou()) return null;
 
     const tr = it.trailer || null;
+    if (tr && tr.url) status('Montando vídeo com trailer...');
     const dur = Math.max(4, Math.min(15, Number(tr && tr.dur) || (tr && tr.url ? Math.min(10, Math.floor(tr.duracao)) : 8)));
     const ini = tr && tr.url ? lim(Number(tr.ini) || 0, 0, Math.max(0, tr.duracao - dur)) : 0;
     const modo = (tr && tr.modo) || 'cinema';
