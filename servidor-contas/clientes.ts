@@ -290,19 +290,14 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
     return { usado: s.character_count, total: s.character_limit, renova: s.next_character_count_reset_unix ? new Date(s.next_character_count_reset_unix * 1000).toISOString() : null };
   },
 
-  // Ponte segura do WhatsApp no Admin do Quasar Studio (Pedro vê tudo; revendedor vê só os próprios clientes)
+  // Ponte segura do WhatsApp no Admin do Quasar Studio (só o dono). O revendedor não entra: ele mesmo digita o telefone dos clientes dele,
+  // então bastaria cadastrar o número de outra pessoa para ler a conversa dela
   async whatsapp(p, req) {
-    const eu = await quem(req);
+    const eu = await quem(req, true);
     const base = crmBaseUrl();
     const key = (Deno.env.get("QUASAR_CRM_API_KEY") ?? "").trim();
     if (!base || !key) return { nao_configurado: true, erro: "Conecte CRM_WEBHOOK_URL e QUASAR_CRM_API_KEY no Supabase para gerir o WhatsApp aqui." };
     const op = String(p.op ?? "");
-    const dono = eu.papel === "dono";
-    let fonesPermitidos: Set<string> | null = null;
-    if (!dono) {
-      const meus = vale(await adm.from("clientes").select("fone").eq("de", eu.id));
-      fonesPermitidos = new Set((meus ?? []).map((x: { fone: string | null }) => normFone(x.fone)).filter(Boolean));
-    }
     const callCrm = async (path: string, method = "GET", body?: Record<string, unknown>) => {
       const r = await fetch(`${base}/api/apps/quasar-studio/inbox${path}`, {
         method,
@@ -317,17 +312,11 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
     };
     const cid = String(p.conversationId ?? "").trim();
     if (op === "listar") {
-      const data = await callCrm("/conversations");
-      if (!dono && Array.isArray(data.conversations)) {
-        data.conversations = data.conversations.filter((c: { phone?: string }) => fonesPermitidos!.has(normFone(c.phone)));
-      }
-      return data;
+      return await callCrm("/conversations");
     }
     if (op === "mensagens") {
       if (!cid) throw new Recusa(400, "Informe a conversa.");
-      const data = await callCrm(`/conversations/${encodeURIComponent(cid)}/messages`);
-      if (!dono && !fonesPermitidos!.has(normFone(data?.conversation?.phone))) throw new Recusa(403, "Conversa não pertence aos seus clientes.");
-      return data;
+      return await callCrm(`/conversations/${encodeURIComponent(cid)}/messages`);
     }
     if (op === "midia") {
       const mid = String(p.mediaId ?? "").trim();
@@ -335,8 +324,6 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
       return await callCrm(`/media/${encodeURIComponent(mid)}`);
     }
     if (op === "enviar") {
-      const phone = normFone(p.phone);
-      if (!dono && (!phone || !fonesPermitidos!.has(phone))) throw new Recusa(403, "Você só pode enviar mensagens para seus próprios clientes.");
       return await callCrm("/send", "POST", {
         conversationId: cid || undefined,
         phone: p.phone,
@@ -347,7 +334,6 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
       });
     }
     if (op === "robo") {
-      if (!dono) throw new Recusa(403, "Somente o administrador pode pausar/reativar o robô.");
       if (!cid) throw new Recusa(400, "Informe a conversa.");
       return await callCrm(`/conversations/${encodeURIComponent(cid)}/bot`, "POST", {
         paused: p.paused === true,
@@ -355,7 +341,6 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
       });
     }
     if (op === "meta") {
-      if (!dono) throw new Recusa(403, "Somente o administrador pode editar etiquetas e funil.");
       if (!cid) throw new Recusa(400, "Informe a conversa.");
       return await callCrm(`/conversations/${encodeURIComponent(cid)}/meta`, "PUT", {
         tags: Array.isArray(p.tags) ? p.tags : undefined,
@@ -363,11 +348,9 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
       });
     }
     if (op === "agendados") {
-      if (!dono) throw new Recusa(403, "Somente o administrador pode ver agendamentos.");
       return await callCrm("/scheduled");
     }
     if (op === "agendar") {
-      if (!dono) throw new Recusa(403, "Somente o administrador pode agendar mensagens.");
       return await callCrm("/scheduled", "POST", {
         conversationId: cid || undefined,
         phone: p.phone,
@@ -377,7 +360,6 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
       });
     }
     if (op === "cancelar_agendamento") {
-      if (!dono) throw new Recusa(403, "Somente o administrador pode cancelar agendamentos.");
       const sid = String(p.id ?? "").trim();
       if (!sid) throw new Recusa(400, "Informe o agendamento.");
       return await callCrm(`/scheduled/${encodeURIComponent(sid)}`, "DELETE");
@@ -396,7 +378,7 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
       teste_narrados: Number(regras.teste_narrados ?? 1),
       precos: regras.precos ?? {},
       preco_credito_centavos: Number(regras.preco_credito_centavos) || null,
-      precos_creditos_centavos: regras.precos_creditos_centavos ?? { imagem: 1000, video: 1500, narracao: 2000 },
+      precos_creditos_centavos: regras.precos_creditos_centavos ?? null,
       politica_revenda_versao: String(regras.politica_revenda_versao ?? "1.0"),
       creditos_validade_dias: Number(regras.creditos_validade_dias ?? 90),
       creditos_minimo_compra: Number(regras.creditos_minimo_compra ?? 10),

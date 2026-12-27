@@ -81,7 +81,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     const seletorPlano=fichas('Tipo de crédito',[['imagem','P1 · Imagem',`Saldo: ${saldoDe(c,'imagem')}`],['video','P2 · Vídeo',`Saldo: ${saldoDe(c,'video')}`],['narracao','P3 · Narração',`Saldo: ${saldoDe(c,'narracao')}`]],planoCred,p=>{ planoCred=p; });
     const liberados=new Set(Array.isArray(c.planos_revenda)&&c.planos_revenda.length?c.planos_revenda:['imagem']);
     const checks=['imagem','video','narracao'].map(p=>{ const cx=el('input',{type:'checkbox',checked:liberados.has(p)}); cx.addEventListener('change',()=>{ cx.checked?liberados.add(p):liberados.delete(p); if(!liberados.size){ liberados.add('imagem'); cx.checked=true; } fazer(cx,async()=>{ await A.clientes('config_revenda',{id:c.id,planos:[...liberados],limite:c.limite_creditos_mes??null}); await listar(); recado(`Planos liberados para ${c.nome} atualizados.`,true); }); }); return el('label',{className:'marca'},cx,`Liberar ${PLANOS[p]}`); });
-    return el('div',{className:'gaveta'},seletorPlano,el('div',{className:'por'},el('div',{className:'campo'},el('label',{htmlFor:'q'+c.id,textContent:`Saldos: ${resumoSaldos(c)}${c.creditos_valem_ate?` · Validade até ${dia(c.creditos_valem_ate)}`:''}`}),el('div',{className:'caixa'},q)),poe,tira),el('div',{className:'gav-foot'},el('div',{className:'acoes'},...checks)),ul);
+    return el('div',{className:'gaveta'},seletorPlano,el('div',{className:'por'},el('div',{className:'campo'},el('label',{htmlFor:'q'+c.id,textContent:`Saldos: ${resumoSaldos(c)}${c.creditos_valem_ate?` · ${plural(c.creditos_vencendo??c.creditos,'vence','vencem')} em ${dia(c.creditos_valem_ate)}`:''}`}),el('div',{className:'caixa'},q)),poe,tira),el('div',{className:'gav-foot'},el('div',{className:'acoes'},...checks)),ul);
   }
 
   // ---------- resumo executivo: só o dono ----------
@@ -143,7 +143,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
       kpis,
       el('div',{className:'p-grid'},vence,vendas,rev,voz,nps,...[limites()].filter(Boolean))); }
 
-  // ---------- WhatsApp unificado dentro do app (Pedro vê tudo; revendedor vê só os próprios clientes) ----------
+  // ---------- WhatsApp unificado dentro do app (só para o dono) ----------
   const FUNIL_LABELS={novo:'Novo',teste:'Teste',negociacao:'Negociação',cliente:'Cliente',revendedor:'Revendedor',suporte:'Suporte',perdido:'Perdido'};
   const RAPIDAS=['Olá! Como posso ajudar você hoje?','Seu acesso ao Quasar Studio já foi liberado!','Pode enviar o comprovante por aqui para eu conferir na hora.'];
   let Z={carregando:false,conectado:false,naoConfig:false,erro:'',conversas:[],sel:'',chat:null,agendados:[],busca:'',filtro:'',anexo:null,timer:0};
@@ -278,7 +278,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     box.replaceChildren(colEsq,colDir);
   }
 
-  function pintar(){ if(!D) return; const t=D.clientes, rs=sub()?t.filter(c=>c.revendedor):[], cs=sub()?t.filter(c=>!c.revendedor):t, abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length],['whatsapp','WhatsApp',Z.conversas.reduce((s,c)=>s+(c.unread||0),0)||null]]:[['clientes','Clientes',cs.length],['whatsapp','WhatsApp',null],['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
+  function pintar(){ if(!D) return; const t=D.clientes, rs=sub()?t.filter(c=>c.revendedor):[], cs=sub()?t.filter(c=>!c.revendedor):t, abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length],['whatsapp','WhatsApp',Z.conversas.reduce((s,c)=>s+(c.unread||0),0)||null]]:[['clientes','Clientes',cs.length],['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
     $('tClientes').textContent=dono()?'Painel Administrativo':'Painel de Revenda';
     $('saldo').hidden=dono(); $('saldo').replaceChildren(el('b',{textContent:D.eu.creditos_por_plano?resumoSaldos(D.eu):D.eu.creditos}),D.eu.creditos_por_plano?'':(D.eu.creditos===1?' crédito':' créditos'));
     $('abas').replaceChildren(...abas.map(([k,n,q])=>{ const b=el('button',{type:'button',role:'tab'},n,q!=null&&el('em',{textContent:q})); b.setAttribute('aria-selected',k===aba); b.addEventListener('click',()=>{ aba=k; filtro=''; aberto=''; recado(''); if(k==='whatsapp'){ iniciarTimerZap(); carregarZap(); } else { pararTimerZap(); } pintar(); }); return b; }));

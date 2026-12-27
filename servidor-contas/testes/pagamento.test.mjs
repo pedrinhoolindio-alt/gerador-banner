@@ -45,12 +45,12 @@ const ver = (id) => json(`select *, round(extract(epoch from vence_em - now()) /
 const conta = (t, w = 'true') => Number(sql(`select count(*) from public.${t} where ${w}`));
 
 before(async () => {
-  sql(`${['base.sql', '../planos.sql', '../painel.sql', '../limites.sql', '../crm-integracao.sql', '../pagamentos.sql', '../pagamentos.sql'].map((f) => `\\i '${new URL(f, AQUI).pathname}'`).join('\n')}`); // o último duas vezes: rodar de novo não pode dar erro
+  sql(`${['base.sql', '../planos.sql', '../painel.sql', '../limites.sql', '../crm-integracao.sql', '../sub-revenda.sql', '../pagamentos.sql', '../pagamentos.sql', '../revenda-segura.sql', '../revenda-segura.sql'].map((f) => `\\i '${new URL(f, AQUI).pathname}'`).join('\n')}`); // os dois últimos duas vezes: rodar de novo não pode dar erro
   Object.assign(env, { SUPABASE_URL: 'https://projeto.teste', SUPABASE_SERVICE_ROLE_KEY: 'x' });
   await import('../mercado-pago.ts');
 });
 beforeEach(() => {
-  sql(`truncate public.avisos, public.cobrancas, public.pagamentos, public.extrato, public.clientes cascade; delete from public.regras where chave = 'preco_credito_centavos';`);
+  sql(`truncate public.avisos, public.cobrancas, public.pagamentos, public.extrato, public.clientes cascade; delete from public.regras where chave = 'preco_credito_centavos'; update public.regras set valor = '{"imagem":1000,"video":1500,"narracao":2500}' where chave = 'precos_creditos_centavos';`);
   Object.assign(env, { QUASAR_CRM_API_KEY: CRM, MERCADOPAGO_ACCESS_TOKEN: 'token-de-teste', MERCADOPAGO_WEBHOOK_SECRET: ASSINA, CRM_WEBHOOK_URL: 'https://crm.teste/api/apps/webhook/quasar-studio' });
   criados = new Map(); mp = { pagamentos: new Map() }; crm = { recebidos: [], status: 200, resposta: { ok: true, whatsapp_enviado: true } };
 });
@@ -120,17 +120,58 @@ test('quem não pode comprar aqui: cliente de revendedor, conta sem prazo e o do
   for (const [id, motivo] of [[cliente({ de: rev }), 'cliente_revendedor'], [cliente({ plano: 'narracao', vence: 'null' }), 'sem_vencimento'], [dono, 'nao_achei'], [randomUUID(), 'nao_achei'], ['x', 'pedido']]) assert.equal((await doCrm('criar_pix', { cliente_id: id, tipo: 'plano', plano: 'imagem' })).motivo, motivo);
   for (const d of [{ plano: 'ouro' }, { meses: 2 }, { meses: 'abc' }, { plano: null }]) assert.equal((await doCrm('criar_pix', { cliente_id: rev, tipo: 'plano', plano: 'imagem', ...d })).motivo, 'pedido'); assert.equal(criados.size, 0);
 });
-test('crédito sem preço definido não é vendido; com preço, soma uma vez', async () => {
-  const id = cliente(); assert.equal((await doCrm('criar_pix', { cliente_id: id, tipo: 'creditos', creditos: 5 })).motivo, 'sem_preco');
-  sql(`insert into public.regras values ('preco_credito_centavos', '700')`); for (const q of [0, 101, 1.5, -1]) assert.equal((await doCrm('criar_pix', { cliente_id: id, tipo: 'creditos', creditos: q })).motivo, 'pedido');
-  const pix = await doCrm('criar_pix', { cliente_id: id, tipo: 'creditos', creditos: 5 }); assert.equal(pix.valor_centavos, 3500); pagar(pix.pagamento_id); await aviso(pix.pagamento_id); await aviso(pix.pagamento_id);
-  assert.equal(ver(id).creditos, 5); assert.equal(ver(id).revendedor, true); assert.equal(crm.recebidos.length, 1); assert.equal(crm.recebidos[0].saldo, 5);
+// revendedor cadastrado pelo dono, com mensalidade em dia e política aceita; lotes: [plano, quantos, dias até vencer]
+const revenda = (d = {}, lotes = []) => { const id = cliente({ revendedor: true, plano: 'imagem', vence: "now() + interval '20 days'", ...d });
+  sql(`update public.clientes set politica_versao = '1.0', politica_aceita_em = now(), planos_revenda = array['imagem','video','narracao'] where id = '${id}';` + lotes.map(([p, q, dias]) => `insert into public.lotes_credito(conta, plano, comprados, resta, vale_ate) values ('${id}', '${p}', ${q}, ${q}, now() + interval '${dias} days');`).join('') + `select private.acertar_creditos('${id}');`); return id; };
+const doRev = (r, d = {}) => { const id = cliente({ de: r, ...d }); if (!d.mesmoFone) sql(`update public.clientes set fone = '859${String(Math.random()).slice(2, 10)}' where id = '${id}'`); return id; };
+const saldos = (id) => JSON.parse(sql(`select private.saldos('${id}')`));
+const rpc = (n, d) => globalThis.__rpc(n, d), usar = (quem, alvo, p = 'imagem', m = 1) => rpc('dar_plano', { quem, alvo, p, m }), erro = async (x) => (await x).error?.message ?? null;
+const comprar = async (id, creditos, plano = 'imagem') => { const pix = await doCrm('criar_pix', { cliente_id: id, tipo: 'creditos', plano, creditos }); pagar(pix.pagamento_id); await aviso(pix.pagamento_id); return pix; };
+
+test('compra de crédito: preço de cada plano, mínimo de 10 e soma uma vez', async () => {
+  const id = revenda(); for (const [plano, valor] of [['imagem', 10000], ['video', 15000], ['narracao', 25000]]) { const pix = await comprar(id, 10, plano); assert.equal(pix.valor_centavos, valor); await aviso(pix.pagamento_id); }
+  assert.deepEqual(saldos(id).creditos_por_plano, { imagem: 10, video: 10, narracao: 10 }); assert.equal(ver(id).creditos, 30); assert.equal(crm.recebidos.at(-1).saldo, 30);
+  const pedir = async (q) => (await doCrm('criar_pix', { cliente_id: id, tipo: 'creditos', creditos: q })).motivo; assert.equal(await pedir(9), 'minimo_creditos'); for (const q of [0, 101, 10.5, -1]) assert.equal(await pedir(q), 'pedido');
+  sql(`update public.regras set valor = '{}' where chave = 'precos_creditos_centavos'`); assert.equal(await pedir(10), 'sem_preco');
 });
-test('revendedor com plano vencido e saldo consegue usar os créditos; sem saldo ou bloqueado, não', async () => {
-  const usar = (r, c) => globalThis.__rpc('dar_plano', { quem: r, alvo: c, p: 'video', m: 1 }), vencido = { revendedor: true, vence: "now() - interval '5 days'" };
-  const r = cliente({ ...vencido, creditos: 2 }), a = cliente({ de: r }); assert.equal((await usar(r, a)).error, null); assert.equal(ver(r).creditos, 1); assert.equal(ver(a).plano, 'video'); assert.equal((await globalThis.__rpc('pode_revender', { quem: r })).data, true);
-  const s = cliente(vencido); assert.equal((await usar(s, cliente({ de: s }))).error.message, 'proibido'); assert.equal((await globalThis.__rpc('pode_revender', { quem: s })).data, false);
-  const t = cliente({ ...vencido, ativo: false, creditos: 9 }); assert.equal((await usar(t, cliente({ de: t }))).error.message, 'proibido'); assert.equal((await usar(r, cliente())).error.message, 'nao_achei'); assert.equal((await usar(randomUUID(), a)).error.message, 'proibido');
+test('quem não pode comprar crédito', async () => {
+  const pedir = async (id, plano) => (await doCrm('criar_pix', { cliente_id: id, tipo: 'creditos', creditos: 10, plano })).motivo, id = revenda();
+  assert.equal(await pedir(cliente()), 'nao_revendedor'); assert.equal(await pedir(revenda({ vence: "now() - interval '1 day'" })), 'mensalidade_vencida');
+  sql(`update public.clientes set planos_revenda = default where id = '${id}'`); assert.equal(await pedir(id, 'video'), 'plano_nao_liberado');
+  sql(`update public.clientes set politica_versao = null where id = '${id}'`); assert.equal(await pedir(id), 'sem_aceite_politica');
+  const r = await rpc('registrar_aceite_politica', { alvo: id, versao: '1.0', fone: '5585911112222' }); assert.equal(r.error, null); assert.equal(ver(id).politica_aceite_fone, '85911112222'); assert.equal(await pedir(id), undefined);
+});
+test('comprar de novo não renova os créditos antigos, e o que vence primeiro é gasto primeiro', async () => {
+  const id = revenda({}, [['imagem', 5, 3]]), antes = saldos(id).creditos_valem_ate; await comprar(id, 10);
+  assert.equal(saldos(id).creditos_valem_ate, antes); assert.equal(saldos(id).creditos_vencendo, 5); assert.equal(sql(`select round(extract(epoch from max(vale_ate) - now()) / 86400) from public.lotes_credito where conta = '${id}'`), '90');
+  assert.equal(await erro(usar(id, doRev(id), 'imagem', 6)), null); const s = saldos(id); assert.equal(s.creditos, 9); assert.equal(s.creditos_vencendo, 9);
+});
+test('crédito vencido sai do saldo, não volta com compra nova e fica no extrato', async () => {
+  const id = revenda({}, [['imagem', 8, 5]]); sql(`update public.lotes_credito set vale_ate = now() - interval '1 hour'`);
+  assert.equal(saldos(id).creditos, 0); assert.equal(await erro(usar(id, doRev(id))), 'credito_vencido'); assert.equal(await erro(usar(id, doRev(id), 'video')), 'sem_credito');
+  const [a] = (await rpc('clientes_para_aviso', {})).data; assert.equal(a.creditos_vencidos, 8); assert.equal(a.creditos, 0); assert.equal(conta('extrato', "ref like 'vencido:%' and creditos = -8"), 1);
+  await comprar(id, 10); assert.equal(ver(id).creditos, 10); assert.equal(saldos(id).creditos, 10); await rpc('clientes_para_aviso', {}); assert.equal(conta('extrato', "ref like 'vencido:%'"), 1);
+});
+test('devolução tira só o que aquele pagamento colocou, uma vez', async () => {
+  const id = revenda({}, [['imagem', 12, 60]]), pix = await comprar(id, 10); assert.equal(ver(id).creditos, 22);
+  mp.pagamentos.set('77', { ...mp.pagamentos.get(pix.pagamento_id), id: 77 }); await aviso('77'); pagar('77', { status: 'refunded' }); await aviso('77'); assert.equal(ver(id).creditos, 22, 'pagamento em dobro nunca virou crédito');
+  const errado = await doCrm('criar_pix', { cliente_id: id, tipo: 'creditos', creditos: 15 }); pagar(errado.pagamento_id, { transaction_amount: 1 }); await aviso(errado.pagamento_id); pagar(errado.pagamento_id, { status: 'refunded' }); await aviso(errado.pagamento_id); assert.equal(ver(id).creditos, 22, 'valor errado nunca virou crédito');
+  for (const status of ['in_mediation', 'charged_back', 'refunded']) { pagar(pix.pagamento_id, { status }); await aviso(pix.pagamento_id); } assert.equal(ver(id).creditos, 12);
+  const outro = revenda(), p2 = await comprar(outro, 10); await usar(outro, doRev(outro), 'imagem', 6); pagar(p2.pagamento_id, { status: 'charged_back' }); await aviso(p2.pagamento_id); assert.equal(ver(outro).creditos, 0, 'nunca fica negativo');
+});
+test('auto-uso, duplicidade e outras travas da ativação', async () => {
+  const id = revenda({}, [['imagem', 20, 60]]), outro = revenda({}, [['imagem', 20, 60]]); sql(`update public.clientes set fone = '85988887777' where id = '${outro}'`);
+  assert.equal(await erro(usar(id, id)), 'nao_achei'); assert.equal(await erro(usar(id, doRev(id, { mesmoFone: true }))), 'auto_uso'); assert.equal(await erro(usar(id, doRev(id, { revendedor: true }))), 'auto_uso'); assert.equal(await erro(usar(id, doRev(outro))), 'nao_achei');
+  const a = doRev(id), b = doRev(outro); sql(`update public.clientes set fone = '85977776666' where id in ('${a}', '${b}')`);
+  const rs = await Promise.all([erro(usar(id, a)), erro(usar(outro, b))]); assert.deepEqual(rs.sort(), ['duplicado', null].sort(), 'as duas ao mesmo tempo: só uma passa'); assert.equal(ver(id).creditos + ver(outro).creditos, 39);
+  const v = revenda({ vence: "now() - interval '1 day'" }, [['imagem', 5, 60]]); assert.equal(await erro(usar(v, doRev(v))), 'mensalidade_vencida'); assert.equal((await rpc('pode_revender', { quem: v })).data, false);
+});
+test('só o dono cadastra revendedor e mexe em crédito à mão', async () => {
+  const dono = cliente({ vence: 'null' }), r = revenda({}, [['imagem', 10, 60]]), c = cliente(), f = doRev(r); sql(`update public.clientes set papel = 'dono' where id = '${dono}'`);
+  assert.equal(await erro(rpc('marcar_revendedor', { quem: r, alvo: f, v: true })), 'so_dono_revenda'); assert.equal(await erro(rpc('marcar_revendedor', { quem: dono, alvo: f, v: true })), 'so_dono_revenda'); assert.equal(await erro(rpc('transferir_creditos', { quem: r, alvo: f, q: 1 })), 'so_dono_revenda');
+  assert.equal(await erro(rpc('marcar_revendedor', { quem: dono, alvo: c, v: true })), null); assert.deepEqual(ver(c).planos_revenda, ['imagem']); assert.equal(await erro(rpc('mexer_creditos_plano', { quem: r, alvo: r, p: 'imagem', q: 5 })), 'proibido');
+  assert.equal((await rpc('mexer_creditos_plano', { quem: dono, alvo: r, p: 'imagem', q: -4 })).data.creditos, 6); assert.equal(await erro(rpc('mexer_creditos_plano', { quem: dono, alvo: r, p: 'imagem', q: -7 })), 'sem_credito'); assert.equal((await rpc('mexer_creditos', { quem: dono, alvo: r, q: 3 })).data, 9);
+  sql(`insert into auth.users(id, email) select id, email from public.clientes on conflict do nothing`); const p = (await rpc('painel_de', { quem: r })).data; assert.equal(p.eu.creditos, 9); assert.equal((await rpc('buscar_cliente_crm', { e: ver(r).email })).data.cliente.creditos_por_plano.imagem, 9);
 });
 test('dois toques seguidos dão o mesmo Pix; recusa e queda do Mercado Pago não prendem a pessoa', async () => {
   const id = cliente(), p = { cliente_id: id, tipo: 'plano', plano: 'imagem' }, [a, b] = await Promise.all([doCrm('criar_pix', p), doCrm('criar_pix', p)]); assert.equal(a.pagamento_id, b.pagamento_id); assert.equal(conta('cobrancas'), 1);
@@ -147,5 +188,5 @@ test('Pix vencido fecha a cobrança; as ações do CRM pedem a chave', async () 
   for (const acao of ['criar_pix', 'conferir', 'ja_paguei', 'outra', '']) assert.equal((await chamar({ acao, cliente_id: id })).status, 401); assert.equal((await doCrm('constructor')).status, 400);
 });
 test('ninguém de fora chama as funções nem lê as tabelas', () => {
-  for (const papel of ['anon', 'authenticated']) for (const q of ['select * from public.cobrancas', 'select * from public.avisos', "select public.pegar_avisos(1)", "select public.receber_pagamento(gen_random_uuid(), '1', 1, 'BRL', now())", "select public.pode_revender(gen_random_uuid())"]) assert.throws(() => execFileSync('psql', psql, { input: `set role ${papel}; ${q};`, stdio: 'pipe' }), /permission denied/);
+  for (const papel of ['anon', 'authenticated']) for (const q of ['select * from public.cobrancas', 'select * from public.avisos', "select public.pegar_avisos(1)", "select public.receber_pagamento(gen_random_uuid(), '1', 1, 'BRL', now())", "select public.pode_revender(gen_random_uuid())", "select * from public.lotes_credito", "select public.clientes_para_aviso()", "select public.mexer_creditos_plano(null, gen_random_uuid(), 'imagem', 10, 'x')"]) assert.throws(() => execFileSync('psql', psql, { input: `set role ${papel}; ${q};`, stdio: 'pipe' }), /permission denied/);
 });

@@ -8,33 +8,81 @@ alter table public.clientes
   add column if not exists politica_aceita_em timestamptz,
   add column if not exists politica_aceite_fone text,
   add column if not exists planos_revenda text[] not null default array['imagem']::text[],
-  add column if not exists creditos_imagem integer not null default 0 check (creditos_imagem >= 0),
-  add column if not exists creditos_video integer not null default 0 check (creditos_video >= 0),
-  add column if not exists creditos_narracao integer not null default 0 check (creditos_narracao >= 0),
-  add column if not exists creditos_valem_ate timestamptz,
   add column if not exists limite_creditos_mes integer check (limite_creditos_mes is null or limite_creditos_mes >= 0);
-
--- Migra saldos legados para creditos_imagem (mantendo creditos = soma dos 3 saldos)
-update public.clientes
-set creditos_imagem = creditos
-where creditos > 0 and (creditos_imagem + creditos_video + creditos_narracao) = 0;
 
 -- 2) Regras configuráveis (versão da política, validade dos créditos e preços por plano P1/P2/P3)
 insert into public.regras (chave, valor) values
   ('politica_revenda_versao', '"1.0"'),
   ('creditos_validade_dias', '90'),
   ('creditos_minimo_compra', '10'),
-  ('precos_creditos_centavos', '{"imagem":1000,"video":1500,"narracao":2000}')
+  ('precos_creditos_centavos', '{"imagem":1000,"video":1500,"narracao":2500}')
 on conflict (chave) do nothing;
 
--- 3) Permite registrar plano (imagem|video|narracao) também nas cobranças de créditos
+-- 2b) Créditos em lotes: cada compra tem a própria validade. Comprar de novo não renova o que já foi comprado, e o lote mais antigo é gasto primeiro.
+-- clientes.creditos continua sendo o total; o saldo por plano e a validade saem sempre dos lotes, então crédito vencido nunca aparece como saldo.
+create table if not exists public.lotes_credito (
+  id bigint generated always as identity primary key, conta uuid not null references public.clientes(id) on delete cascade,
+  plano text not null check (plano in ('imagem','video','narracao')),
+  comprados integer not null check (comprados > 0), resta integer not null check (resta >= 0 and resta <= comprados), vencidos integer not null default 0,
+  vale_ate timestamptz not null, ref text unique, criado_em timestamptz not null default now()
+);
+create index if not exists lotes_credito_conta on public.lotes_credito(conta, plano, vale_ate) where resta > 0;
+create index if not exists lotes_credito_vencer on public.lotes_credito(vale_ate) where resta > 0;
+alter table public.lotes_credito enable row level security;
+revoke all on public.lotes_credito from anon, authenticated;
+
+-- Saldo de antes desta regra vira um lote de P1 Imagem, com a validade contada a partir de hoje. Rodar de novo não repete
+insert into public.lotes_credito(conta, plano, comprados, resta, vale_ate, ref)
+select c.id, 'imagem', c.creditos, c.creditos, now() + make_interval(days => coalesce((select (valor #>> '{}')::integer from public.regras where chave = 'creditos_validade_dias'), 90)), 'antigo:' || c.id
+from public.clientes c where c.creditos > 0 and not exists (select 1 from public.lotes_credito l where l.conta = c.id)
+on conflict (ref) do nothing;
+
+create or replace function private.saldos(quem uuid) returns jsonb language sql stable security definer set search_path to '' as $$
+  select jsonb_build_object('creditos', coalesce(sum(resta), 0),
+    'creditos_por_plano', jsonb_build_object('imagem', coalesce(sum(resta) filter (where plano = 'imagem'), 0), 'video', coalesce(sum(resta) filter (where plano = 'video'), 0), 'narracao', coalesce(sum(resta) filter (where plano = 'narracao'), 0)),
+    'creditos_valem_ate', min(vale_ate), 'creditos_vencendo', coalesce(sum(resta) filter (where vale_ate = primeiro), 0))
+  from (select l.*, min(vale_ate) over () primeiro from public.lotes_credito l where l.conta = quem and l.resta > 0 and l.vale_ate > now()) x
+$$;
+
+-- Dá baixa no que venceu e refaz o total. Quem chama já segurou a linha do cliente
+create or replace function private.acertar_creditos(quem uuid) returns integer language plpgsql security definer set search_path to '' as $$
+declare l record; total integer; begin
+  select coalesce(sum(resta), 0) into total from public.lotes_credito where conta = quem;
+  for l in select * from public.lotes_credito where conta = quem and resta > 0 and vale_ate <= now() order by vale_ate, id for update loop
+    total := total - l.resta;
+    update public.lotes_credito set vencidos = l.resta, resta = 0 where id = l.id;
+    insert into public.extrato(conta, tipo, creditos, saldo, plano, ref) values (quem, 'retirada', -l.resta, total, l.plano, 'vencido:' || l.id);
+  end loop;
+  update public.clientes set creditos = total where id = quem and creditos is distinct from total;
+  return total;
+end $$;
+
+-- Gasta q créditos do plano, do lote que vence primeiro para o último. Devolve o total que sobrou na conta
+create or replace function private.gastar_creditos(quem uuid, p text, q integer) returns integer language plpgsql security definer set search_path to '' as $$
+declare l record; falta integer := q; tem integer; begin
+  perform private.acertar_creditos(quem);
+  select coalesce(sum(resta), 0) into tem from public.lotes_credito where conta = quem and plano = p;
+  if tem < q then
+    if tem = 0 and (select vencidos > 0 from public.lotes_credito where conta = quem and plano = p order by vale_ate desc, id desc limit 1) then raise exception 'credito_vencido' using errcode = 'P0001'; end if;
+    raise exception 'sem_credito' using errcode = 'P0001';
+  end if;
+  for l in select * from public.lotes_credito where conta = quem and plano = p and resta > 0 order by vale_ate, id for update loop
+    exit when falta = 0;
+    update public.lotes_credito set resta = resta - least(l.resta, falta) where id = l.id;
+    falta := falta - least(l.resta, falta);
+  end loop;
+  return private.acertar_creditos(quem);
+end $$;
+
+-- 3) Permite registrar plano (imagem|video|narracao) também nas cobranças de créditos.
+-- O Postgres guarda a regra antiga como "plano IS NULL", por isso a busca não diferencia maiúsculas
 do $$
 declare con record;
 begin
   for con in
     select conname from pg_constraint
     where conrelid = 'public.cobrancas'::regclass and contype = 'c'
-      and pg_get_constraintdef(oid) like '%tipo = ''creditos''%plano is null%'
+      and pg_get_constraintdef(oid) ilike '%creditos%plano is null%'
   loop
     execute format('alter table public.cobrancas drop constraint %I', con.conname);
   end loop;
@@ -99,7 +147,7 @@ declare c public.clientes; v text := coalesce(nullif(trim(versao), ''), private.
   update public.clientes
   set politica_versao = v,
       politica_aceita_em = agora,
-      politica_aceite_fone = coalesce(nullif(private.fone(fone), ''), c.fone)
+      politica_aceite_fone = coalesce(nullif(private.fone(registrar_aceite_politica.fone), ''), c.fone)
   where id = alvo;
   return jsonb_build_object('id', alvo, 'politica_versao', v, 'politica_aceita_em', agora);
 end $$;
@@ -121,39 +169,27 @@ end $$;
 
 -- 7) Movimentação de créditos por plano (compra aprovada, adição do dono ou estorno/clawback)
 create or replace function public.mexer_creditos_plano(quem uuid, alvo uuid, p text, q integer, r text default null) returns jsonb language plpgsql security definer set search_path to '' as $$
-declare c public.clientes; s_p integer; s_tot integer; val_dias integer; nova_val timestamptz; begin
-  if p not in ('imagem','video','narracao') or q is null or q = 0 or abs(q) > 10000 or (quem is null and (q < 0 or r is null)) then
+declare c public.clientes; total integer; begin
+  if p is null or p not in ('imagem','video','narracao') or q is null or q = 0 or abs(q) > 10000 or (quem is null and (q < 0 or r is null)) then
     raise exception 'pedido' using errcode = 'P0001';
   end if;
   if quem is not null and not exists (select 1 from public.clientes where id = quem and papel = 'dono' and ativo) then
     raise exception 'proibido' using errcode = 'P0001';
   end if;
-  if r is not null and exists (select 1 from public.extrato where ref = r) then
-    select * into c from public.clientes where id = alvo;
-    return jsonb_build_object('creditos', c.creditos, 'creditos_por_plano', jsonb_build_object('imagem', c.creditos_imagem, 'video', c.creditos_video, 'narracao', c.creditos_narracao));
-  end if;
   select * into c from public.clientes where id = alvo for update;
-  if not found or not c.revendedor or c.de is not null then raise exception 'nao_revendedor' using errcode = 'P0001'; end if;
-  val_dias := coalesce((private.regra('creditos_validade_dias') #>> '{}')::integer, 90);
-  nova_val := case when q > 0 then greatest(coalesce(c.creditos_valem_ate, now()), now()) + make_interval(days => val_dias) else c.creditos_valem_ate end;
+  if r is not null and exists (select 1 from public.extrato where ref = r) then return private.saldos(alvo); end if;
+  if c.id is null or not c.revendedor or c.de is not null then raise exception 'nao_revendedor' using errcode = 'P0001'; end if;
 
-  if p = 'imagem' then
-    if c.creditos_imagem + q < 0 then raise exception 'sem_credito' using errcode = 'P0001'; end if;
-    update public.clientes set creditos_imagem = creditos_imagem + q, creditos = creditos_imagem + q + creditos_video + creditos_narracao, creditos_valem_ate = nova_val where id = alvo returning creditos_imagem, creditos into s_p, s_tot;
-  elsif p = 'video' then
-    if c.creditos_video + q < 0 then raise exception 'sem_credito' using errcode = 'P0001'; end if;
-    update public.clientes set creditos_video = creditos_video + q, creditos = creditos_imagem + creditos_video + q + creditos_narracao, creditos_valem_ate = nova_val where id = alvo returning creditos_video, creditos into s_p, s_tot;
+  if q > 0 then
+    insert into public.lotes_credito(conta, plano, comprados, resta, vale_ate, ref)
+    values (alvo, p, q, q, now() + make_interval(days => coalesce((private.regra('creditos_validade_dias') #>> '{}')::integer, 90)), r);
+    total := private.acertar_creditos(alvo);
   else
-    if c.creditos_narracao + q < 0 then raise exception 'sem_credito' using errcode = 'P0001'; end if;
-    update public.clientes set creditos_narracao = creditos_narracao + q, creditos = creditos_imagem + creditos_video + creditos_narracao + q, creditos_valem_ate = nova_val where id = alvo returning creditos_narracao, creditos into s_p, s_tot;
+    total := private.gastar_creditos(alvo, p, -q);
   end if;
-
   insert into public.extrato(conta, tipo, creditos, saldo, plano, por, ref)
-  values (alvo, case when q > 0 then 'entrada' else 'retirada' end, q, s_tot, p, quem, r);
-
-  select * into c from public.clientes where id = alvo;
-  return jsonb_build_object('creditos', s_tot, 'saldo_plano', s_p, 'creditos_valem_ate', c.creditos_valem_ate,
-    'creditos_por_plano', jsonb_build_object('imagem', c.creditos_imagem, 'video', c.creditos_video, 'narracao', c.creditos_narracao));
+  values (alvo, case when q > 0 then 'entrada' else 'retirada' end, q, total, p, quem, r);
+  return private.saldos(alvo);
 end $$;
 
 -- Mantém mexer_creditos(uuid, uuid, integer, text) compatível, delegando para P1 Imagem
@@ -192,6 +228,9 @@ declare eu public.clientes; c public.clientes; custo integer := 0; resta integer
        or (eu.fone is not null and c.fone is not null and private.fone(c.fone) = private.fone(eu.fone)) then
       raise exception 'auto_uso' using errcode = 'P0001';
     end if;
+    -- Duas ativações da mesma pessoa ao mesmo tempo: a segunda espera a primeira terminar e então enxerga o cadastro dela
+    perform pg_advisory_xact_lock(hashtextextended(k, 0)) from (
+      select distinct x k from unnest(array['email:' || private.correio(c.email), 'fone:' || private.fone(c.fone)]) x where x is not null order by 1) t;
     -- Anti-duplicidade: impede ativar outro cadastro com mesmo e-mail/telefone já ativo em plano pago
     if exists (
       select 1 from public.clientes o
@@ -201,19 +240,11 @@ declare eu public.clientes; c public.clientes; custo integer := 0; resta integer
     ) then
       raise exception 'duplicado' using errcode = 'P0001';
     end if;
-    -- Plano precisa estar liberado para o revendedor e créditos dentro da validade
+    -- Plano precisa estar liberado para o revendedor; crédito vencido não é gasto
     if not (p = any(eu.planos_revenda)) then raise exception 'plano_nao_liberado' using errcode = 'P0001'; end if;
-    if eu.creditos_valem_ate is not null and eu.creditos_valem_ate <= now() then raise exception 'credito_vencido' using errcode = 'P0001'; end if;
 
     custo := coalesce((private.regra('creditos_por_mes') ->> p)::integer, 1) * m;
-    if p = 'imagem' then
-      update public.clientes set creditos_imagem = creditos_imagem - custo, creditos = (creditos_imagem - custo) + creditos_video + creditos_narracao where id = quem and creditos_imagem >= custo returning creditos into resta;
-    elsif p = 'video' then
-      update public.clientes set creditos_video = creditos_video - custo, creditos = creditos_imagem + (creditos_video - custo) + creditos_narracao where id = quem and creditos_video >= custo returning creditos into resta;
-    else
-      update public.clientes set creditos_narracao = creditos_narracao - custo, creditos = creditos_imagem + creditos_video + (creditos_narracao - custo) where id = quem and creditos_narracao >= custo returning creditos into resta;
-    end if;
-    if not found then raise exception 'sem_credito' using errcode = 'P0001'; end if;
+    resta := private.gastar_creditos(quem, p, custo);
   elsif quem is null and coalesce(m, 0) < 1 then
     raise exception 'pedido' using errcode = 'P0001';
   end if;
@@ -221,7 +252,7 @@ declare eu public.clientes; c public.clientes; custo integer := 0; resta integer
   if quem is null then
     select jsonb_object_agg(k, v -> '1') into peso from jsonb_each(private.regra('precos')) as x(k, v);
   elsif eu.papel <> 'dono' then
-    peso := coalesce(private.regra('precos_creditos_centavos'), '{"imagem":1000,"video":1500,"narracao":2000}'::jsonb);
+    peso := private.regra('precos_creditos_centavos');
   end if;
 
   ate := case when m is null then null when m = 0 then case when c.plano = 'teste' then null else c.vence_em end
@@ -319,9 +350,10 @@ declare b public.cobrancas; c public.clientes; r text := 'mp:' || mp; feito json
   return jsonb_strip_nulls(jsonb_build_object('situacao', 'liberado', 'tipo', b.tipo, 'vence_em', feito -> 'vence_em', 'saldo', saldo));
 end $$;
 
--- 9b) Chargeback / estorno de compra de créditos: cancela créditos correspondentes (idempotente) e avisa Pedro
+-- 9b) Devolução ou contestação de compra de créditos: tira só o que aquele pagamento colocou, uma vez só, e avisa Pedro.
+-- Pagamento em dobro ou com valor errado nunca virou crédito (não tem lote), então a devolução dele não tira nada
 create or replace function public.devolver_pagamento(cob uuid, mp text, como text, valor integer) returns void language plpgsql security definer set search_path to '' as $$
-declare b public.cobrancas; c public.clientes; p_cred text; estorno_ref text := 'estorno:mp:' || mp; retirar integer := 0; novo_total integer; begin
+declare b public.cobrancas; c public.clientes; l public.lotes_credito; x record; ref_estorno text := 'estorno:mp:' || mp; falta integer; tirou integer := 0; total integer; begin
   if como is null or como not in ('devolucao','devolucao_parcial','contestacao') then raise exception 'pedido' using errcode = 'P0001'; end if;
   select * into b from public.cobrancas where id = cob for update;
   if not found then return; end if;
@@ -329,21 +361,20 @@ declare b public.cobrancas; c public.clientes; p_cred text; estorno_ref text := 
     update public.pagamentos set devolvido_em = coalesce(devolvido_em, now()) where id = 'mp:' || mp;
   end if;
   select * into c from public.clientes where id = b.cliente for update;
-  if found and como in ('devolucao','contestacao') and b.tipo = 'creditos' and coalesce(b.creditos, 0) > 0
-     and not exists (select 1 from public.extrato where ref = estorno_ref) then
-    p_cred := coalesce(b.plano, 'imagem');
-    if p_cred = 'imagem' then
-      retirar := least(c.creditos_imagem, b.creditos);
-      update public.clientes set creditos_imagem = creditos_imagem - retirar, creditos = (creditos_imagem - retirar) + creditos_video + creditos_narracao where id = c.id returning creditos into novo_total;
-    elsif p_cred = 'video' then
-      retirar := least(c.creditos_video, b.creditos);
-      update public.clientes set creditos_video = creditos_video - retirar, creditos = creditos_imagem + (creditos_video - retirar) + creditos_narracao where id = c.id returning creditos into novo_total;
-    else
-      retirar := least(c.creditos_narracao, b.creditos);
-      update public.clientes set creditos_narracao = creditos_narracao - retirar, creditos = creditos_imagem + creditos_video + (creditos_narracao - retirar) where id = c.id returning creditos into novo_total;
+  if found and como in ('devolucao','contestacao') and not exists (select 1 from public.extrato where ref = ref_estorno) then
+    perform private.acertar_creditos(c.id);
+    select * into l from public.lotes_credito where ref = 'mp:' || mp and conta = c.id;
+    if found then
+      -- primeiro o lote daquela compra; se ele já gastou parte, o resto sai dos outros lotes do mesmo plano
+      falta := l.comprados - l.vencidos;
+      for x in select id, resta from public.lotes_credito where conta = c.id and plano = l.plano and resta > 0 order by (id = l.id) desc, vale_ate, id for update loop
+        exit when falta = 0;
+        update public.lotes_credito set resta = resta - least(x.resta, falta) where id = x.id;
+        tirou := tirou + least(x.resta, falta); falta := falta - least(x.resta, falta);
+      end loop;
+      total := private.acertar_creditos(c.id);
+      insert into public.extrato(conta, tipo, creditos, saldo, plano, ref) values (c.id, 'retirada', -tirou, total, l.plano, ref_estorno);
     end if;
-    insert into public.extrato(conta, tipo, creditos, saldo, plano, ref)
-    values (c.id, 'retirada', -retirar, novo_total, p_cred, estorno_ref);
   end if;
   perform private.avisar_dono(como, mp, c, valor);
 end $$;
@@ -370,25 +401,22 @@ begin
     'id', c.id, 'nome', c.nome, 'email', c.email, 'fone', c.fone, 'ativo', c.ativo,
     'revendedor', c.revendedor and c.de is null,
     'eh_direto', c.de is null, 'revendedor_pai', dono_nome,
-    'plano', c.plano, 'vence_em', c.vence_em, 'creditos', c.creditos,
-    'creditos_por_plano', jsonb_build_object('imagem', c.creditos_imagem, 'video', c.creditos_video, 'narracao', c.creditos_narracao),
-    'creditos_valem_ate', c.creditos_valem_ate,
+    'plano', c.plano, 'vence_em', c.vence_em,
     'planos_revenda', c.planos_revenda,
     'mensalidade_em_dia', private.mensalidade_em_dia(c),
     'politica_aceita', private.politica_em_dia(c),
     'politica_versao', c.politica_versao,
     'teste_videos', c.teste_videos, 'senha_criada', coalesce(u_senha, false),
     'ultimo_acesso', u_acesso, 'link_ate', u_link,
-    'situacao', case when not c.ativo then 'bloqueado' when c.vence_em is not null and c.vence_em <= now() then 'vencido' when c.plano = 'teste' then 'teste' else 'ativo' end));
+    'situacao', case when not c.ativo then 'bloqueado' when c.vence_em is not null and c.vence_em <= now() then 'vencido' when c.plano = 'teste' then 'teste' else 'ativo' end) || private.saldos(c.id));
 end $$;
 
 create or replace function public.painel_de(quem uuid) returns jsonb language sql stable security definer set search_path to '' as $$
   with eu as (select * from public.clientes where id = quem)
   select jsonb_build_object(
-    'eu', (select jsonb_build_object('papel', papel, 'revendedor', revendedor and de is null, 'creditos', creditos,
-      'creditos_por_plano', jsonb_build_object('imagem', creditos_imagem, 'video', creditos_video, 'narracao', creditos_narracao),
-      'creditos_valem_ate', creditos_valem_ate, 'planos_revenda', planos_revenda,
-      'mensalidade_em_dia', private.mensalidade_em_dia(eu), 'politica_aceita', private.politica_em_dia(eu)) from eu),
+    'eu', (select jsonb_build_object('papel', papel, 'revendedor', revendedor and de is null,
+      'planos_revenda', planos_revenda,
+      'mensalidade_em_dia', private.mensalidade_em_dia(eu), 'politica_aceita', private.politica_em_dia(eu)) || private.saldos(id) from eu),
     'regras', (select jsonb_object_agg(chave, valor) from public.regras where chave <> 'precos') || jsonb_build_object('sub_revenda', false),
     'clientes', coalesce((select jsonb_agg(jsonb_build_object(
       'id', c.id, 'nome', c.nome, 'email', c.email, 'fone', c.fone, 'papel', c.papel, 'ativo', c.ativo,
@@ -396,51 +424,39 @@ create or replace function public.painel_de(quem uuid) returns jsonb language sq
       'link_ate', (select max(v.vence_em) from public.convites v where v.cliente = c.id and v.usado_em is null and v.vence_em > now()),
       'revendedor', c.revendedor and c.de is null,
       'de', case when (select papel from eu) = 'dono' then (select d.nome from public.clientes d where d.id = c.de) end,
-      'plano', c.plano, 'vence_em', c.vence_em, 'creditos', c.creditos,
-      'creditos_por_plano', jsonb_build_object('imagem', c.creditos_imagem, 'video', c.creditos_video, 'narracao', c.creditos_narracao),
-      'creditos_valem_ate', c.creditos_valem_ate, 'planos_revenda', c.planos_revenda,
+      'plano', c.plano, 'vence_em', c.vence_em, 'planos_revenda', c.planos_revenda,
       'politica_aceita', private.politica_em_dia(c), 'politica_versao', c.politica_versao,
       'limite_creditos_mes', c.limite_creditos_mes,
       'teste_videos', c.teste_videos, 'cota', private.cota(c),
-      'clientes', (select count(*) from public.clientes k where k.de = c.id)) order by c.nome)
+      'clientes', (select count(*) from public.clientes k where k.de = c.id)) || private.saldos(c.id) order by c.nome)
       from public.clientes c join auth.users u on u.id = c.id
       where c.papel <> 'dono' and ((select papel from eu) = 'dono' or c.de = quem)), '[]'::jsonb))
 $$;
 
-create or replace function public.clientes_para_aviso()
-returns jsonb
-language sql
-stable
-security definer
-set search_path to ''
-as $$
+-- Quem precisa de aviso hoje. Antes de listar, dá baixa nos créditos que venceram
+create or replace function public.clientes_para_aviso() returns jsonb language plpgsql security definer set search_path to '' as $$
+declare v uuid; r jsonb; begin
+  for v in select distinct conta from public.lotes_credito where resta > 0 and vale_ate <= now() order by 1 loop
+    perform 1 from public.clientes where id = v for update;
+    perform private.acertar_creditos(v);
+  end loop;
   select coalesce(jsonb_agg(jsonb_build_object(
-    'id', c.id,
-    'nome', c.nome,
-    'email', c.email,
-    'fone', c.fone,
-    'plano', c.plano,
-    'revendedor', c.revendedor and c.de is null,
-    'vence_em', c.vence_em,
-    'teste_videos', c.teste_videos,
+    'id', c.id, 'nome', c.nome, 'email', c.email, 'fone', c.fone, 'plano', c.plano, 'revendedor', c.revendedor and c.de is null,
+    'vence_em', c.vence_em, 'teste_videos', c.teste_videos,
     'dias_restantes', case when c.vence_em is not null then ceil(extract(epoch from (c.vence_em - now())) / 86400.0)::integer end,
     'mensalidade_em_dia', private.mensalidade_em_dia(c),
-    'creditos', c.creditos,
-    'creditos_por_plano', jsonb_build_object('imagem', c.creditos_imagem, 'video', c.creditos_video, 'narracao', c.creditos_narracao),
-    'creditos_valem_ate', c.creditos_valem_ate,
-    'dias_creditos', case when c.creditos_valem_ate is not null then ceil(extract(epoch from (c.creditos_valem_ate - now())) / 86400.0)::integer end
-  ) order by coalesce(c.vence_em, c.creditos_valem_ate) asc), '[]'::jsonb)
+    'dias_creditos', case when s.valem is not null then ceil(extract(epoch from (s.valem - now())) / 86400.0)::integer end,
+    'creditos_vencidos', coalesce(e.quantos, 0), 'creditos_vencidos_em', e.quando
+  ) || s.saldo order by coalesce(c.vence_em, s.valem)), '[]'::jsonb) into r
   from public.clientes c
-  where c.papel <> 'dono'
-    and c.de is null
-    and c.ativo
-    and (
-      (c.vence_em is not null and c.vence_em >= now() - interval '14 days' and c.vence_em <= now() + interval '3 days')
-      or (c.revendedor and c.creditos > 0 and c.creditos_valem_ate is not null and c.creditos_valem_ate >= now() - interval '7 days' and c.creditos_valem_ate <= now() + interval '31 days')
-      or (c.revendedor and c.creditos > 0 and c.creditos <= 2)
-    );
-$$;
+  cross join lateral (select x.saldo, (x.saldo ->> 'creditos')::integer total, (x.saldo ->> 'creditos_valem_ate')::timestamptz valem from (select private.saldos(c.id) saldo) x) s
+  cross join lateral (select sum(l.vencidos) quantos, max(l.vale_ate) quando from public.lotes_credito l where l.conta = c.id and l.vencidos > 0 and l.vale_ate > now() - interval '3 days') e
+  where c.papel <> 'dono' and c.de is null and c.ativo
+    and ((c.vence_em is not null and c.vence_em >= now() - interval '14 days' and c.vence_em <= now() + interval '3 days')
+      or (c.revendedor and (e.quantos > 0 or s.valem <= now() + interval '31 days' or s.total between 1 and 2)));
+  return r;
+end $$;
 
-revoke all on function private.mensalidade_em_dia(public.clientes), private.politica_em_dia(public.clientes), private.pode_revender(public.clientes), private.pode_sub(public.clientes) from public, anon, authenticated;
+revoke all on function private.mensalidade_em_dia(public.clientes), private.politica_em_dia(public.clientes), private.pode_revender(public.clientes), private.pode_sub(public.clientes), private.saldos(uuid), private.acertar_creditos(uuid), private.gastar_creditos(uuid, text, integer) from public, anon, authenticated;
 revoke all on function public.registrar_aceite_politica(uuid, text, text), public.configurar_revendedor(uuid, uuid, text[], integer), public.mexer_creditos_plano(uuid, uuid, text, integer, text), public.clientes_para_aviso() from public, anon, authenticated;
 grant execute on function public.registrar_aceite_politica(uuid, text, text), public.configurar_revendedor(uuid, uuid, text[], integer), public.mexer_creditos_plano(uuid, uuid, text, integer, text), public.clientes_para_aviso() to service_role;
