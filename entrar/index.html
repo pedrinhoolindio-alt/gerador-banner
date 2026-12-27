@@ -109,6 +109,7 @@ h1{font:italic 900 2.75em/.95 "Barlow Condensed",Archivo,sans-serif;text-transfo
 #chegada{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:max(1.6em,3.4vh)}
 #chegada>*{padding-inline:max(20px,4vw)}
 #topo{position:absolute;inset:0 0 auto;height:4.4em;display:flex;align-items:center;justify-content:space-between;gap:1em}#topo .logo{font-size:1.2em;transform-origin:0 50%}
+.soPainel .sGerador{display:none}
 .vazio{height:2.75em;padding:0 1.1em;border-radius:99px;font-weight:600;background:rgba(8,12,18,.66);box-shadow:inset 0 0 0 1px rgba(255,255,255,.34)}.vazio:hover{background:rgba(255,255,255,.16)}
 #chegada h2{font-weight:700;font-stretch:112%;letter-spacing:-.022em;line-height:1.05;font-size:clamp(1.9em,4.4vw,3.2em)}#chegada h2+p{color:#dbe3ea;margin:.5em 0 1.1em}
 
@@ -130,7 +131,7 @@ h1{font:italic 900 2.75em/.95 "Barlow Condensed",Archivo,sans-serif;text-transfo
 .p-marca i{width:1px;height:20px;background:rgba(255,255,255,.16);flex:none}
 .p-marca h2{font:700 16px/1.1 Archivo,system-ui,sans-serif;letter-spacing:-.01em;color:#e6eef7;outline:0;white-space:nowrap}
 .p-topo-dir{display:flex;align-items:center;gap:8px;margin-left:auto}
-#saldo{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:rgba(255,178,31,.12);border:1px solid rgba(255,178,31,.26);font-size:13px;font-weight:600;color:#ffd37a;white-space:nowrap}#saldo b{font-size:15px;color:#fff}
+#saldo{flex:none;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:rgba(255,178,31,.12);border:1px solid rgba(255,178,31,.26);font-size:13px;font-weight:600;color:#ffd37a;white-space:nowrap}#saldo b{font-size:15px;color:#fff}
 .p-btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 14px;border-radius:8px;font-size:13.5px;font-weight:600;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.11);color:#dbe5f0;transition:background .16s,border-color .16s,color .16s;white-space:nowrap;text-decoration:none}
 .p-btn:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.22);color:#fff}
 .p-btn.prim{background:var(--acao);border-color:rgba(120,180,255,.35);color:#fff}.p-btn.prim:hover{background:#2477ff}
@@ -256,11 +257,12 @@ button.kpi:hover{border-color:rgba(255,255,255,.22);transform:translateY(-1px);b
 #vazioClientes{color:#93a4b8;text-align:center;padding:36px 16px;background:rgba(13,21,37,.6);border:1px dashed rgba(255,255,255,.12);border-radius:12px;font-size:14px}
 /* responsivo mobile e telas médias */
 @media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.p-grid{grid-template-columns:1fr}#cadastrar{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:600px){#cadastrar{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr;gap:10px}.kpi{padding:13px 14px}.kpi strong{font-size:23px}.p-marca img{height:20px}.p-marca i,.p-marca h2{display:none}.p-topo-in{padding:10px 14px}.p-corpo{padding:16px 14px 44px}.p-busca{max-width:none;width:100%}.c-row{align-items:stretch}.acoes{width:100%}.acoes .p-btn{flex:1 1 auto;height:36px;padding:0 10px;font-size:13px}#clientes .extrato li{grid-template-columns:46px minmax(0,1fr) auto;gap:8px}.extrato small{grid-column:2/4;text-align:left}}
+@media (max-width:600px){#cadastrar{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr;gap:10px}.kpi{padding:13px 14px}.kpi strong{font-size:23px}.p-marca img{height:20px}.p-marca i,.p-marca h2{display:none}.p-topo-in{padding:10px 14px}.p-topo-dir{width:100%;gap:6px;flex-wrap:wrap;justify-content:flex-end}.p-topo-dir .p-btn{padding:0 9px;font-size:13px}#saldo{margin-right:auto;padding:6px 10px;gap:4px;font-size:12px}.p-corpo{padding:16px 14px 44px}.p-busca{max-width:none;width:100%}.c-row{align-items:stretch}.acoes{width:100%}.acoes .p-btn{flex:1 1 auto;height:36px;padding:0 10px;font-size:13px}#clientes .extrato li{grid-template-columns:46px minmax(0,1fr) auto;gap:8px}.extrato small{grid-column:2/4;text-align:left}}
 button:disabled{opacity:.5;cursor:default}
 #nota{position:relative;margin-top:.8em;color:#c3ced9;font-size:.92em;text-wrap:balance;text-shadow:0 1px 6px #000}.pe #nota{text-align:center}.digitando.pe #nota{display:none}
 #tituloDia{outline:0}[data-tela=voo]:not(.pe) .miolo .logo{visibility:hidden}
 [data-tela=campo] #entrada{visibility:hidden}[data-tela=campo] #cena{display:none}[data-tela=entrada] #chegada{visibility:hidden}[data-tela=campo] #campo,[data-tela=voo] #campo{visibility:visible}
+@media (max-width:380px){.p-topo-dir{gap:5px}.p-topo-dir .p-btn{padding:0 6px;font-size:12px}#saldo{padding:5px 8px;font-size:11.5px}#saldo b{font-size:13px}}
 @media (prefers-reduced-motion:reduce){.fio::before,#ingresso,.lampada,#penumbra{animation:none}*{transition-duration:.01s!important}}
 .parado .fio::before,.parado #ingresso{animation:none}
 </style>
@@ -309,7 +311,7 @@ function medir(){const w=innerWidth,h=innerHeight,c=document.documentElement;c.d
   <p id="nota">O acesso é só para clientes cadastrados.</p>
 </div></main>
 <section id="chegada" aria-label="Início"><div id="topo"><strong class="logo" id="logoTopo"><img src="../logo/horizontal.svg" alt="Quasar Studio" width="2849" height="448"></strong><button class="vazio" id="sair">Sair</button></div>
-  <h2 id="tituloDia" tabindex="-1">Bem-vindo</h2><p id="chegadaTexto"></p><div id="caminhos"><a class="cheio" href="../"><span class="agora">Abrir o gerador</span></a><button class="vazio" id="abrirClientes" hidden>Painel</button></div></section>
+  <h2 id="tituloDia" tabindex="-1">Bem-vindo</h2><p id="chegadaTexto"></p><div id="caminhos"><a class="cheio sGerador" href="../"><span class="agora">Abrir o gerador</span></a><button class="vazio" id="abrirClientes" hidden>Painel</button></div></section>
 <section id="clientes" hidden aria-labelledby="tClientes"><div class="folha">
   <header class="p-topo">
     <div class="p-topo-in">
@@ -317,7 +319,7 @@ function medir(){const w=innerWidth,h=innerHeight,c=document.documentElement;c.d
       <div class="p-topo-dir">
         <p id="saldo" hidden></p>
         <button class="p-btn prim" id="abrirCadastro" type="button" aria-expanded="false" aria-controls="cadastrar">+ Novo cliente</button>
-        <a class="p-btn" href="../">Gerador</a>
+        <a class="p-btn sGerador" href="../">Gerador</a>
         <button class="p-btn" id="fecharClientes" type="button">Voltar</button>
       </div>
     </div>
@@ -351,8 +353,8 @@ function medir(){const w=innerWidth,h=innerHeight,c=document.documentElement;c.d
 </div></section>
 <div id="brilho" aria-hidden="true"></div>
 <button id="pular" class="vazio" hidden>Pular</button>
-<script src="acesso.js?v=4d2e176e"></script>
-<script src="entrada.js?v=4d2e176e"></script>
-<script src="painel.js?v=4d2e176e"></script>
-<script src="porta.js?v=4d2e176e"></script>
+<script src="acesso.js?v=d62174d7"></script>
+<script src="entrada.js?v=d62174d7"></script>
+<script src="painel.js?v=d62174d7"></script>
+<script src="porta.js?v=d62174d7"></script>
 </body></html>

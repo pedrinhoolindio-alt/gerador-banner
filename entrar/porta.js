@@ -38,18 +38,18 @@
 
   // ---------- chegada ----------
   const gere=()=>!!eu&&(eu.papel==='dono'||eu.revendedor);
-  function saudar(){ const d=gere(); $('tituloDia').textContent=`Bem-vindo, ${eu.nome.split(/\s+/)[0]}`; $('abrirClientes').hidden=!d; $('chegadaTexto').textContent=d?'Abra o gerador ou cuide dos seus clientes.':'Abrindo o gerador.'; }
+  function saudar(){ const d=gere(); $('tituloDia').textContent=`Bem-vindo, ${eu.nome.split(/\s+/)[0]}`; $('abrirClientes').hidden=!d; B.classList.toggle('soPainel',!!eu.soPainel); $('chegadaTexto').textContent=eu.soPainel?`Seu plano venceu em ${new Date(eu.vence_em).toLocaleDateString('pt-BR')}, e o gerador está fechado. Com ${eu.creditos===1?'1 crédito':eu.creditos+' créditos'}, você continua cuidando dos seus clientes.`:d?'Abra o gerador ou cuide dos seus clientes.':'Abrindo o gerador.'; }
   let indo=false; const ir=()=>{ if(indo) return; indo=true; location.assign(DESTINO); };
   T.vai=()=>{ T.passagem=eu&&!gere()?ir:null; adiantar(); };
   T.chegou=()=>{ if(!gere()) ir(); };
   // com o acesso liberado, baixa o gerador enquanto a animação passa: quando ela acaba, ele já está no aparelho
-  let adiantou=false; async function adiantar(){ if(adiantou) return; adiantou=true; try{ const base=new URL(DESTINO,location.href), le=async u=>{ const r=await fetch(u,{credentials:'same-origin'}); if(!r.ok) throw 0; return r.text(); }, D=new DOMParser().parseFromString(await le(base),'text/html');
+  let adiantou=false; async function adiantar(){ if(adiantou||eu?.soPainel) return; adiantou=true; try{ const base=new URL(DESTINO,location.href), le=async u=>{ const r=await fetch(u,{credentials:'same-origin'}); if(!r.ok) throw 0; return r.text(); }, D=new DOMParser().parseFromString(await le(base),'text/html');
     const us=[...D.querySelectorAll('link[rel=stylesheet],link[rel=preload],script[src]')].filter(l=>!l.media||matchMedia(l.media).matches).map(l=>new URL(l.getAttribute('href')||l.getAttribute('src'),base)).filter(u=>u.origin===base.origin), ab=us.find(u=>/\/abertura\.js$/.test(u.pathname));
     us.forEach(u=>u!==ab&&fetch(u).catch(()=>0)); if(ab) for(const n of (/PARTES='([\w -]+)'/.exec(await le(ab))||['',''])[1].split(' ')) if(n) fetch(new URL(n+'.js'+ab.search,base),{priority:'low'}).catch(()=>0); }catch{ adiantou=false; } }
   T.saiu=()=>{ A.sair(); eu=null; mostrar(false); };
   addEventListener('pageshow',e=>{ if(e.persisted) location.reload(); });
   // quem já entrou neste aparelho não digita de novo
-  if(!codigo&&!recuperacao&&!erroLink&&A.temSessao()){ T.ocupar(true); A.quem().then(c=>{ eu=c; saudar(); if(gere()){ T.direto(); adiantar(); } else location.replace(DESTINO); },e=>{ T.ocupar(false); if(e.tipo!=='sessao') T.recusar(dizer(e),false); }); }
+  if(!codigo&&!recuperacao&&!erroLink&&A.temSessao()){ T.ocupar(true); A.quem(true).then(c=>{ eu=c; saudar(); if(gere()){ T.direto(); adiantar(); } else location.replace(DESTINO); },e=>{ T.ocupar(false); if(e.tipo!=='sessao') T.recusar(dizer(e),false); }); }
 
   // ---------- o Painel fica em painel.js: do dono, e do revendedor com os clientes dele ----------
   const P=window.QuasarPainel({A,dizer,eu:()=>eu,abriu:v=>{ $('clientes').hidden=!v; B.classList.toggle('vendoClientes',v); }});

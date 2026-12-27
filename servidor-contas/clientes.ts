@@ -30,7 +30,7 @@ const normEmail = (v: unknown) => {
 
 class Recusa extends Error { codigo: number; motivo?: string; constructor(codigo: number, m: string, motivo?: string) { super(m); this.codigo = codigo; this.motivo = motivo; } }
 // recusas que o próprio banco dá
-const DO_BANCO: Record<string, [number, string]> = { sem_credito: [402, "Créditos insuficientes."], ja_testou: [409, "Este e-mail ou telefone já teve um teste grátis."], nao_achei: [404, "Cadastro não encontrado."], proibido: [403, "Você não pode fazer isso."], pedido: [400, "Pedido inválido."] };
+const DO_BANCO: Record<string, [number, string]> = { sem_credito: [402, "Créditos insuficientes."], ja_testou: [409, "Este e-mail ou telefone já teve um teste grátis."], nao_achei: [404, "Cadastro não encontrado."], proibido: [403, "Você não pode fazer isso."], pedido: [400, "Pedido inválido."], um_nivel: [409, "Quem é cliente de um sub-revendedor não pode ser revendedor."], tem_credito: [409, "Recolha os créditos dele antes de tirar a revenda."], tem_clientes: [409, "Ele ainda tem clientes. Bloqueie o cadastro em vez de tirar a revenda."] };
 // deno-lint-ignore no-explicit-any
 const vale = (r: { data: any; error: any }) => { if (r.error) { const m = DO_BANCO[r.error.message]; if (m) throw new Recusa(m[0], m[1], r.error.message); console.error(r.error); throw new Recusa(500, RUIM); } return r.data; };
 // deno-lint-ignore no-explicit-any
@@ -57,7 +57,10 @@ async function quem(req: Request, soDono = false): Promise<Eu> {
   const { data } = t ? await adm.auth.getUser(t) : { data: { user: null } };
   if (!data.user) throw new Recusa(401, "Entre de novo.");
   const c = vale(await adm.from("clientes").select("id,papel,ativo,revendedor,vence_em,creditos").eq("id", data.user.id).maybeSingle());
-  if (!c?.ativo || (c.papel !== "dono" && (soDono || !c.revendedor || (c.vence_em && new Date(c.vence_em) <= new Date())))) throw new Recusa(403, soDono ? "Só o dono pode fazer isso." : "Você não pode fazer isso.");
+  // o mesmo que pode_revender no banco: com saldo, o revendedor cuida dos clientes mesmo com o próprio plano vencido
+  const vencido = !!c?.vence_em && new Date(c.vence_em) <= new Date();
+  if (!c?.ativo || (c.papel !== "dono" && (soDono || !c.revendedor))) throw new Recusa(403, soDono ? "Só o dono pode fazer isso." : "Você não pode fazer isso.");
+  if (vencido && (c.papel === "dono" || !(c.creditos > 0))) throw new Recusa(403, "Seu plano venceu e os créditos acabaram. Fale com quem cadastrou você.");
   return c;
 }
 
@@ -81,7 +84,7 @@ async function alvoDireto(id: unknown) {
 const PLANOS = ["imagem", "video", "narracao"], meses = (m: unknown) => m === null ? null : [0, 1, 3, 6, 12].includes(m as number) ? m as number : (() => { throw new Recusa(400, "Escolha o período."); })();
 
 async function criar(eu: Eu, p: Record<string, unknown>) {
-  const dono = eu.papel === "dono", n = String(p.nome ?? "").trim().slice(0, 80), e = String(p.email ?? "").trim().toLowerCase(), f = normFone(p.fone), antigo = dono && p.plano === undefined && p.fone === undefined, plano = antigo ? "narracao" : String(p.plano ?? "teste"), rev = (dono || eu.revendedor) && p.revendedor === true, m = plano === "teste" ? 0 : antigo ? null : meses(p.meses === undefined ? 1 : p.meses), credIniciais = rev && Number.isInteger(p.creditos) && (p.creditos as number) > 0 ? (p.creditos as number) : 0; // o Painel antigo só manda nome e e-mail: tudo liberado, como sempre foi
+  const dono = eu.papel === "dono", n = String(p.nome ?? "").trim().slice(0, 80), e = String(p.email ?? "").trim().toLowerCase(), f = normFone(p.fone), antigo = dono && p.plano === undefined && p.fone === undefined, plano = antigo ? "narracao" : String(p.plano ?? "teste"), rev = p.revendedor === true, m = plano === "teste" ? 0 : antigo ? null : meses(p.meses === undefined ? 1 : p.meses), cred = rev && Number.isInteger(p.creditos) && (p.creditos as number) > 0 ? p.creditos as number : 0; // o Painel antigo só manda nome e e-mail: tudo liberado, como sempre foi
   if (!n) throw new Recusa(400, "Digite o nome.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) || e.length > 254) throw new Recusa(400, "E-mail incompleto. Confira o @ e o final.");
   if (!antigo && !/^[1-9]\d{9,10}$/.test(f)) throw new Recusa(400, "Telefone incompleto. Digite com o DDD.");
@@ -90,28 +93,19 @@ async function criar(eu: Eu, p: Record<string, unknown>) {
   // o que daria errado depois é conferido antes de abrir a conta
   if (plano === "teste" && !(dono && p.mesmo === true) && vale(await adm.rpc("ja_testou", { e, f }))) throw new Recusa(409, DO_BANCO.ja_testou[1], "ja_testou");
   if (!dono) {
-    const d = vale(await adm.rpc("painel_de", { quem: eu.id }));
-    const custoPlano = plano === "teste" ? 0 : ((d.regras.creditos_por_mes?.[plano] ?? 1) * (m || 0));
     if (plano !== "teste" && !m) throw new Recusa(400, "Escolha o período.");
-    if (d.eu.creditos < custoPlano + credIniciais) throw new Recusa(402, DO_BANCO.sem_credito[1], "sem_credito");
+    const d = vale(await adm.rpc("painel_de", { quem: eu.id })), custo = plano === "teste" ? 0 : (d.regras.creditos_por_mes[plano] ?? 1) * (m ?? 0);
+    if (rev && !d.regras.sub_revenda) throw new Recusa(403, "Você não pode cadastrar revendedores.");
+    if (d.eu.creditos < custo + cred) throw new Recusa(402, DO_BANCO.sem_credito[1], "sem_credito");
   }
   vale(await adm.rpc("liberar_email", { e }));
   const { data, error } = await adm.auth.admin.createUser({ email: e, email_confirm: true });
   if (error || !data.user) { console.error(error); throw new Recusa(500, "Não consegui cadastrar agora. Tente de novo."); }
-  const id = data.user.id, r = await adm.from("clientes").insert({ id, nome: n, email: e, fone: f || null, revendedor: rev, de: dono ? null : eu.id, plano: "imagem", vence_em: new Date().toISOString() }); // nasce vencida: só o plano ou o teste, logo abaixo, abre
+  const id = data.user.id, r = await adm.from("clientes").insert({ id, nome: n, email: e, fone: f || null, revendedor: false, de: dono ? null : eu.id, plano: "imagem", vence_em: new Date().toISOString() }); // nasce vencida: só o plano ou o teste, logo abaixo, abre
   if (r.error) { console.error(r.error); await adm.auth.admin.deleteUser(id); throw new Recusa(500, "Não consegui cadastrar agora. Tente de novo."); }
-  try {
-    if (plano === "teste") vale(await adm.rpc("dar_teste", { quem: eu.id, alvo: id, mesmo: dono && p.mesmo === true }));
-    else vale(await adm.rpc("dar_plano", { quem: eu.id, alvo: id, p: plano, m }));
-    if (credIniciais > 0) {
-      if (dono) vale(await adm.rpc("mexer_creditos", { quem: eu.id, alvo: id, q: credIniciais }));
-      else vale(await adm.rpc("transferir_creditos", { quem: eu.id, alvo: id, q: credIniciais }));
-    }
-  } catch (x) {
-    await adm.from("clientes").delete().eq("id", id);
-    await adm.auth.admin.deleteUser(id);
-    throw x;
-  }
+  // plano, revenda e créditos iniciais entram juntos: se um falhar, nada é gasto e o cadastro é desfeito
+  try { vale(await adm.rpc("abrir_conta", { quem: eu.id, alvo: id, p: plano, m, rev, cred, mesmo: dono && p.mesmo === true })); }
+  catch (x) { await adm.from("clientes").delete().eq("id", id); await adm.auth.admin.deleteUser(id); throw x; }
   return { id, codigo: await novoLink(id) };
 }
 
@@ -165,23 +159,19 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
   async teste(p, req) { const eu = await quem(req, true), c = await alvo(eu, p.id); return { vence_em: vale(await adm.rpc("dar_teste", { quem: eu.id, alvo: c.id, mesmo: true })) }; },
   // devolve o vídeo grátis com narração a quem está em teste
   async narrado(p, req) { const eu = await quem(req, true), c = await alvo(eu, p.id); vale(await adm.from("clientes").update({ teste_videos: 0, teste_som_ate: null }).eq("id", c.id)); return { ok: true }; },
-  // dono pode marcar/desmarcar qualquer cadastro; revendedor pode credenciar sub-revendedor dentre os dele
-  async revendedor(p, req) {
-    const eu = await quem(req), c = await alvo(eu, p.id);
-    const val = p.valor === true;
-    vale(await adm.from("clientes").update({ revendedor: val }).eq("id", c.id));
-    return { revendedor: val };
-  },
-  // dono cria/retira créditos; revendedor transfere/recolhe do próprio saldo para um sub-revendedor dele
+  // Pedro marca qualquer cadastro; o revendedor marca só os dele. As regras estão em sub-revenda.sql
+  async revendedor(p, req) { const eu = await quem(req), c = await alvo(eu, p.id); return { revendedor: vale(await adm.rpc("marcar_revendedor", { quem: eu.id, alvo: c.id, v: p.valor === true })) }; },
+  // Pedro cria e retira créditos; o revendedor passa do próprio saldo para um sub-revendedor dele, ou recolhe
   async creditos(p, req) {
-    const eu = await quem(req), c = await alvo(eu, p.id), q = Number(p.quantos);
-    if (!Number.isInteger(q) || !q) throw new Recusa(400, "Digite quantos créditos.");
-    if (!c.revendedor) throw new Recusa(409, "Marque este cadastro como revendedor antes de movimentar créditos.");
+    const eu = await quem(req), c = await alvo(eu, p.id), q = Number(p.quantos); if (!Number.isInteger(q) || !q) throw new Recusa(400, "Digite quantos créditos.");
     if (eu.papel === "dono") return { creditos: vale(await adm.rpc("mexer_creditos", { quem: eu.id, alvo: c.id, q })) };
-    const r = vale(await adm.rpc("transferir_creditos", { quem: eu.id, alvo: c.id, q }));
-    return { creditos: r.alvo_creditos, meu_saldo: r.eu_creditos };
+    const r = vale(await adm.rpc("transferir_creditos", { quem: eu.id, alvo: c.id, q })); return { creditos: r.alvo_creditos, meu_saldo: r.eu_creditos };
   },
-  async extrato(p, req) { const eu = await quem(req), id = p.id && p.id !== eu.id ? (await alvo(eu, p.id)).id : eu.id; return { extrato: vale(await adm.rpc("extrato_de", { alvo: id })) }; },
+  // o revendedor vê o próprio extrato inteiro; o de um sub-revendedor, só o que passou entre os dois
+  async extrato(p, req) {
+    const eu = await quem(req); if (!p.id || p.id === eu.id) return { extrato: vale(await adm.rpc("extrato_de", { alvo: eu.id })) };
+    const c = await alvo(eu, p.id); return { extrato: vale(eu.papel === "dono" ? await adm.rpc("extrato_de", { alvo: c.id }) : await adm.rpc("extrato_entre", { quem: eu.id, alvo: c.id })) };
+  },
   // os números do mês, só para Pedro. mes: "2026-12"
   async resumo(p, req) { const eu = await quem(req, true), m = /^20\d\d-(0[1-9]|1[0-2])$/.test(String(p.mes ?? "")) ? `${p.mes}-01` : null; return vale(await adm.rpc("resumo_do_dono", { quem: eu.id, mes: m })); },
   // limite de vídeos por mês em cada plano, só Pedro muda

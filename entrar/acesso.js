@@ -24,23 +24,23 @@ window.QuasarAcesso=(()=>{
     const r=await ir('POST',{Authorization:'Bearer '+p}); if(!r.ok) throw falha(r.status===401?'sessao':r.status===402?'vencido':r.status===403?'bloqueado':r.status===429?'limite':'servidor');
     if((window.quasarPassagem||/\/entrar\//.test(location.pathname))&&!(await ir('GET')).ok) throw falha('recado','Este navegador não guardou o seu acesso. Libere os cookies deste site e tente de novo.'); }
   const idDe=p=>JSON.parse(decodeURIComponent(escape(atob(p.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))))).sub;
-  // quem está dentro: nome, papel e se continua liberado
-  async function quem(){ const p=await passe(), id=idDe(p), site=FECHADO&&abrirSite(p).then(()=>0,e=>e), [c]=await pedir('/rest/v1/clientes?select=nome,papel,ativo,revendedor,plano,vence_em,teste_videos&id=eq.'+id,{metodo:'GET',passe:p}); if(!c?.ativo){ apagar(); await esvaziar(); throw falha('bloqueado'); } if(c.vence_em&&new Date(c.vence_em)<=new Date()){ esquecerQuem(); throw falha('vencido',c.plano==='teste'?'Seu teste grátis acabou. Escolha um plano com quem cadastrou você, e tudo volta como estava.':'Seu plano venceu em '+new Date(c.vence_em).toLocaleDateString('pt-BR')+'. Fale com quem cadastrou você para renovar.'); } const recusa=await site; if(recusa) throw recusa; const r={...c,id}; try{ localStorage.setItem(QUEM,JSON.stringify({...r,em:Date.now()})); }catch{ /* sem espaço guardado */ } return r; }
+  // quem está dentro: nome, papel e se continua liberado. painel: na entrada, o revendedor com plano vencido e créditos entra, só para o Painel
+  async function quem(painel=false){ const p=await passe(), id=idDe(p), site=FECHADO&&abrirSite(p).then(()=>0,e=>e), [c]=await pedir('/rest/v1/clientes?select=nome,papel,ativo,revendedor,plano,vence_em,teste_videos,creditos&id=eq.'+id,{metodo:'GET',passe:p}); if(!c?.ativo){ apagar(); await esvaziar(); throw falha('bloqueado'); } if(c.vence_em&&new Date(c.vence_em)<=new Date()){ esquecerQuem(); if(painel&&c.revendedor&&c.creditos>0){ await site; return {...c,id,soPainel:true}; } throw falha('vencido',c.plano==='teste'?'Seu teste grátis acabou. Escolha um plano com quem cadastrou você, e tudo volta como estava.':'Seu plano venceu em '+new Date(c.vence_em).toLocaleDateString('pt-BR')+'. Fale com quem cadastrou você para renovar.'); } const recusa=await site; if(recusa) throw recusa; const r={...c,id}; try{ localStorage.setItem(QUEM,JSON.stringify({...r,em:Date.now()})); }catch{ /* sem espaço guardado */ } return r; }
   // quem passou pela conferência neste aparelho nos últimos 7 dias, com a mesma sessão: serve só para a tela abrir na hora, enquanto o servidor confere de novo
   const lembrado=()=>{ try{ const q=JSON.parse(localStorage.getItem(QUEM)), s=ler(); return q&&s&&idDe(s.passe)===q.id&&Date.now()-q.em<6048e5?q:null; }catch{ return null; } };
   const convidado={};
   return {
     temSessao:()=>!!ler(), quem, lembrado,
     passe, // passe de curta duração, só para mandar a um servidor nosso que confira o dono (veja CONFERIR-DONO.md)
-    async entrar(email,senha,manter){ gravar(await pedir('/auth/v1/token?grant_type=password',{corpo:{email:email.trim().toLowerCase(),password:senha}}),manter); return quem(); },
+    async entrar(email,senha,manter){ gravar(await pedir('/auth/v1/token?grant_type=password',{corpo:{email:email.trim().toLowerCase(),password:senha}}),manter); return quem(true); },
     // envia o link oficial de recuperação de senha direto para o e-mail cadastrado no Supabase
     async recuperar(email){ const para=new URL(location.pathname,location.origin).href; return pedir('/auth/v1/recover?redirect_to='+encodeURIComponent(para),{corpo:{email:email.trim().toLowerCase()}}); },
     // grava a senha nova usando o token vindo do link de recuperação por e-mail
     async definirSenha(d,senha){ if(d.token_hash&&!d.access_token) d=await pedir('/auth/v1/verify',{corpo:{type:'recovery',token_hash:d.token_hash}});
-      try{ await pedir('/auth/v1/user',{metodo:'PUT',corpo:{password:senha},passe:d.access_token}); }catch(e){ if(e.tipo!=='mesma') throw e; } gravar(d,true); return quem(); },
+      try{ await pedir('/auth/v1/user',{metodo:'PUT',corpo:{password:senha},passe:d.access_token}); }catch(e){ if(e.tipo!=='mesma') throw e; } gravar(d,true); return quem(true); },
     // link de convite: troca o código por uma sessão e grava a senha que a pessoa escolheu
     async criarSenha(codigo,senha){ if(convidado.codigo!==codigo){ const {passe}=await pedir('/functions/v1/clientes',{corpo:{acao:'convite',codigo}}); convidado.d=await pedir('/auth/v1/verify',{corpo:{type:'recovery',token_hash:passe}}); convidado.codigo=codigo; }
-      try{ await pedir('/auth/v1/user',{metodo:'PUT',corpo:{password:senha},passe:convidado.d.access_token}); }catch(e){ if(e.tipo!=='mesma') throw e; } gravar(convidado.d,true); return {...await quem(),email:convidado.d.user?.email}; },
+      try{ await pedir('/auth/v1/user',{metodo:'PUT',corpo:{password:senha},passe:convidado.d.access_token}); }catch(e){ if(e.tipo!=='mesma') throw e; } gravar(convidado.d,true); return {...await quem(true),email:convidado.d.user?.email}; },
     async sair(){ const s=ler(); apagar(); if(FECHADO) await Promise.all([esvaziar(),Promise.race([fetch('/sessao',{method:'DELETE',keepalive:true}).catch(()=>0),new Promise(r=>setTimeout(r,2500))])]); if(s) try{ await pedir('/auth/v1/logout?scope=local',{passe:s.passe}); }catch{ /* já saiu deste aparelho */ } },
     // perguntas ao banco no nome da própria pessoa: se pode usar um som, avisar que o vídeo narrado ficou pronto
     async perguntar(nome,dados){ return pedir('/rest/v1/rpc/'+nome,{corpo:dados||{},passe:await passe()}); },

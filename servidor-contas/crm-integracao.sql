@@ -1,6 +1,6 @@
 -- Quasar Studio: Fase 1 da integração com CRM + Mercado Pago + Sub-revenda.
 -- Seguro para rodar em banco já existente (somente acrescenta / atualiza funções).
--- Rode depois de planos.sql e painel.sql.
+-- Rode depois de planos.sql, painel.sql, limites.sql e sub-revenda.sql.
 
 -- 1) Teste grátis de 3 dias (mantendo 1 token de vídeo narrado) + preços oficiais (P1 29,90 / P2 49,90 / P3 69,90) + crédito de revenda a R$ 10,00
 insert into public.regras (chave, valor) values
@@ -29,56 +29,7 @@ alter table public.verificacoes_email enable row level security;
 revoke all on public.verificacoes_email from anon, authenticated;
 grant select, insert, update, delete on public.verificacoes_email to service_role;
 
--- 3) Transferência atômica de créditos entre revendedor-pai e sub-revendedor (sem criar nem destruir créditos)
--- q > 0: sai do revendedor-pai e entra no sub-revendedor
--- q < 0: recolhe créditos não usados do sub-revendedor de volta para o revendedor-pai
-create or replace function public.transferir_creditos(quem uuid, alvo uuid, q integer)
-returns jsonb
-language plpgsql
-security definer
-set search_path to ''
-as $$
-declare
-  eu public.clientes;
-  filho public.clientes;
-  s_eu integer;
-  s_filho integer;
-begin
-  if q = 0 or abs(q) > 10000 or quem is null or alvo is null or quem = alvo then
-    raise exception 'pedido' using errcode = 'P0001';
-  end if;
-
-  -- Trava os dois cadastros em ordem determinística para evitar deadlock
-  perform 1 from public.clientes where id in (quem, alvo) order by id for update;
-
-  select * into eu from public.clientes where id = quem;
-  if not found or not private.vale(eu) or not (eu.papel = 'dono' or eu.revendedor) then
-    raise exception 'proibido' using errcode = 'P0001';
-  end if;
-
-  select * into filho from public.clientes where id = alvo;
-  if not found or filho.papel = 'dono' or not filho.revendedor or (eu.papel <> 'dono' and filho.de is distinct from quem) then
-    raise exception 'nao_achei' using errcode = 'P0001';
-  end if;
-
-  if q > 0 then
-    if eu.creditos < q then raise exception 'sem_credito' using errcode = 'P0001'; end if;
-    update public.clientes set creditos = creditos - q where id = quem returning creditos into s_eu;
-    update public.clientes set creditos = creditos + q where id = alvo returning creditos into s_filho;
-  else
-    if filho.creditos < abs(q) then raise exception 'sem_credito' using errcode = 'P0001'; end if;
-    update public.clientes set creditos = creditos - abs(q) where id = alvo returning creditos into s_filho;
-    update public.clientes set creditos = creditos + abs(q) where id = quem returning creditos into s_eu;
-  end if;
-
-  insert into public.extrato (conta, tipo, creditos, saldo, cliente, por)
-  values
-    (quem, case when q > 0 then 'retirada' else 'entrada' end, -q, s_eu, alvo, quem),
-    (alvo, case when q > 0 then 'entrada' else 'retirada' end, q, s_filho, quem, quem);
-
-  return jsonb_build_object('eu_creditos', s_eu, 'alvo_creditos', s_filho);
-end;
-$$;
+-- 3) A transferência de créditos entre revendedor e sub-revendedor está em sub-revenda.sql, que precisa rodar antes deste arquivo
 
 -- 4) Consulta unificada para o CRM (busca por e-mail ou telefone normalizado)
 create or replace function public.buscar_cliente_crm(e text default null, f text default null)
@@ -190,5 +141,5 @@ as $$
     and c.vence_em <= now() + interval '3 days';
 $$;
 
-revoke all on function public.transferir_creditos(uuid, uuid, integer), public.buscar_cliente_crm(text, text), public.clientes_para_aviso() from public, anon, authenticated;
-grant execute on function public.transferir_creditos(uuid, uuid, integer), public.buscar_cliente_crm(text, text), public.clientes_para_aviso() to service_role;
+revoke all on function public.buscar_cliente_crm(text, text), public.clientes_para_aviso() from public, anon, authenticated;
+grant execute on function public.buscar_cliente_crm(text, text), public.clientes_para_aviso() to service_role;
