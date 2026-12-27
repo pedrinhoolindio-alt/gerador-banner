@@ -12,7 +12,7 @@ const Narracao=(()=>{ const eu=()=>self.quasarCliente||{}, pode=()=>!!(self.VOZ&
   let pecas=null; const abrirPecas=()=>pecas||(pecas=(async()=>{ const p=await QuasarAcesso.passe(), um=async n=>{ const r=await fetch(self.VOZ+n+'.mp3',{headers:{Authorization:'Bearer '+p}}); if(!r.ok) throw new Error('peça '+r.status); const s=await abrirSom(await r.arrayBuffer()); return [s.e,s.d]; }, [efeitos,estadio,fim]=await Promise.all(['efeitos','estadio','fim'].map(um)); return {efeitos,estadio,fim}; })().catch(e=>{ pecas=null; throw e; }));
   // onde a fala começa e termina de verdade, sem o silêncio das pontas
   function bordas(x){ const B=480; let pico=0; const n=[]; for(let i=0;i+B<=x.length;i+=B){ let s=0; for(let j=0;j<B;j++) s+=x[i+j]*x[i+j]; s=Math.sqrt(s/B); n.push(s); if(s>pico) pico=s; } const l=pico*.04; let a=n.findIndex(v=>v>l), b=n.length-1; while(b>a&&n[b]<=l) b--; return [Math.max(0,a*.01-.03),(b+1)*.01]; }
-  async function gravar(it,texto,v){ const passe=await QuasarAcesso.passe(); let r; try{ r=await fetch(self.NARRAR,{method:'POST',headers:{Authorization:'Bearer '+passe,'Content-Type':'application/json'},body:JSON.stringify({voz:v,texto})}); }catch(e){ throw new Error('Sem internet agora. Tente de novo.'); }
+  async function gravar(it,texto,v){ const passe=await QuasarAcesso.passe(); let r; try{ r=await fetch(self.NARRAR,{method:'POST',headers:{Authorization:'Bearer '+passe,'Content-Type':'application/json'},body:JSON.stringify({acao:'gravar',voz:v,texto})}); }catch(e){ throw new Error('Sem internet agora. Tente de novo.'); }
     const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.erro||'A voz não saiu desta vez. Tente de novo.'); const som=await abrirSom(b64(j.audio)), [ini,fim]=bordas(som.e), t=Fala.pistas(texto,rascunho(it).campos,j.tempos,ini,fim); return {id:v+'|'+texto,voz:v,texto,som,tempos:t,creditos:j.creditos,guardada:j.guardada}; }
 
   // ---------- a janela ----------
@@ -32,3 +32,5 @@ const Narracao=(()=>{ const eu=()=>self.quasarCliente||{}, pode=()=>!!(self.VOZ&
     const outros=el('div',{className:'botoes'},el('button',{className:'ficha',textContent:'Só o som da torcida',onclick:()=>{ tirar(it); fecharFolha(); Movimento.usarSom('torcida'); }}),el('button',{className:'ficha',textContent:'Sem som',onclick:()=>{ tirar(it); fecharFolha(); Movimento.usarSom(''); }}));
     abrirFolha('Narração',vozes,frase,semEmpresa,edita,el('div',{className:'gravar'},bt,conta),av,outros); mostrar(); }
   return {pode,abrir,pronta,tirar,abrirPecas,marca}; })();
+// o nome da empresa, em Minha marca, aparece para quem grava
+(async()=>{ for(let i=0;i<200&&!self.quasarCliente;i++) await new Promise(r=>setTimeout(r,50)); $('mEmpresaCampo').hidden=!Narracao.pode(); })();
