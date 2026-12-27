@@ -492,5 +492,42 @@ const VideoFilme = (() => {
     }
   }
 
-  return { fazer, lerTrailer, FPS };
+  // Captura um trecho do trailer direto de uma aba do navegador (vídeo + áudio da aba, sem baixar nada)
+  async function capturarAba(durSeg = 10, aoContar = () => 0) {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia || typeof MediaRecorder === 'undefined') {
+      throw new Error('Captura de aba disponível no Chrome/Edge do computador. No celular, use "Escolher vídeo do trailer".');
+    }
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: true, preferCurrentTab: false });
+    const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+    const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 4500000 } : { videoBitsPerSecond: 4500000 });
+    const partes = [];
+    const pararTudo = () => stream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+    return new Promise((ok, no) => {
+      let rest = durSeg, timer = null;
+      aoContar(rest);
+      timer = setInterval(() => {
+        rest--;
+        if (rest > 0) aoContar(rest);
+        else { clearInterval(timer); if (rec.state === 'recording') rec.stop(); }
+      }, 1000);
+      stream.getVideoTracks()[0].addEventListener('ended', () => { clearInterval(timer); if (rec.state === 'recording') rec.stop(); }, { once: true });
+      rec.ondataavailable = e => { if (e.data && e.data.size) partes.push(e.data); };
+      rec.onerror = e => { clearInterval(timer); pararTudo(); no(e.error || new Error('Erro ao gravar a aba')); };
+      rec.onstop = async () => {
+        clearInterval(timer); pararTudo();
+        try {
+          const tipo = rec.mimeType || mime || 'video/webm';
+          const blob = new Blob(partes, { type: tipo });
+          if (blob.size < 10000) throw new Error('Captura muito curta. Tente novamente.');
+          const file = new File([blob], 'trailer-capturado.webm', { type: tipo });
+          const info = await lerTrailer(file);
+          if (!isFinite(info.duracao) || info.duracao < 1) info.duracao = Math.max(4, durSeg - rest);
+          ok(info);
+        } catch (err) { no(err); }
+      };
+      rec.start(250);
+    });
+  }
+
+  return { fazer, lerTrailer, capturarAba, FPS };
 })();
