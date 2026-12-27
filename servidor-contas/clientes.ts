@@ -93,6 +93,8 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
   async extrato(p, req) { const eu = await quem(req), id = p.id && p.id !== eu.id ? (await alvo(eu, p.id)).id : eu.id; return { extrato: vale(await adm.rpc("extrato_de", { alvo: id })) }; },
   // os números do mês, só para Pedro. mes: "2026-12"
   async resumo(p, req) { const eu = await quem(req, true), m = /^20\d\d-(0[1-9]|1[0-2])$/.test(String(p.mes ?? "")) ? `${p.mes}-01` : null; return vale(await adm.rpc("resumo_do_dono", { quem: eu.id, mes: m })); },
+  // limite de vídeos por mês em cada plano, só Pedro muda
+  async limites(p, req) { const eu = await quem(req, true), n = [p.video, p.narracao, p.narrados]; if (!n.every(Number.isInteger)) throw new Recusa(400, "Digite números inteiros."); return vale(await adm.rpc("mudar_limites", { quem: eu.id, video: n[0], narracao: n[1], narrados: n[2] })); },
   // quanto resta no ElevenLabs: só Pedro vê. A chave fica nos segredos do Supabase; para ler a conta ela precisa da permissão de usuário, só leitura
   async vozes(_p, req) {
     await quem(req, true); const k = Deno.env.get("ELEVENLABS_API_KEY")?.trim(); if (!k) return { falta: "chave" };
