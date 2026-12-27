@@ -1,15 +1,15 @@
 // O painel Personalizar: tudo o que muda no banner, com miniaturas. Também o menu de baixar.
-const ABAS={ jogo:['Fundo','Modelo','Foto','Nomes e cores','Textos','Efeito'], lista:['Fundo','Modelo','Cores e letra','Jogos','Efeito'], filme:['Modelo','Estilo do título','Cor','Textos'] };
+const ABAS={ jogo:['Fundo','Modelo','Foto','Nomes e cores','Textos','Efeito'], lista:['Fundo','Modelo','Cores e letra','Jogos','Efeito'], filme:['Trailer','Modelo','Estilo do título','Cor','Textos'] };
 const PALETA=[['Azul','#2f8bff'],['Verde','#19e35a'],['Vermelho','#ff3b46'],['Dourado','#ffb21f'],['Roxo','#b56bff'],['Rosa','#ff6ab5'],['Ciano','#29d6e6'],['Branco','#f2f5f8']];
 let ladoFoto='casa', modoFoto='fotos', vezPainel=0;
-function montarPainel(){ const l=emMov(est.item)?ABAS.jogo.filter(a=>!['Modelo','Efeito'].includes(a)):ABAS[est.item.tipo].filter(a=>a!=='Modelo'||est.item.tipo!=='filme'||(est.item.f.cartaz&&(est.item.f.fundo||est.item.f.limpo))); if(!l.includes(est.aba)) est.aba=l[0]; $('abas').replaceChildren(...l.map(a=>el('button',{className:'ficha',role:'tab',textContent:a,'aria-selected':String(a===est.aba),onclick:e=>{ if(a===est.aba) return; est.aba=a; [...$('abas').children].forEach(b=>b.setAttribute('aria-selected',String(b.textContent===a))); e.currentTarget.scrollIntoView({block:'nearest',inline:'center',behavior:calmo?'auto':'smooth'}); montarOpcoes(true); }}))); montarOpcoes(); }
+function montarPainel(){ const m=emMov(est.item), l=m&&est.item.tipo==='jogo'?ABAS.jogo.filter(a=>!['Modelo','Efeito'].includes(a)):m&&est.item.tipo==='filme'?['Trailer','Estilo do título','Cor','Textos']:ABAS[est.item.tipo].filter(a=>a!=='Modelo'||est.item.tipo!=='filme'||(est.item.f.cartaz&&(est.item.f.fundo||est.item.f.limpo))); if(!l.includes(est.aba)) est.aba=l[0]; $('abas').replaceChildren(...l.map(a=>el('button',{className:'ficha',role:'tab',textContent:a,'aria-selected':String(a===est.aba),onclick:e=>{ if(a===est.aba) return; est.aba=a; [...$('abas').children].forEach(b=>b.setAttribute('aria-selected',String(b.textContent===a))); e.currentTarget.scrollIntoView({block:'nearest',inline:'center',behavior:calmo?'auto':'smooth'}); montarOpcoes(true); }}))); montarOpcoes(); }
 // muda o item, marca a miniatura certa e redesenha. mexeu: as fotos que chegarem depois não trocam o que a pessoa escolheu
 function aplicar(f,{salvar,recontar}={}){ const it=est.item; mudar(it,f); it.mexeu=true; if(salvar) for(const [k,v] of Object.entries(salvar)) guarda.gravar(k,v); [...$('opcoes').children,...$('reguas').querySelectorAll('.ficha')].forEach(x=>x._m&&x.setAttribute('aria-pressed',String(!!x._m()))); if(recontar) preencher(it); redesenhar(); }
-function montarOpcoes(jaAberto){ const it=est.item, d=it.d, a=est.aba, o=$('opcoes'), l=[], rs=[]; vezPainel++; o.scrollTop=0; o.scrollLeft=0; let n=0; o.className=a==='Textos'||a==='Jogos'||(a==='Foto'&&modoFoto==='encaixe')?'campos':['Nomes e cores','Cores e letra','Estilo do título','Cor'].includes(a)?'cores':'';
+function montarOpcoes(jaAberto){ const it=est.item, d=it.d, a=est.aba, o=$('opcoes'), l=[], rs=[]; vezPainel++; o.scrollTop=0; o.scrollLeft=0; let n=0; o.className=a==='Textos'||a==='Jogos'||a==='Trailer'||(a==='Foto'&&modoFoto==='encaixe')?'campos':['Nomes e cores','Cores e letra','Estilo do título','Cor'].includes(a)?'cores':'';
   const por=e=>{ e.style.setProperty('--i',Math.min(n++,16)); l.push(e); return e; };
   const op=(nome,{marcado=()=>false,foto,fundo,muda,classe='',icone})=>{ const f=el('div',{className:'foto'}), b=el('button',{className:'opcao '+classe,'aria-pressed':String(!!marcado()),onclick:()=>{ if(!marcado()) muda(b); }},f,el('span',{textContent:nome})); b._m=marcado; if(fundo) f.style.background=fundo; if(icone) f.append(el('b',{className:'mais',textContent:icone})); if(foto){ const im=el('img',{alt:''}); f.append(im); Promise.resolve(foto()).then(async u=>{ if(!u) return; im.src=u; try{ await im.decode(); }catch(e){} im.classList.add('ok'); }); } return por(b); };
   const enviar=(nome,f,classe='')=>{ const i=el('input',{type:'file',accept:'image/*','aria-label':nome}); i.onchange=()=>{ const x=i.files[0]; i.value=''; if(x) f(x); }; const b=el('label',{className:'opcao envio '+classe},el('div',{className:'foto'},el('b',{className:'mais',textContent:'+'})),el('span',{textContent:nome}),i); return por(b); };
-  const mini=(chave,m)=>()=>{ const x={...d,...m}; if(emMov(it)) x.modelo='chegada'; return pedir(`mini|${it.id}|${it.v}|${cliente.v||0}|${emMov(it)?'mov':''}${chave}`,()=>vezMini===vezPainel?urlDe({tipo:it.tipo,d:x,formato:'feed',menor:[288,360],q:.82}):null,3,it); }, vezMini=vezPainel;
+  const mini=(chave,m)=>()=>{ const x={...d,...m}; if(emMov(it)&&it.tipo==='jogo') x.modelo='chegada'; return pedir(`mini|${it.id}|${it.v}|${cliente.v||0}|${emMov(it)&&it.tipo==='jogo'?'mov':''}${chave}`,()=>vezMini===vezPainel?urlDe({tipo:it.tipo,d:x,formato:'feed',menor:[288,360],q:.82}):null,3,it); }, vezMini=vezPainel;
   const linhaDe=(...x)=>rs.push(el('div',{className:'linhaFichas'},...x.filter(Boolean))), chave=(nome,m,f)=>{ const b=ficha(nome,m(),()=>{ if(!m()) f(b); }); b._m=m; return b; };
   const regua=(nome,min,max,v,f,onde=rs,mostra=x=>Math.round(x*100)+'%')=>{ const s=el('output',{textContent:mostra(v)}), r=el('input',{type:'range',min:min*100,max:max*100,value:v*100,'aria-label':nome}); let t; r.oninput=()=>{ s.textContent=mostra(r.value/100); clearTimeout(t); t=setTimeout(()=>f(r.value/100),160); }; const b=el('div',{className:'largo opcao'},el('label',{},nome,s),r); b.style.setProperty('--i',0); onde.push(b); };
   const cor=(nome,c,m,f)=>op(nome,{marcado:m,fundo:c,classe:'cor',muda:f}), livre=(nome,v,f)=>{ const i=el('input',{type:'color',value:v,'aria-label':nome}); let t; i.oninput=()=>{ b.firstChild.style.background=i.value; clearTimeout(t); t=setTimeout(()=>f(i.value),200); }; const b=el('label',{className:'opcao cor envio'},el('div',{className:'foto',style:{background:v}}),el('span',{textContent:nome}),i); return por(b); };
@@ -43,7 +43,28 @@ function montarOpcoes(jaAberto){ const it=est.item, d=it.d, a=est.aba, o=$('opco
     ['casa','fora'].forEach(k=>{ const L=d[k]; livre(`Cor: ${L.nome}`,/^#[0-9a-f]{6}$/i.test(L.cor)?L.cor:'#888888',v=>aplicar(d=>d[k].cor=v)); enviar(`${it.esporte==='luta'?'Bandeira':'Escudo'}: ${L.nome}`,f=>aplicar(d=>d[k].escudo=URL.createObjectURL(f)),'cor'); }); }
   if(a==='Jogos') jogosDaLista(it,por);
   if(a==='Foto') abaFoto(it,{op,por,enviar,regua,linhaDe,chave,l,rs});
+  if(a==='Trailer'&&it.tipo==='filme') abaTrailer(it,{por,regua,linhaDe,chave,rs});
   $('reguas').replaceChildren(...rs); o.replaceChildren(...l); if(jaAberto&&!calmo) l.forEach((b,i)=>b.animate([{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}],{duration:260,delay:Math.min(i,12)*18,easing:'cubic-bezier(.16,.9,.24,1)',fill:'backwards'})); }
+
+// ---------- trailer de filme/série ----------
+function abaTrailer(it,{por,regua,linhaDe,chave,rs}){
+  const tr=it.trailer||{}, tem=!!tr.url, durMax=tem?Math.max(4,Math.min(15,Math.floor(tr.duracao))):10, durAtual=Number(tr.dur)||(tem?Math.min(10,durMax):8);
+  const atualizar=mud=>{ it.trailer={...tr,...mud}; it.v++; Movimento.marcar(); if(est.modo!=='movimento') Movimento.escolher('movimento'); else{ Movimento.sair(); Movimento.preparar(); } montarOpcoes(); };
+  const inp=el('input',{type:'file',accept:'video/*','aria-label':'Enviar trailer em vídeo',style:{display:'none'}});
+  inp.onchange=async()=>{ const f=inp.files[0]; inp.value=''; if(!f) return; avisar('Lendo o trailer',true); try{ const info=await VideoFilme.lerTrailer(f); if(tr.url) URL.revokeObjectURL(tr.url); const d0=Math.max(4,Math.min(10,Math.floor(info.duracao))); atualizar({...info,ini:0,dur:d0,modo:tr.modo||'cinema',som:tr.som!==false}); avisar(`Trailer pronto (${Math.round(info.duracao)}s). Feche Personalizar para assistir e baixar.`); }catch(e){ avisar(e&&e.message||'Não consegui abrir esse vídeo. Tente um MP4.'); } };
+  por(el('label',{className:'ficha opcao',style:{justifyContent:'center',cursor:'pointer'}},tem?`Trocar trailer (${tr.nome.slice(0,22)})`:'+ Enviar trailer (MP4 / vídeo)',inp));
+  if(tem) por(el('button',{className:'ficha opcao',textContent:'Tirar trailer (usar arte animada)',onclick:()=>{ if(tr.url) URL.revokeObjectURL(tr.url); it.trailer=null; it.v++; Movimento.marcar(); if(est.modo==='movimento'){ Movimento.sair(); Movimento.preparar(); } montarOpcoes(); }}));
+  const durs=(tem?[6,8,10,12,15].filter(s=>s<=Math.max(6,Math.floor(tr.duracao))):[6,8,10]);
+  if(!durs.includes(durAtual)&&durAtual>=4) durs.unshift(durAtual);
+  linhaDe(...durs.map(s=>chave(s+'s',()=>durAtual===s,()=>atualizar({dur:s,ini:tem?Math.min(tr.ini||0,Math.max(0,tr.duracao-s)):0}))));
+  if(tem){
+    linhaDe(chave('Cinema (16:9)',()=>(tr.modo||'cinema')==='cinema',()=>atualizar({modo:'cinema'})),chave('Tela cheia',()=>tr.modo==='cheia',()=>atualizar({modo:'cheia'})),el('i',{className:'risco'}),chave('Com som',()=>tr.som!==false,()=>atualizar({som:true})),chave('Sem som',()=>tr.som===false,()=>atualizar({som:false})));
+    const maxIni=Math.max(0,Math.floor(tr.duracao-durAtual));
+    if(maxIni>=1) regua('Começo do trailer',0,maxIni/100,Math.min(maxIni,tr.ini||0)/100,v=>atualizar({ini:Math.round(v*100)}),rs,x=>Math.round(x*100)+'s');
+  } else {
+    por(el('p',{className:'sub opcao',textContent:'Sem trailer enviado, o vídeo anima a arte do filme com título, selos e sinopse automaticamente.'}));
+  }
+}
 
 // ---------- foto: trocar, buscar outra, enviar e encaixar ----------
 function abaFoto(it,{op,por,enviar,regua,linhaDe,chave,l,rs}){ const k=ladoFoto, L=it.lados[k], d=it.d, v=vezPainel, ts=tiposPara(it,k), ainda=()=>v===vezPainel&&est.item===it, refazer=()=>ainda()&&montarOpcoes();
