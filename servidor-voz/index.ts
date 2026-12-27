@@ -1,0 +1,84 @@
+// Quasar Studio: narração feita na hora com o texto que a pessoa montou. A chave do ElevenLabs fica só nos segredos do Supabase.
+// Quem gera: só o login do dono. O plano dele não deixa gerar voz para clientes, então conta de cliente é recusada aqui, no servidor.
+import { createClient } from "npm:@supabase/supabase-js@2.120.0";
+
+const SITES = ["https://pedrinhoolindio-alt.github.io", "https://quasar-studio.pedrinhoolindio.workers.dev"];
+const adm = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
+const LETRAS = 240, TETO_DIA = 40, VERSAO = "v1", PASTA = "narracoes";
+const BRIAN = "V4EwucLeOdud0GK978gm", LUCIANO = "BbljysVaBxL76YAmLikO";
+const VOZES: Record<string, [string, string]> = { seria: [BRIAN, "[dramatically]"], engracada: [BRIAN, "[playful]"], empolgada: [BRIAN, "[shouting]"], cearense: [LUCIANO, "[strong Northeastern Brazilian accent] [playful]"] };
+const PROVA = "Vem com a Quasar Play!";
+
+class Recusa extends Error { constructor(public codigo: number, public tipo: string, m: string) { super(m); } }
+const vale = <T>(r: { data: T; error: unknown }) => { if (r.error) { console.error(r.error); throw new Recusa(500, "servidor", "Não deu certo agora. Tente de novo."); } return r.data; };
+const resumo = async (t: string) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+// de quem é o pedido e qual fornecedor de voz essa conta pode usar. Trocar o fornecedor dos clientes é só aqui
+async function quem(req: Request) {
+  const t = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, ""), { data } = t ? await adm.auth.getUser(t) : { data: { user: null } };
+  if (!data.user) throw new Recusa(401, "sessao", "Entre de novo.");
+  const c = vale(await adm.from("clientes").select("papel,ativo").eq("id", data.user.id).maybeSingle());
+  if (!c?.ativo) throw new Recusa(403, "bloqueado", "Seu acesso está pausado.");
+  if (c.papel !== "dono") throw new Recusa(403, "sem_voz", "A narração com nomes ainda não está ligada nesta conta.");
+  return { id: data.user.id as string, fornecedor: "elevenlabs" };
+}
+
+// colchete é ordem para a voz e barra é pronúncia: a pessoa pode escrever pronúncia entre barras, mas não ordens
+const limpar = (t: unknown) => String(t ?? "").replace(/[\[\]<>{}]/g, " ").replace(/\s+/g, " ").trim();
+// na voz cearense, "Avia" sai com a força no lugar certo
+const paraVoz = (voz: string, t: string) => voz === "cearense" ? t.replace(/(?<![\p{L}])Avia(?![\p{L}])/gu, "/aˈviːɐ/") : t;
+
+// em que segundo começa cada letra do texto da pessoa. Compara com as letras que o ElevenLabs devolveu, pulando as ordens e a troca de pronúncia
+function casar(texto: string, a?: { characters: string[]; character_start_times_seconds: number[]; character_end_times_seconds: number[] }) {
+  if (!a?.characters?.length) return null;
+  const c = a.characters, junto = c.join("").toLowerCase(), pos: number[] = []; c.reduce((s, x, i) => { for (let k = 0; k < x.length; k++) pos.push(i); return s; }, 0);
+  const r: number[] = Array(texto.length).fill(-1); let j = junto.lastIndexOf("] "); j = j < 0 ? 0 : j + 2;
+  for (const m of texto.matchAll(/[^\s,.!?…]+/g)) { const p = m[0].toLowerCase(), k = junto.indexOf(p, j); if (k < 0 || k > j + 60) continue; r[m.index!] = a.character_start_times_seconds[pos[k]]; j = k + p.length; }
+  return { inicios: r.map((v) => v < 0 ? null : Math.round(v * 1000) / 1000), fim: a.character_end_times_seconds[c.length - 1] };
+}
+
+async function elevenlabs(voz: string, texto: string) {
+  const chave = Deno.env.get("ELEVENLABS_API_KEY")?.trim(); if (!chave) throw new Recusa(503, "sem_chave", "Falta guardar a chave do ElevenLabs.");
+  const [id, ordem] = VOZES[voz], corpo = JSON.stringify({ text: `${ordem} ${paraVoz(voz, texto)}`, model_id: "eleven_v4", language_code: "pt" });
+  const pedir = (fim: string) => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${id}${fim}?output_format=mp3_44100_128`, { method: "POST", headers: { "xi-api-key": chave, "Content-Type": "application/json" }, body: corpo, signal: AbortSignal.timeout(80000) });
+  let r = await pedir("/with-timestamps"), comTempos = true, aviso = "";
+  if ([400, 404, 422].includes(r.status)) { aviso = (await r.text()).slice(0, 300); console.warn("sem tempos", r.status, aviso); r = await pedir(""); comTempos = false; }
+  if (!r.ok) { const d = await r.json().catch(() => ({})), s = String(d?.detail?.status ?? d?.detail?.code ?? ""), m = String(d?.detail?.message ?? "").slice(0, 300); console.error("elevenlabs", r.status, s, m);
+    if (s === "missing_permissions") throw new Recusa(503, "sem_permissao", "A chave do ElevenLabs não tem permissão de texto para fala.");
+    if (s === "quota_exceeded") throw new Recusa(402, "sem_creditos", "Os créditos do ElevenLabs acabaram, ou a chave chegou ao limite dela.");
+    if (r.status === 401) throw new Recusa(503, "chave_errada", "O ElevenLabs não aceitou a chave.");
+    if (r.status === 429) throw new Recusa(503, "ocupado", "O ElevenLabs está ocupado. Espere um pouco e tente de novo.");
+    throw new Recusa(502, "voz_" + r.status, "A voz não saiu desta vez. Tente de novo."); }
+  const creditos = Number(r.headers.get("character-cost")) || null;
+  if (!comTempos) return { audio: new Uint8Array(await r.arrayBuffer()), creditos, tempos: null, aviso };
+  const j = await r.json(); return { audio: Uint8Array.from(atob(j.audio_base64), (c) => c.charCodeAt(0)), creditos, tempos: casar(texto, j.alignment), aviso };
+}
+
+async function gerar(cliente: string | null, voz: string, texto: string) {
+  if (!Object.hasOwn(VOZES, voz)) throw new Recusa(400, "voz", "Escolha uma das vozes.");
+  if (texto.length < 8) throw new Recusa(400, "curto", "Escreva a fala."); if (texto.length > LETRAS) throw new Recusa(400, "longo", `A fala passou de ${LETRAS} letras.`);
+  const chave = await resumo([VERSAO, voz, texto].join("|")), v = vale(await adm.rpc("reservar_narracao", { p_chave: chave, p_cliente: cliente, p_voz: voz, p_texto: texto, p_teto: TETO_DIA }));
+  if (v.estado === "teto") throw new Recusa(429, "teto", `Hoje já foram ${v.feitas} narrações, o limite do dia. Amanhã volta.`);
+  if (v.estado === "fazendo") throw new Recusa(409, "fazendo", "Essa fala já está sendo gravada. Espere uns segundos.");
+  if (v.estado === "pronta") { const b = vale(await adm.storage.from(PASTA).download(v.arquivo)); return { audio: new Uint8Array(await b!.arrayBuffer()), tempos: v.tempos, creditos: 0, guardada: true }; }
+  try { const r = await elevenlabs(voz, texto), arquivo = `${chave}.mp3`; await adm.from("narracoes").update({ creditos: r.creditos ?? 0 }).eq("chave", chave); // já custou: conta no teto mesmo que guardar falhe
+    vale(await adm.storage.from(PASTA).upload(arquivo, r.audio, { contentType: "audio/mpeg", upsert: true }));
+    vale(await adm.from("narracoes").update({ estado: "pronta", arquivo, tempos: r.tempos, creditos: r.creditos, erro: r.aviso || null, pronta_em: new Date().toISOString() }).eq("chave", chave)); return { ...r, guardada: false }; }
+  catch (e) { await adm.from("narracoes").update({ estado: "falhou", erro: e instanceof Recusa ? e.tipo : String(e).slice(0, 200) }).eq("chave", chave); throw e; }
+}
+const b64 = (b: Uint8Array) => { let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
+
+Deno.serve(async (req) => {
+  const o = req.headers.get("origin") ?? "", h = { "Access-Control-Allow-Origin": SITES.includes(o) ? o : SITES[0], "Access-Control-Allow-Headers": "authorization, apikey, content-type", "Access-Control-Allow-Methods": "POST", "Vary": "Origin", "Content-Type": "application/json", "Cache-Control": "no-store" };
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
+  try {
+    // prova da chave: uma frase fixa, que depois de gravada nunca mais é gerada. Não devolve o som, só se funcionou
+    if (req.method === "GET") { const r = await gerar(null, "cearense", PROVA); return new Response(JSON.stringify({ ok: true, guardada: r.guardada, creditos: r.creditos, bytes: r.audio.length, tempos: r.tempos }), { headers: h }); }
+    if (req.method !== "POST") throw new Recusa(405, "pedido", "Pedido inválido.");
+    const eu = await quem(req), p = await req.json().catch(() => ({})), r = await gerar(eu.id, String(p.voz), limpar(p.texto));
+    return new Response(JSON.stringify({ audio: b64(r.audio), tempos: r.tempos, creditos: r.creditos, guardada: r.guardada }), { headers: h });
+  } catch (e) {
+    if (!(e instanceof Recusa)) console.error(e);
+    return new Response(JSON.stringify(e instanceof Recusa ? { erro: e.message, tipo: e.tipo } : { erro: "Não deu certo agora. Tente de novo.", tipo: "servidor" }), { status: e instanceof Recusa ? e.codigo : 500, headers: h });
+  }
+});

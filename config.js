@@ -31,3 +31,6 @@ const TACAS=Object.fromEntries(Object.entries({'bra.1':['q0dwum1798257643','lywv
 
 // Som e narração do vídeo: as trilhas ficam numa pasta fechada do Supabase, que só entrega a quem entrou com um login ativo. Nenhum som fica no site nem no repositório
 self.VOZ='https://hwstdgykminhggfrkwhn.supabase.co/storage/v1/object/authenticated/voz/v1-4f498661ec03cadaf419c7a7/';
+
+// Narração feita na hora: a função que guarda a chave do ElevenLabs. Hoje só o login do dono gera (servidor-voz/index.ts)
+self.NARRAR='https://hwstdgykminhggfrkwhn.supabase.co/functions/v1/narrar';
