@@ -39,10 +39,10 @@ async function alvo(eu: Eu, id: unknown) {
 const PLANOS = ["imagem", "video", "narracao"], meses = (m: unknown) => m === null ? null : [0, 1, 3, 6, 12].includes(m as number) ? m as number : (() => { throw new Recusa(400, "Escolha o período."); })();
 
 async function criar(eu: Eu, p: Record<string, unknown>) {
-  const dono = eu.papel === "dono", n = String(p.nome ?? "").trim().slice(0, 80), e = String(p.email ?? "").trim().toLowerCase(), f = String(p.fone ?? "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""), plano = String(p.plano ?? "teste"), rev = dono && p.revendedor === true, m = plano === "teste" ? 0 : meses(p.meses ?? 1);
+  const dono = eu.papel === "dono", n = String(p.nome ?? "").trim().slice(0, 80), e = String(p.email ?? "").trim().toLowerCase(), f = String(p.fone ?? "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, ""), antigo = dono && p.plano === undefined && p.fone === undefined, plano = antigo ? "narracao" : String(p.plano ?? "teste"), rev = dono && p.revendedor === true, m = plano === "teste" ? 0 : antigo ? null : meses(p.meses === undefined ? 1 : p.meses); // o Painel antigo só manda nome e e-mail: tudo liberado, como sempre foi
   if (!n) throw new Recusa(400, "Digite o nome.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) || e.length > 254) throw new Recusa(400, "E-mail incompleto. Confira o @ e o final.");
-  if (!/^[1-9]\d{9,10}$/.test(f)) throw new Recusa(400, "Telefone incompleto. Digite com o DDD.");
+  if (!antigo && !/^[1-9]\d{9,10}$/.test(f)) throw new Recusa(400, "Telefone incompleto. Digite com o DDD.");
   if (plano !== "teste" && !PLANOS.includes(plano)) throw new Recusa(400, "Escolha o plano.");
   if (vale(await adm.from("clientes").select("id").eq("email", e).maybeSingle())) throw new Recusa(409, "Esse e-mail já está cadastrado.");
   // o que daria errado depois é conferido antes de abrir a conta
@@ -51,7 +51,7 @@ async function criar(eu: Eu, p: Record<string, unknown>) {
   vale(await adm.rpc("liberar_email", { e }));
   const { data, error } = await adm.auth.admin.createUser({ email: e, email_confirm: true });
   if (error || !data.user) { console.error(error); throw new Recusa(500, "Não consegui cadastrar agora. Tente de novo."); }
-  const id = data.user.id, r = await adm.from("clientes").insert({ id, nome: n, email: e, fone: f, revendedor: rev, de: dono ? null : eu.id, plano: "imagem", vence_em: new Date().toISOString() }); // nasce vencida: só o plano ou o teste, logo abaixo, abre
+  const id = data.user.id, r = await adm.from("clientes").insert({ id, nome: n, email: e, fone: f || null, revendedor: rev, de: dono ? null : eu.id, plano: "imagem", vence_em: new Date().toISOString() }); // nasce vencida: só o plano ou o teste, logo abaixo, abre
   if (r.error) { console.error(r.error); await adm.auth.admin.deleteUser(id); throw new Recusa(500, "Não consegui cadastrar agora. Tente de novo."); }
   try { if (plano === "teste") vale(await adm.rpc("dar_teste", { quem: eu.id, alvo: id, mesmo: dono && p.mesmo === true })); else vale(await adm.rpc("dar_plano", { quem: eu.id, alvo: id, p: plano, m })); }
   catch (x) { await adm.from("clientes").delete().eq("id", id); await adm.auth.admin.deleteUser(id); throw x; }
@@ -86,6 +86,8 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
   },
   async plano(p, req) { const eu = await quem(req), c = await alvo(eu, p.id); if (!PLANOS.includes(String(p.plano))) throw new Recusa(400, "Escolha o plano."); return vale(await adm.rpc("dar_plano", { quem: eu.id, alvo: c.id, p: p.plano, m: meses(p.meses) })); },
   async teste(p, req) { const eu = await quem(req, true), c = await alvo(eu, p.id); return { vence_em: vale(await adm.rpc("dar_teste", { quem: eu.id, alvo: c.id, mesmo: true })) }; },
+  // devolve o vídeo grátis com narração a quem está em teste
+  async narrado(p, req) { const eu = await quem(req, true), c = await alvo(eu, p.id); vale(await adm.from("clientes").update({ teste_videos: 0, teste_som_ate: null }).eq("id", c.id)); return { ok: true }; },
   async revendedor(p, req) { const eu = await quem(req, true), c = await alvo(eu, p.id); if (c.de) throw new Recusa(409, "Este cliente é de um revendedor."); vale(await adm.from("clientes").update({ revendedor: p.valor === true }).eq("id", c.id)); return { revendedor: p.valor === true }; },
   async creditos(p, req) { const eu = await quem(req, true), c = await alvo(eu, p.id), q = Number(p.quantos); if (!Number.isInteger(q) || !q) throw new Recusa(400, "Digite quantos créditos."); return { creditos: vale(await adm.rpc("mexer_creditos", { quem: eu.id, alvo: c.id, q })) }; },
   async extrato(p, req) { const eu = await quem(req), id = p.id && p.id !== eu.id ? (await alvo(eu, p.id)).id : eu.id; return { extrato: vale(await adm.rpc("extrato_de", { alvo: id })) }; },

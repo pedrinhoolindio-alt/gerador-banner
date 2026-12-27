@@ -7,7 +7,7 @@ alter table public.clientes
   add column if not exists creditos integer not null default 0 check (creditos >= 0),
   add column if not exists fone text check (char_length(fone) <= 20),
   add column if not exists teste_videos integer not null default 0,
-  add column if not exists teste_pedidos integer not null default 0;
+  add column if not exists teste_som_ate timestamptz;
 create index if not exists clientes_de on public.clientes(de) where de is not null;
 
 -- o que Pedro pode querer mudar fica aqui, num lugar só: dias do teste, quantos vídeos com narração ele dá, preços, e quantos créditos cada plano gasta por mês
@@ -78,7 +78,7 @@ declare ate timestamptz := now() + make_interval(days => (private.regra('teste_d
   dono := exists (select 1 from public.clientes where id = quem and papel = 'dono' and ativo);
   perform pg_advisory_xact_lock(2613); select * into c from public.clientes where id = alvo and papel <> 'dono' for update; if not found or (quem is not null and not dono and c.de is distinct from quem) then raise exception 'nao_achei' using errcode = 'P0001'; end if;
   if not (dono and mesmo) and (public.ja_testou(c.email, c.fone) or exists (select 1 from public.extrato where cliente = alvo and tipo in ('uso', 'plano'))) then raise exception 'ja_testou' using errcode = 'P0001'; end if;
-  update public.clientes set plano = 'teste', vence_em = ate, teste_videos = 0, teste_pedidos = 0 where id = alvo;
+  update public.clientes set plano = 'teste', vence_em = ate, teste_videos = 0, teste_som_ate = null where id = alvo;
   insert into public.testes(email, fone, cliente) values (private.correio(c.email), private.fone(c.fone), alvo);
   insert into public.extrato(conta, tipo, cliente, plano, por) values (alvo, 'teste', alvo, 'teste', quem); return ate; end $$;
 
@@ -99,13 +99,16 @@ grant execute on function public.dar_plano(uuid,uuid,text,integer,text), public.
 revoke all on function private.regra(text), private.vale(public.clientes), private.fone(text), private.correio(text) from public, anon, authenticated;
 
 -- chamadas pela própria pessoa, com o passe dela. No teste, imagem e vídeo com o som da torcida são livres; com narração, só o que a regra teste_narrados dá.
--- teste_pedidos segura quem pedisse a narração muitas vezes sem nunca avisar que o vídeo ficou pronto
-create or replace function public.posso_som(narracao boolean) returns boolean language plpgsql security definer set search_path to '' as $$
-declare c public.clientes; begin select * into c from public.clientes where id = (select auth.uid()); if not found or not private.vale(c) then return false; end if;
-  if c.papel = 'dono' or c.plano = 'narracao' or (c.plano in ('video', 'teste') and not narracao) then return true; end if;
-  if c.plano = 'teste' then update public.clientes set teste_pedidos = teste_pedidos + 1 where id = c.id and teste_videos < (private.regra('teste_narrados'))::text::integer and teste_pedidos < 12; return found; end if; return false; end $$;
-create or replace function public.narrado_pronto() returns boolean language plpgsql security definer set search_path to '' as $$
-declare c public.clientes; begin select * into c from public.clientes where id = (select auth.uid()); if not found or not private.vale(c) then return false; end if;
-  if c.papel = 'dono' or c.plano = 'narracao' then return true; end if; if c.plano <> 'teste' then return false; end if;
-  update public.clientes set teste_videos = teste_videos + 1 where id = c.id and teste_videos < (private.regra('teste_narrados'))::text::integer; return found; end $$;
-revoke all on function public.posso_som(boolean), public.narrado_pronto() from public, anon; grant execute on function public.posso_som(boolean), public.narrado_pronto() to authenticated;
+-- o vídeo com narração do teste é gasto antes de o som sair daqui, e a pessoa tem 15 minutos para o vídeo ficar pronto, mesmo que a internet caia no meio
+create or replace function public.posso_som(narracao boolean) returns boolean language sql stable security definer set search_path to '' as $$
+  select coalesce((select private.vale(c) and (c.papel = 'dono' or c.plano = 'narracao' or (c.plano in ('video', 'teste') and not narracao) or (c.plano = 'teste' and c.teste_som_ate > now())) from public.clientes c where c.id = (select auth.uid())), false) $$;
+create or replace function public.usar_narrado() returns boolean language plpgsql security definer set search_path to '' as $$
+declare c public.clientes; begin select * into c from public.clientes where id = (select auth.uid()) for update; if not found or not private.vale(c) then return false; end if;
+  if c.papel = 'dono' or c.plano = 'narracao' then return true; end if; if c.plano <> 'teste' then return false; end if; if c.teste_som_ate > now() then return true; end if;
+  update public.clientes set teste_videos = teste_videos + 1, teste_som_ate = now() + interval '15 minutes' where id = c.id and teste_videos < (private.regra('teste_narrados'))::text::integer; return found; end $$;
+revoke all on function public.posso_som(boolean), public.usar_narrado() from public, anon; grant execute on function public.posso_som(boolean), public.usar_narrado() to authenticated;
+-- os sons do vídeo (balde fechado "voz"): cada plano ouve só o que tem
+do $$ begin if to_regclass('storage.objects') is not null then
+  drop policy if exists "som so para quem esta ativo" on storage.objects; drop policy if exists "som do plano" on storage.objects;
+  create policy "som do plano" on storage.objects for select to authenticated using (bucket_id = 'voz' and public.posso_som(name not like '%-torcida.aac'));
+end if; end $$;
