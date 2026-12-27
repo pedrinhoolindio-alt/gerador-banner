@@ -20,7 +20,7 @@ window.TrailerBanner=(()=>{
   const idYoutube=v=>{ const s=String(v||'').trim(), m=s.match(/^[A-Za-z0-9_-]{11}$/)||s.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=))([A-Za-z0-9_-]{11})/); return m?(m[1]||m[0]):''; };
   function posicionar(r){ if(!raiz||!atual) return; const visivel=document.body.dataset.tela==='detalhe'; raiz.classList.toggle('vista',visivel); if(!visivel)return; const x=r||((typeof lugarPeca==='function')?lugarPeca():null); if(!x)return; Object.assign(raiz.style,{left:x.x+'px',top:x.y+'px',width:x.w+'px',height:x.h+'px'}); }
   async function abrir(it,repetir=false){
-    montar(); atual=it; const v=++geracao; raiz.classList.add('vista'); posicionar();
+    montar(); if(atual===it&&!repetir&&raiz.classList.contains('vista')) return; atual=it; const v=++geracao; raiz.classList.add('vista'); posicionar();
     const f=it.f||{}; titulo.textContent=f.titulo||it.nome||'Filme'; sinopse.textContent=f.sinopse||it.sin||'Sinopse não disponível no catálogo.'; meta.textContent=[f.ano,f.genero,f.nota?'Nota '+f.nota:''].filter(Boolean).join(' • ');
     status.textContent=repetir?'Buscando o trailer novamente…':'Carregando trailer…'; botao.disabled=true;
     let yt=idYoutube(f.youtube);
