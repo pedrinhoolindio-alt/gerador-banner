@@ -48,39 +48,25 @@ function montarOpcoes(jaAberto){ const it=est.item, d=it.d, a=est.aba, o=$('opco
 
 // ---------- trailer de filme/série ----------
 function abaTrailer(it,{por,regua,linhaDe,chave,rs}){
-  const tr=it.trailer||{}, tem=!!tr.url, f=it.f||{}, durMax=tem?Math.max(4,Math.min(15,Math.floor(tr.duracao))):10, durAtual=Number(tr.dur)||(tem?Math.min(10,durMax):8);
+  const tr=it.trailer||{}, tem=!!tr.url, durAtual=tr.dur!=null?Number(tr.dur):(tem?0:8);
   const atualizar=mud=>{ it.trailer={...tr,...mud}; it.v++; Movimento.marcar(); if(est.modo!=='movimento') Movimento.escolher('movimento'); else{ Movimento.sair(); Movimento.preparar(); } montarOpcoes(); };
-  const ytUrl=f.youtube?`https://www.youtube.com/watch?v=${encodeURIComponent(f.youtube)}`:`https://www.youtube.com/results?search_query=${encodeURIComponent((f.titulo||it.nome||'')+(f.ano?' '+f.ano:'')+' trailer oficial dublado')}`;
   const inp=el('input',{type:'file',accept:'video/*,.mp4,.mov,.webm,.m4v','aria-label':'Escolher vídeo do trailer',style:{display:'none'}});
-  inp.onchange=async()=>{ const arq=inp.files[0]; inp.value=''; if(!arq) return; avisar('Lendo o trailer...',true); try{ const info=await VideoFilme.lerTrailer(arq); if(tr.url) URL.revokeObjectURL(tr.url); it._semTrailerAuto=false; const d0=Math.max(4,Math.min(10,Math.floor(info.duracao))); it.trailer={...info,auto:false,ini:0,dur:d0,modo:tr.modo||'cinema',anim:tr.anim||'suave',som:tr.som!==false}; it.v++; est.modo='movimento'; Movimento.marcar(); if(est.tela==='painel') voltarPara('detalhe'); else{ Movimento.sair(); Movimento.preparar(); } avisar(`Trailer carregado (${Math.round(info.duracao)}s). Montando vídeo...`); }catch(e){ avisar(e&&e.message||'Não consegui abrir esse vídeo. Tente um MP4.'); } };
+  inp.onchange=async()=>{ const arq=inp.files[0]; inp.value=''; if(!arq) return; avisar('Lendo o trailer...',true); try{ const info=await VideoFilme.lerTrailer(arq); if(tr.url) URL.revokeObjectURL(tr.url); it._semTrailerAuto=false; it.trailer={...info,auto:false,ini:0,dur:0,modo:tr.modo||'cinema',anim:tr.anim||'suave',som:tr.som!==false}; it.v++; est.modo='movimento'; Movimento.marcar(); if(est.tela==='painel') voltarPara('detalhe'); else{ Movimento.sair(); Movimento.preparar(); } avisar(`Trailer completo carregado (${Math.round(info.duracao)}s). Montando vídeo...`); }catch(e){ avisar(e&&e.message||'Não consegui abrir esse vídeo. Tente um MP4.'); } };
   por(inp);
-  por(el('button',{className:'ficha opcao',textContent:tem?`Trocar vídeo do trailer (${tr.nome.slice(0,18)})`:'+ Escolher vídeo do trailer (MP4)',onclick:()=>inp.click()}));
-  por(el('button',{className:'ficha opcao',textContent:f.youtube?'▶ Abrir trailer da lista (YouTube)':'▶ Buscar trailer no YouTube',onclick:()=>window.open(ytUrl,'_blank','noopener')}));
-  if(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia&&typeof MediaRecorder!=='undefined'){
-    por(el('button',{className:'ficha opcao',textContent:`● Capturar trailer da aba (${durAtual}s)`,onclick:async()=>{
-      try{
-        avisar('Escolha a aba do trailer com áudio marcado para gravar...',true);
-        const info=await VideoFilme.capturarAba(durAtual,s=>avisar(`Gravando trailer da aba... ${s}s`,true));
-        if(tr.url) URL.revokeObjectURL(tr.url);
-        it._semTrailerAuto=false;
-        it.trailer={...info,auto:false,ini:0,dur:Math.max(4,Math.min(durAtual,Math.floor(info.duracao)||durAtual)),modo:tr.modo||'cinema',anim:tr.anim||'suave',som:true};
-        it.v++; est.modo='movimento'; Movimento.marcar();
-        if(est.tela==='painel') voltarPara('detalhe'); else{ Movimento.sair(); Movimento.preparar(); }
-        avisar('Trailer capturado! Montando o banner em vídeo...');
-      }catch(e){ if(e&&e.name==='NotAllowedError') avisar('Captura cancelada.'); else avisar(e&&e.message||'Não consegui capturar a aba.'); }
-    }}));
-  }
+  por(el('button',{className:'ficha opcao',textContent:tem?(tr.auto?'Trocar trailer oficial por outro vídeo':`Trocar vídeo (${tr.nome.slice(0,18)})`):'+ Escolher vídeo do trailer (MP4)',onclick:()=>inp.click()}));
   if(tem) por(el('button',{className:'ficha opcao',textContent:'Tirar trailer (usar arte animada)',onclick:()=>{ if(tr.url) URL.revokeObjectURL(tr.url); it.trailer=null; it._semTrailerAuto=true; it.v++; Movimento.marcar(); if(est.modo==='movimento'){ Movimento.sair(); Movimento.preparar(); } montarOpcoes(); }}));
-  const durs=(tem?[6,8,10,12,15].filter(s=>s<=Math.max(6,Math.floor(tr.duracao))):[6,8,10,12,15]);
-  if(!durs.includes(durAtual)&&durAtual>=4) durs.unshift(durAtual);
-  linhaDe(...durs.map(s=>chave(s+'s',()=>durAtual===s,()=>atualizar({dur:s,ini:tem?Math.min(tr.ini||0,Math.max(0,tr.duracao-s)):0}))));
+  if(tem){
+    linhaDe(chave('Completo',()=>durAtual===0,()=>atualizar({dur:0,ini:0})),...[10,15,30].filter(s=>s<Math.floor(tr.duracao)).map(s=>chave(s+'s',()=>durAtual===s,()=>atualizar({dur:s,ini:Math.min(tr.ini||0,Math.max(0,tr.duracao-s))}))));
+  } else {
+    linhaDe(...[6,8,10].map(s=>chave(s+'s',()=>durAtual===s,()=>atualizar({dur:s}))));
+  }
   linhaDe(chave('Cinema suave',()=>(tr.anim||'suave')==='suave',()=>atualizar({anim:'suave'})),chave('Impacto',()=>tr.anim==='impacto',()=>atualizar({anim:'impacto'})),chave('Direto',()=>tr.anim==='continuo',()=>atualizar({anim:'continuo'})));
   if(tem){
     linhaDe(chave('Cinema (16:9)',()=>(tr.modo||'cinema')==='cinema',()=>atualizar({modo:'cinema'})),chave('Tela cheia',()=>tr.modo==='cheia',()=>atualizar({modo:'cheia'})),el('i',{className:'risco'}),chave('Com som',()=>tr.som!==false,()=>atualizar({som:true})),chave('Sem som',()=>tr.som===false,()=>atualizar({som:false})));
-    const maxIni=Math.max(0,Math.floor(tr.duracao-durAtual));
+    const maxIni=durAtual>0?Math.max(0,Math.floor(tr.duracao-durAtual)):0;
     if(maxIni>=1) regua('Começo do trailer',0,maxIni/100,Math.min(maxIni,tr.ini||0)/100,v=>atualizar({ini:Math.round(v*100)}),rs,x=>Math.round(x*100)+'s');
   } else {
-    por(el('p',{className:'sub opcao',textContent:'No PC: abra o trailer no YouTube e clique em "Capturar trailer da aba" (grava vídeo + som direto no banner). No celular: envie o MP4 em "Escolher vídeo do trailer".'}));
+    por(el('p',{className:'sub opcao',textContent:'Toque em Vídeo para puxar o trailer completo automaticamente da lista (ou escolha um MP4 acima).'}));
   }
 }
 
