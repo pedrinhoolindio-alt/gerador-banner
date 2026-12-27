@@ -6,8 +6,10 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
   const FUSO={timeZone:'America/Fortaleza'}, dia=q=>new Date(q).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit',...FUSO}), curto=q=>new Date(q).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',...FUSO}), plural=(n,a,b)=>`${n} ${n===1?a:b}`;
   const fone=f=>f?f.replace(/^(\d\d)(\d{4,5})(\d{4})$/,'($1) $2-$3'):'', faltam=q=>Math.ceil((new Date(q)-Date.now())/864e5), venceu=c=>!!c.vence_em&&new Date(c.vence_em)<=new Date();
   const iniciais=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(p=>p[0]).join('').toUpperCase();
-  let D=null, aba='clientes', aberto='', busca='', filtro='', R=null, V=null, mes='', primeira=true, dizLimite=''; const dono=()=>eu()?.papel==='dono', custo=(p,m)=>((D?.regras.creditos_por_mes||{})[p]??1)*m, recado=(t,bom)=>{ $('rClientes').textContent=t; $('rClientes').classList.toggle('bom',!!bom); };
+  let D=null, aba='clientes', aberto='', busca='', filtro='', R=null, V=null, mes='', primeira=true, dizLimite=''; const dono=()=>eu()?.papel==='dono', sub=()=>dono()||D?.regras.sub_revenda===true, custo=(p,m)=>((D?.regras.creditos_por_mes||{})[p]??1)*m, recado=(t,bom)=>{ $('rClientes').textContent=t; $('rClientes').classList.toggle('bom',!!bom); };
   async function fazer(botao,f){ if(botao&&botao.disabled) return; if(botao) botao.disabled=true; recado(''); try{ await f(); }catch(e){ if(e.tipo==='sessao'){ location.reload(); return; } recado(dizer(e)); return e; } finally{ if(botao) botao.disabled=false; } }
+
+  // sub(): o revendedor só vê as opções de sub-revenda quando o servidor avisa que sabe fazer (regra sub_revenda)
 
   // ---------- escolhas em fichas ----------
   const fichas=(rotulo,ops,atual,muda)=>{ const g=el('div',{className:'fichas',role:'radiogroup','aria-label':rotulo}), nome='f'+Math.random().toString(36).slice(2); for(const [v,t,s] of ops) g.append(el('label',{},el('input',{type:'radio',name:nome,checked:v===atual,onchange:()=>muda(v)}),el('span',{},el('b',{textContent:t}),s&&el('small',{textContent:s})))); return g; };
@@ -19,14 +21,14 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
   // ---------- cadastro ----------
   const novo={plano:'teste',meses:1}, cad=$('cadastrar'); let insistir=false;
   const abrirCad=v=>{ cad.hidden=!v; $('abrirCadastro').setAttribute('aria-expanded',v); if(v){ $('novoLink').hidden=true; $('cNome').focus(); $('clientes').scrollTo({top:0,behavior:'smooth'}); } };
-  function montarCadastro(){ $('cPlano').replaceChildren(escolherPlano(novo,{novo:true,mudou:t=>{ $('bCadastrar').disabled=t; }})); $('cRevenda').hidden=false; $('cCreditosCampo').hidden=!$('cEhRevenda').checked; $('cRevenda').querySelector('.marca').lastChild.textContent=dono()?'Cadastrar como revendedor':'Cadastrar como sub-revendedor'; $('cCreditosCampo').querySelector('label').textContent=dono()?'Créditos iniciais':'Transferir créditos iniciais (do seu saldo)'; }
+  function montarCadastro(){ $('cPlano').replaceChildren(escolherPlano(novo,{novo:true,mudou:t=>{ $('bCadastrar').disabled=t; }})); $('cRevenda').hidden=!sub(); $('cCreditosCampo').hidden=!$('cEhRevenda').checked; $('cRevenda').querySelector('.marca').lastChild.textContent=dono()?'Cadastrar como revendedor':'Cadastrar como sub-revendedor'; $('cCreditosCampo').querySelector('label').textContent=dono()?'Créditos iniciais':'Transferir créditos iniciais (do seu saldo)'; }
   $('cEhRevenda').addEventListener('change',()=>{ $('cCreditosCampo').hidden=!$('cEhRevenda').checked; });
   $('abrirCadastro').addEventListener('click',()=>abrirCad(cad.hidden));
   $('cancelarCadastro').addEventListener('click',()=>abrirCad(false));
   $('fecharLink').addEventListener('click',()=>{ $('novoLink').hidden=true; });
   ['cFone','cEmail'].forEach(i=>$(i).addEventListener('input',()=>{ insistir=false; $('bCadastrar').firstElementChild.textContent='Cadastrar e gerar o link'; }));
   cad.addEventListener('submit',e=>{ e.preventDefault(); const n=$('cNome').value.trim(), m=$('cEmail').value.trim(), f=$('cFone').value.replace(/\D/g,'').replace(/^55(?=\d{10,11}$)/,''), foca=(i,t)=>{ recado(t); $(i).focus(); }; if(!n) return foca('cNome','Digite o nome.'); if(!/^[1-9]\d{9,10}$/.test(f)) return foca('cFone','Telefone incompleto. Digite com o DDD.'); if(!/^\S+@\S+\.\S{2,}$/.test(m)) return foca('cEmail','E-mail incompleto. Confira o @ e o final.');
-    const rev=$('cEhRevenda').checked; fazer($('bCadastrar'),async()=>{ try{ const {codigo}=await A.clientes('criar',{nome:n,email:m,fone:f,plano:novo.plano,meses:novo.plano==='teste'?0:novo.meses,revendedor:rev,creditos:rev?Math.max(0,Math.floor(+$('cCreditos').value||0)):0,mesmo:insistir}); cad.reset(); insistir=false; novo.plano='teste'; novo.meses=1; abrirCad(false); aba=rev?'revendedores':'clientes'; await listar(); darLink(n,codigo); $('bCadastrar').firstElementChild.textContent='Cadastrar e gerar o link'; }
+    const rev=sub()&&$('cEhRevenda').checked; fazer($('bCadastrar'),async()=>{ try{ const {codigo}=await A.clientes('criar',{nome:n,email:m,fone:f,plano:novo.plano,meses:novo.plano==='teste'?0:novo.meses,revendedor:rev,creditos:rev?Math.max(0,Math.floor(+$('cCreditos').value||0)):0,mesmo:insistir}); cad.reset(); insistir=false; novo.plano='teste'; novo.meses=1; abrirCad(false); aba=rev?'revendedores':'clientes'; await listar(); darLink(n,codigo); $('bCadastrar').firstElementChild.textContent='Cadastrar e gerar o link'; }
       catch(x){ if(x.motivo==='ja_testou'&&dono()){ insistir=true; $('bCadastrar').firstElementChild.textContent='Dar outro teste mesmo assim'; } throw x; } }); });
   function darLink(nome,codigo){ const u=new URL(location.pathname,location.origin).href+'#convite='+codigo; $('linkConvite').value=u; $('tLink').textContent=`Link de acesso pronto para ${nome}`; $('copiarLink').firstElementChild.textContent='Copiar'; $('zapLink').href='https://wa.me/?text='+encodeURIComponent(`Seu acesso ao Quasar Studio está pronto. Abra este link para criar a sua senha. Ele vale por 7 dias e só uma vez:\n${u}`); $('novoLink').hidden=false; $('novoLink').scrollIntoView({block:'nearest',behavior:'smooth'}); }
   $('copiarLink').addEventListener('click',async()=>{ try{ await navigator.clipboard.writeText($('linkConvite').value); $('copiarLink').firstElementChild.textContent='Copiado!'; }catch{ $('linkConvite').select(); } });
@@ -50,7 +52,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
             el('span',{className:'c-meta',textContent:[c.email,fone(c.fone)].filter(Boolean).join(' · ')}),
             info&&el('span',{className:'c-meta mais',textContent:info}))),
         el('div',{className:'acoes'},
-          c.revendedor&&exp(b('Créditos',abre('c')),'c'),
+          c.revendedor&&sub()&&exp(b('Créditos',abre('c')),'c'),
           exp(b('Plano',abre('p')),'p'),
           c.ativo&&b('Link',x=>fazer(x,async()=>{ const {codigo}=await A.clientes('link',{id:c.id}); await listar(); darLink(c.nome,codigo); })),
           zap,
@@ -60,7 +62,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
   function abaPlano(c){ const v={plano:c.plano==='teste'?'imagem':c.plano,meses:1}, salvar=el('button',{type:'button',className:'cheio'},el('span',{className:'agora',textContent:'Salvar plano'})), d=el('div',{className:'gaveta'},escolherPlano(v,{mudou:t=>{ salvar.disabled=t; salvar.firstChild.textContent=v.plano==='teste'?'Dar outro teste':'Salvar plano'; }}));
     salvar.addEventListener('click',()=>fazer(salvar,async()=>{ if(v.plano==='teste') await A.clientes('teste',{id:c.id}); else await A.clientes('plano',{id:c.id,plano:v.plano,meses:v.meses}); aberto=''; await listar(); recado(`Pronto. ${c.nome} está no plano ${PLANOS[v.plano]}.`,true); }));
     const extras=[];
-    { const cx=el('input',{type:'checkbox',checked:c.revendedor}); cx.addEventListener('change',()=>fazer(cx,async()=>{ await A.clientes('revendedor',{id:c.id,valor:cx.checked}); aba=cx.checked?'revendedores':'clientes'; await listar(); recado(cx.checked?(dono()?`${c.nome} agora é revendedor. Ponha créditos para ele ativar clientes.`:`${c.nome} agora é sub-revendedor. Transfira créditos do seu saldo para ele ativar clientes.`):`${c.nome} deixou de ser revendedor.`,true); })); extras.push(el('label',{className:'marca'},cx,dono()?'Revendedor':'Sub-revendedor')); }
+    if(sub()){ const cx=el('input',{type:'checkbox',checked:c.revendedor}); cx.addEventListener('change',()=>fazer(cx,async()=>{ await A.clientes('revendedor',{id:c.id,valor:cx.checked}); aba=cx.checked?'revendedores':'clientes'; await listar(); recado(cx.checked?(dono()?`${c.nome} agora é revendedor. Ponha créditos para ele ativar clientes.`:`${c.nome} agora é sub-revendedor. Transfira créditos do seu saldo para ele ativar clientes.`):`${c.nome} deixou de ser revendedor.`,true); })); extras.push(el('label',{className:'marca'},cx,dono()?'Revendedor':'Sub-revendedor')); }
     if(dono()&&c.plano==='teste'&&c.teste_videos>0){ const n=el('button',{type:'button',className:'p-btn',textContent:'Liberar outro vídeo narrado'}); n.addEventListener('click',()=>fazer(n,async()=>{ await A.clientes('narrado',{id:c.id}); aberto=''; await listar(); recado(`${c.nome} pode fazer mais um vídeo com narração.`,true); })); extras.push(n); }
     d.append(el('div',{className:'gav-foot'},el('div',{className:'acoes'},...extras),salvar)); return d; }
 
@@ -130,7 +132,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
       kpis,
       el('div',{className:'p-grid'},vence,vendas,rev,voz,nps,...[limites()].filter(Boolean))); }
 
-  function pintar(){ if(!D) return; const t=D.clientes, rs=t.filter(c=>c.revendedor), cs=t.filter(c=>!c.revendedor), abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length]]:[['clientes','Clientes',cs.length],['revendedores','Sub-revendedores',rs.length],['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
+  function pintar(){ if(!D) return; const t=D.clientes, rs=sub()?t.filter(c=>c.revendedor):[], cs=sub()?t.filter(c=>!c.revendedor):t, abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length]]:[['clientes','Clientes',cs.length],...(sub()?[['revendedores','Sub-revendedores',rs.length]]:[]),['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
     $('tClientes').textContent=dono()?'Painel Administrativo':'Painel de Revenda';
     $('saldo').hidden=dono(); $('saldo').replaceChildren(el('b',{textContent:D.eu.creditos}),D.eu.creditos===1?' crédito':' créditos');
     $('abas').replaceChildren(...abas.map(([k,n,q])=>{ const b=el('button',{type:'button',role:'tab'},n,q!=null&&el('em',{textContent:q})); b.setAttribute('aria-selected',k===aba); b.addEventListener('click',()=>{ aba=k; filtro=''; aberto=''; recado(''); pintar(); }); return b; }));
