@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 7ea9334e8231e8e91b7a6f56292d003aac96e2e1
+          ref: 8e84f831a591f9d968b36331307b7e400b5e84c9
           path: site
           persist-credentials: false
       - name: Guardar a versão de antes
@@ -38,7 +38,26 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf site/.git
-          test -f site/index.html && test -f site/arte/sala.webp && test -f site/assets/index-BOiQ4JM0.js
+          test -f site/index.html && test -f site/arte/sala.webp && test -f site/assets/index-fq5IV8EM.js
           cd /tmp/w
           npx --yes wrangler@4.36.0 deploy --name "$NOME" --assets "$GITHUB_WORKSPACE/site" --compatibility-date 2026-11-19 > saida.txt 2>&1 || { grep -iE 'error|code:' saida.txt | sed -E 's/[0-9a-f]{32}/(oculto)/g; s/[^ ]+@[^ ]+/(oculto)/g'; exit 1; }
           grep -E 'Uploaded|Deployed|workers.dev|Version ID' saida.txt
+      - name: Ligar o quasaria.com.br
+        run: |
+          set -uo pipefail
+          A=https://api.cloudflare.com/client/v4
+          cf() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' "$@"; }
+          motivo() { jq -c '{ok: .success, erros: [.errors[]? | "\(.code) \(.message)"]}' "$1" | sed -E 's/[0-9a-f]{32}/(oculto)/g'; }
+          cf "$A/zones?name=quasaria.com.br" > /tmp/z.json; motivo /tmp/z.json
+          jq -r '.result[]? | "zona: \(.name) situacao \(.status) servidores \(.name_servers | join(" "))"' /tmp/z.json
+          Z=$(jq -r '.result[0].id // empty' /tmp/z.json)
+          [ -n "$Z" ] || { echo "A chave não enxerga a zona."; exit 0; }
+          cf "$A/zones/$Z/dns_records?per_page=100" > /tmp/r.json; motivo /tmp/r.json
+          jq -r '.result[]? | "registro: \(.type) \(.name)"' /tmp/r.json
+          cf "$A/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains" > /tmp/d.json; motivo /tmp/d.json
+          jq -r '.result[]? | "ligado: \(.hostname) -> \(.service)"' /tmp/d.json
+          # se já houver outro registro no mesmo nome, a Cloudflare recusa e nada é trocado
+          for H in quasaria.com.br www.quasaria.com.br; do
+            cf -X PUT "$A/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/domains" --data "{\"hostname\":\"$H\",\"service\":\"$NOME\",\"environment\":\"production\",\"zone_id\":\"$Z\"}" > /tmp/p.json
+            echo "ligar $H"; motivo /tmp/p.json
+          done
