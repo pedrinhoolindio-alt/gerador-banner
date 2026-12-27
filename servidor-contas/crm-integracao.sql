@@ -2,15 +2,13 @@
 -- Seguro para rodar em banco já existente (somente acrescenta / atualiza funções).
 -- Rode depois de planos.sql, painel.sql, limites.sql e sub-revenda.sql.
 
--- 1) Teste grátis de 3 dias (mantendo 1 token de vídeo narrado) + preços oficiais (P1 29,90 / P2 49,90 / P3 69,90) + crédito de revenda a R$ 10,00
+-- 1) Regras do teste e preços, só se ainda não existirem: o que Pedro já ajustou fica como está.
+-- O preço do crédito de revenda não tem valor de fábrica: enquanto a regra 'preco_credito_centavos' não existir, créditos não são vendidos.
 insert into public.regras (chave, valor) values
   ('teste_dias', '3'),
   ('teste_narrados', '1'),
-  ('precos', '{"imagem":{"1":29.90,"3":81.00,"6":153.00,"12":288.00},"video":{"1":49.90,"3":134.70,"6":254.40,"12":479.00},"narracao":{"1":69.90,"3":188.70,"6":356.40,"12":671.00}}'),
-  ('preco_credito_centavos', '1000'),
-  ('pacotes_creditos', '[{"creditos":5,"centavos":5000},{"creditos":10,"centavos":10000},{"creditos":20,"centavos":20000},{"creditos":50,"centavos":50000}]')
-on conflict (chave) do update
-  set valor = excluded.valor;
+  ('precos', '{"imagem":{"1":29.90,"3":81.00,"6":153.00,"12":288.00},"video":{"1":49.90,"3":134.70,"6":254.40,"12":479.00},"narracao":{"1":69.90,"3":188.70,"6":356.40,"12":671.00}}')
+on conflict (chave) do nothing;
 
 -- 2) Validação de e-mail por código OTP de 6 dígitos antes de liberar o teste grátis pelo CRM
 create table if not exists public.verificacoes_email (

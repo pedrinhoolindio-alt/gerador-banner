@@ -195,7 +195,7 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
       teste_dias: Number(regras.teste_dias ?? 3),
       teste_narrados: Number(regras.teste_narrados ?? 1),
       precos: regras.precos ?? {},
-      preco_credito_centavos: Number(regras.preco_credito_centavos ?? 1000),
+      preco_credito_centavos: Number(regras.preco_credito_centavos) || null, // null: Pedro ainda não definiu, créditos não são vendidos
       pacotes_creditos: regras.pacotes_creditos ?? [],
       creditos_por_mes: regras.creditos_por_mes ?? { imagem: 1, video: 1, narracao: 1 },
     };
@@ -283,37 +283,6 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
     if (!c.ativo) throw new Recusa(409, "Cliente está bloqueado.");
     const codigo_convite = await novoLink(c.id);
     return { id: c.id, codigo_convite, link_acesso: `${SITE_CONVITE}#convite=${codigo_convite}` };
-  },
-
-  async crm_ativar_plano(p, req) {
-    conferirCrm(req);
-    const c = await alvoDireto(p.id);
-    const plano = String(p.plano ?? "");
-    const m = meses(p.meses ?? 1);
-    if (!PLANOS.includes(plano) || !m || m < 1) throw new Recusa(400, "Plano ou período inválido.");
-    const ref = p.ref ? String(p.ref).slice(0, 120) : null;
-    const res = vale(await adm.rpc("dar_plano", { quem: null, alvo: c.id, p: plano, m, r: ref }));
-    const centavos = Number(p.centavos ?? 0);
-    if (ref && Number.isInteger(centavos) && centavos > 0 && !res?.repetido) {
-      const origem = c.plano === "teste" ? "venda" : c.plano === plano ? "renovacao" : "mudanca";
-      await adm.from("pagamentos").upsert({ id: ref, origem, cliente: c.id, plano, meses: m, centavos, pago_em: new Date().toISOString() }, { onConflict: "id", ignoreDuplicates: true });
-    }
-    return { id: c.id, ...res };
-  },
-
-  async crm_creditar_revendedor(p, req) {
-    conferirCrm(req);
-    const c = await alvoDireto(p.id);
-    const q = Number(p.creditos ?? p.quantos);
-    const ref = String(p.ref ?? "").trim().slice(0, 120);
-    if (!Number.isInteger(q) || q < 1 || q > 10000 || !ref) throw new Recusa(400, "Informe quantidade de créditos válida e referência única.");
-    if (!c.revendedor) vale(await adm.from("clientes").update({ revendedor: true }).eq("id", c.id));
-    const saldo = vale(await adm.rpc("mexer_creditos", { quem: null, alvo: c.id, q, r: ref }));
-    const centavos = Number(p.centavos ?? 0);
-    if (Number.isInteger(centavos) && centavos > 0) {
-      await adm.from("pagamentos").upsert({ id: ref, origem: "credito", cliente: c.id, creditos: q, centavos, pago_em: new Date().toISOString() }, { onConflict: "id", ignoreDuplicates: true });
-    }
-    return { id: c.id, revendedor: true, creditos: saldo };
   },
 
   async crm_avisos(_p, req) {
