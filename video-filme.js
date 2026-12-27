@@ -365,9 +365,21 @@ const VideoFilme = (() => {
       status && status('Buscando trailer oficial...');
       const h = passe ? { Authorization: 'Bearer ' + passe } : {};
       const r = await fetch(u, { headers: h });
-      if (!r.ok) { it._semTrailerAuto = true; return null; }
+      if (!r.ok) {
+        let detalhe = '';
+        try { const erro = await r.json(); detalhe = erro.detalhe || erro.erro || ''; } catch (e) {}
+        const msg = r.status === 502
+          ? 'O servidor não conseguiu baixar este trailer do YouTube. O YouTube está exigindo autenticação/verificação para este vídeo.'
+          : r.status === 403 ? 'O servidor de trailers recusou o acesso. Confira a configuração de acesso do serviço.'
+          : 'Não foi possível obter o trailer (HTTP ' + r.status + ').';
+        throw new Error(detalhe ? msg + ' ' + detalhe : msg);
+      }
       const ct = r.headers.get('content-type') || 'video/mp4';
-      if (!ct.startsWith('video/')) { it._semTrailerAuto = true; return null; }
+      if (!ct.startsWith('video/')) {
+        let detalhe = '';
+        try { const erro = await r.json(); detalhe = erro.detalhe || erro.erro || ''; } catch (e) {}
+        throw new Error('O serviço não entregou um arquivo de vídeo MP4.' + (detalhe ? ' ' + detalhe : ''));
+      }
       const blob = await r.blob();
       if (!blob || blob.size < 20000) { it._semTrailerAuto = true; return null; }
       const nome = decodeURIComponent(r.headers.get('x-trailer-titulo') || '') || (it.nome || 'trailer') + '.mp4';
@@ -380,7 +392,7 @@ const VideoFilme = (() => {
     } catch (e) {
       console.warn('trailer auto', e && e.message);
       it._semTrailerAuto = true;
-      return null;
+      throw e;
     }
   }
 
@@ -395,6 +407,9 @@ const VideoFilme = (() => {
     if (!(it.trailer && it.trailer.url) && !it._semTrailerAuto) {
       await buscarTrailerAuto(it, passe, status);
       if (parou()) return null;
+    }
+    if (!(it.trailer && it.trailer.url) && typeof Catalogo !== 'undefined' && Catalogo.ligado && Catalogo.ligado()) {
+      throw new Error('Trailer não baixado. O banner não será exportado sem o vídeo solicitado.');
     }
 
     aviso(0.05);
