@@ -3,8 +3,11 @@
 # --grito: gravação ou som com licença que explode junto com o VS; o vídeo ganha 2 s de quadro final e as trilhas saem com "g" no nome (ligue GRITO em config.js).
 # --luta LC (logo e categoria, 0 ou 1): os tempos das lutas, os mesmos de ringue() em chegada.js. --voz-em e --grito-em: em que segundo do vídeo cada um começa.
 # --voz: narração numa faixa separada; os outros sons abaixam enquanto ela fala. Com --fala '{"casa":..}' os cortes seguem a voz, como narrado() em chegada.js. Os tempos são os mesmos de tempos() em chegada.js.
+# --tempos: arquivo com os tempos de Chegada.porVoz (fala livre e longa), já em segundos do vídeo.
 import sys, os, json, subprocess, wave, numpy as np
 SR=48000; ABRE=.90; opcao=lambda n,k=1: sys.argv[sys.argv.index(n)+k] if n in sys.argv else None; GRITO=opcao('--grito'); VOZ=opcao('--voz'); FALA=json.loads(opcao('--fala') or 'null'); VOZ_EM=ABRE-FALA['casa'] if FALA else 0; LUTA=opcao('--luta'); VOZ_EM=float(opcao('--voz-em') or VOZ_EM); GRITO_EM=float(opcao('--grito-em') or 0); SEGURA=2.0 if GRITO else 0; DUR=ABRE+FALA['fim']-FALA['casa']-.02+3.34+1.6 if FALA else 6.0+ABRE+SEGURA; N=int(round(SR*DUR)); saida=sys.argv[1]; os.makedirs(saida,exist_ok=True); VOO=.26; CORTES=[.21,.23,.17]
+TEMPOS=json.load(open(opcao('--tempos'))) if opcao('--tempos') else None
+if TEMPOS: DUR=TEMPOS['total']; N=int(round(SR*DUR))
 def ringue(logo,cat):
     D=3.36; data=D+(1.66 if cat else .60); hora=data+.46; comp=hora+.62; assina=comp+1.12; corte=assina+1.26 if logo else comp+1.0
     T=dict((k,v+ABRE) for k,v in dict(iE=0,E=2.80,iD=1.02,D=D,taca=corte,corte=corte,vs=corte+.12,pE=corte+.24,pD=corte+.34,data=data,hora=hora,comp=comp,**({'assina':assina} if logo else {}),**({'titulo':D+.56} if cat else {})).items())
@@ -15,6 +18,7 @@ def narrado(f):
     T['cenas']=[(a+ABRE,s,l) for a,s,l in ((0,z('fora'),-1),(z('fora'),z('jogCasa')-.03-z('fora'),1),(z('jogCasa')-.03,.21,-1),(z('jogCasa')+.18,.21,-1),(z('jogCasa')+.39,.17,-1),(z('jogFora')-.03,.21,1),(z('jogFora')+.18,.22,1),(z('jogFora')+.40,.17,1),(z('jogFora')+.57,.17,1))]; return T
 def tempos(e,d,tc):
     if LUTA: return ringue(*map(int,LUTA))
+    if TEMPOS: return {**TEMPOS,'cenas':[tuple(c) for c in TEMPOS['cenas']]}
     if FALA: return narrado(FALA)
     s=sum(CORTES); E=s if e else .10; D=E+VOO+.26+(s if d else 0); corte=D+VOO+(.66 if tc else .34)
     return dict((k,v+ABRE) for k,v in dict(iE=0,E=E,iD=E+VOO+.26,D=D,taca=D+VOO+.14,corte=corte,vs=corte+.12,pE=corte+.24,pD=corte+.34,data=corte+.54,comp=corte+.60).items())
@@ -98,7 +102,7 @@ def trilha(e,d,tc):
     for k,(q,l) in enumerate(((T['pE'],-1),(T['pD'],1))): v=seco('placa',lambda:vush(.34,700,4200,.6,.5)); por(fx,v,q,.34,l*np.linspace(1,0,len(v))); som('peso2',lambda:pancada(.35),q+.21,.26,l*.3,.2)
     som('camera',corte_de_camera,T['data']+.05,.22,0,.3); som('camera',corte_de_camera,T['comp']+.10,.24,0,.3)
     if 'hora' in T:
-        for a in (T['cenas'][1][0],T['cenas'][5][0]): som('estalo',estalo,a,.62,0,.35); som('peso',lambda:pancada(.8),a,.50,0,.3)
+        for a in T.get('estalos') or (T['cenas'][1][0],T['cenas'][5][0]): som('estalo',estalo,a,.62,0,.35); som('peso',lambda:pancada(.8),a,.50,0,.3)
         for a,l in ((T['data'],-.3),(T['hora'],.3)): som('peso',lambda:pancada(.8),a+.12,.62,l,.3); som('camera',corte_de_camera,a+.10,.40,l,.3)
     if 'titulo' in T: som('pesao',lambda:pancada(1.2),T['titulo']+.12,.85,0,.4); som('brilhoA',lambda:0,T['titulo']+.14,.28,0,.6)
     if LUTA: som('peso',lambda:pancada(.8),T['comp']+.12,.70,0,.4)
