@@ -46,8 +46,10 @@ function limparCache() {
   } catch (e) {}
 }
 
-async function prepararTrailer(yt, dur) {
-  const chave = `${yt}_${dur}`;
+async function prepararTrailer(yt, q, dur) {
+  const qLimpo = String(q || '').replace(/[^\p{L}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 90);
+  const idCache = yt || ('q_' + Buffer.from(qLimpo.toLowerCase()).toString('base64url').slice(0, 32));
+  const chave = `${idCache}_${dur}`;
   const destino = path.join(CACHE_DIR, `${chave}.mp4`);
   if (fs.existsSync(destino) && fs.statSync(destino).size > 20000) {
     const now = new Date();
@@ -68,7 +70,7 @@ async function prepararTrailer(yt, dur) {
         '-o', bruto
       ];
       if (fs.existsSync(COOKIES_PATH)) ytArgs.push('--cookies', COOKIES_PATH);
-      ytArgs.push(`https://www.youtube.com/watch?v=${yt}`);
+      ytArgs.push(yt ? `https://www.youtube.com/watch?v=${yt}` : `ytsearch1:${qLimpo} trailer oficial dublado`);
       await rodar('yt-dlp', ytArgs, 90000);
 
       // Garante H.264 + AAC + faststart (e recorta se dur > 0)
@@ -115,15 +117,16 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   const yt = (url.searchParams.get('yt') || '').trim();
+  const q = (url.searchParams.get('q') || '').trim().slice(0, 100);
   const durRaw = parseInt(url.searchParams.get('dur') || '0', 10);
   const dur = isFinite(durRaw) && durRaw > 0 ? Math.min(180, durRaw) : 0; // 0 = trailer completo
-  if (!YT_ID.test(yt)) {
+  if (!YT_ID.test(yt) && q.length < 2) {
     res.writeHead(400, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ erro: 'yt_invalido' }));
+    res.end(JSON.stringify({ erro: 'yt_ou_q_obrigatorio' }));
     return;
   }
   try {
-    const arq = await prepararTrailer(yt, dur);
+    const arq = await prepararTrailer(YT_ID.test(yt) ? yt : '', q, dur);
     const stat = fs.statSync(arq);
     res.writeHead(200, {
       'Content-Type': 'video/mp4',
@@ -132,7 +135,7 @@ const server = http.createServer(async (req, res) => {
     });
     fs.createReadStream(arq).pipe(res);
   } catch (e) {
-    console.error('clip erro', yt, e && e.message);
+    console.error('clip erro', yt || q, e && e.message);
     res.writeHead(502, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ erro: 'falha_trailer', detalhe: String(e && e.message || '').slice(0, 200) }));
   }

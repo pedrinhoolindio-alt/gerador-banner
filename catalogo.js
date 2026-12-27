@@ -13,7 +13,7 @@ const Catalogo=(()=>{
   // quem entrou com um login ativo manda o passe, e o servidor decide se as capas vêm. O que já veio fica guardado no aparelho, para a busca não baixar tudo de novo
   const A=window.QuasarAcesso, CAIXA='quasar-filmes'; let liberado=null;
   const ehLiberado=()=>liberado||(liberado=(async()=>{ if(!A||!A.temSessao()) return false; for(let i=0;i<150&&!window.quasarCliente;i++) await dorme(100); return !!window.quasarCliente&&window.quasarCliente.ativo!==false; })());
-  const HORA=36e5, idade=rota=>rota.startsWith('titulo')?72*HORA:rota==='categorias'?12*HORA:24*HORA, ficha=(d,rota)=>new URL(`guardado-filmes/${d?'d':'p'}6/${rota}`,location.href).href;
+  const HORA=36e5, idade=rota=>rota.startsWith('titulo')?72*HORA:rota==='categorias'?12*HORA:24*HORA, ficha=(d,rota)=>new URL(`guardado-filmes/${d?'d':'p'}7/${rota}`,location.href).href;
   async function doAparelho(k,vale){ try{ const r=await (await caches.open(CAIXA)).match(k); const i=r?Date.now()-r.headers.get('x-quando'):1/0; return i<vale?Object.assign(await r.json(),{idade:i}):null; }catch(e){ return null; } }
   const noAparelho=async(k,j)=>{ try{ await (await caches.open(CAIXA)).put(k,new Response(JSON.stringify(j),{headers:{'x-quando':String(Date.now())}})); }catch(e){} };
   // no máximo três categorias por vez, para não cansar o servidor da lista. Abrir um título não espera a vez
@@ -21,7 +21,7 @@ const Catalogo=(()=>{
   // lista de ontem aparece na hora, e a de hoje é buscada por trás, para a próxima abertura
   async function trazer(rota,fresco){ const d=await ehLiberado(), k=ficha(d,rota); let j=await doAparelho(k,fresco?72*HORA:idade(rota)); if(j&&fresco&&j.idade>3*HORA) setTimeout(()=>buscarNoServidor(rota,d,k).catch(()=>0),4000);
     if(!j) j=await buscarNoServidor(rota,d,k); if(j.capas) cat.capas=true; return j.itens; }
-  async function buscarNoServidor(rota,d,k){ let j; { let h={}; if(d) try{ h={Authorization:'Bearer '+await A.passe()}; }catch(e){} const lista=rota.startsWith('categoria/'); if(lista) await vaga(); try{ const ir=()=>fetch(base()+rota+'?v=6',{headers:h}); let r; try{ r=await ir(); }catch(e){ await dorme(900); try{ r=await ir(); }catch(e){ cat.por='sem resposta'; throw e; } } if(!r.ok){ try{ cat.por=(await r.json()).por||'erro '+r.status; }catch(e){ cat.por='erro '+r.status; } throw new Error(r.status); } j=await r.json(); }finally{ if(lista) soltar(); } if(!d||j.capas) noAparelho(k,j); } return j; }
+  async function buscarNoServidor(rota,d,k){ let j; { let h={}; if(d) try{ h={Authorization:'Bearer '+await A.passe()}; }catch(e){} const lista=rota.startsWith('categoria/'); if(lista) await vaga(); try{ const ir=()=>fetch(base()+rota+'?v=7',{headers:h}); let r; try{ r=await ir(); }catch(e){ await dorme(900); try{ r=await ir(); }catch(e){ cat.por='sem resposta'; throw e; } } if(!r.ok){ try{ cat.por=(await r.json()).por||'erro '+r.status; }catch(e){ cat.por='erro '+r.status; } throw new Error(r.status); } j=await r.json(); }finally{ if(lista) soltar(); } if(!d||j.capas) noAparelho(k,j); } return j; }
   function pegar(rota,fresco){ if(!vistos.has(rota)) vistos.set(rota,trazer(rota,fresco).catch(e=>{ vistos.delete(rota); throw e; })); return vistos.get(rota); }
   const virgula=n=>n?n.toFixed(1).replace('.',','):'', tempo=m=>m?(m>=60?`${m/60|0}h${String(m%60).padStart(2,'0')}`:`${m} min`):'';
   // o catálogo manda até 320 letras na lista e 900 ao abrir o título. Quando o texto vem cortado, ele termina na última frase completa, nunca no meio de uma palavra
@@ -50,6 +50,6 @@ const Catalogo=(()=>{
     await Promise.all([um(),um(),um()]); if(!valendo()) return; cat.andando=false; if(!cat.itens.length) cat.estado=falhas&&falhas===categorias.length?'erro':'vazio'; avisar(); }
   const texto=()=>({buscando:cat.busca&&cat.total?`Procurando “${cat.busca}” no catálogo: ${Math.round(cat.feitas/cat.total*100)}%`:'Buscando os títulos',erro:`Não consegui abrir o catálogo agora${cat.por?` (${cat.por})`:''}. Toque de novo em uma opção.`,vazio:cat.busca?`Nada encontrado para “${cat.busca}”.`:'Nada por aqui agora. Tente outra opção.'}[cat.estado]||(cat.busca?`Resultado para “${cat.busca}”. ${cat.andando?`Procurando mais: ${Math.round(cat.feitas/cat.total*100)}%.`:'Toque em um título e o banner sai pronto.'}`:'Toque em um título e o banner sai pronto.'));
   const esquecer=()=>caches.delete(CAIXA).catch(()=>0);
-  const trailerUrl=it=>{ if(!ligado()||!it||!it.f||!it.f.youtube) return ''; return base()+'trailer?yt='+encodeURIComponent(it.f.youtube); };
+  const trailerUrl=it=>{ if(!ligado()||!it||!it.f) return ''; const f=it.f, p=new URLSearchParams(); if(f.youtube) p.set('yt',f.youtube); const q=((f.titulo||it.nome||'')+(f.ano?' '+f.ano:'')).trim(); if(q) p.set('q',q); if(!p.has('yt')&&!p.has('q')) return ''; return base()+'trailer?'+p.toString(); };
   return {esquecer,ligado,cat,buscar,texto,trailerUrl,filtros:()=>['Novidades',...GENEROS.filter(g=>!categorias.length||categorias.some(c=>g[1].test(c.nome))).map(g=>g[0])]};
 })();
