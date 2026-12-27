@@ -35,6 +35,7 @@ main>section,#titulo,#acoes,#peca,#painel,#voltar{position:fixed;will-change:tra
 .ficha:hover{border-color:rgba(255,255,255,.4)}.ficha[aria-pressed=true],.ficha[aria-selected=true]{background:#f5f8fb;color:#0d131b;border-color:#f5f8fb}
 #janela{position:absolute;left:0;right:0;bottom:var(--bt);height:calc(var(--ch)*1.24);touch-action:pan-y}
 #trilho{position:absolute;left:0;bottom:0;height:100%;transition:transform var(--t) var(--curva);will-change:transform}
+.ponta{display:none}@media (hover:hover) and (pointer:fine){.ponta:not([hidden]){position:absolute;bottom:calc(var(--ch)/2 - 24px);width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:rgba(8,12,18,.86);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.4),0 8px 22px rgba(0,0,0,.5);z-index:3;transition:background .2s}.ponta:hover{background:#2b3644}#filaAntes{left:calc(var(--m)/2 - 18px)}#filaDepois{right:calc(var(--m)/2 - 18px)}}
 .capa{position:absolute;left:0;bottom:0;width:var(--cw);height:var(--ch);padding:0;transform-origin:0 100%;transition:transform var(--t) var(--curva),opacity .24s;will-change:transform;border-radius:5px;background:#1b232d}
 .capa img{width:100%;height:100%;object-fit:cover;display:block;border-radius:5px;opacity:0;transition:opacity .3s;box-shadow:0 10px 26px rgba(0,0,0,.45);pointer-events:none}.capa img.ok{opacity:1}
 .capa::after{content:"";position:absolute;inset:0;border-radius:5px;box-shadow:inset 0 0 0 2px #fff;opacity:0;transition:opacity .2s}.capa[aria-selected=true]::after{opacity:1}
