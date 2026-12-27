@@ -91,12 +91,15 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
   async revendedor(p, req) { const eu = await quem(req, true), c = await alvo(eu, p.id); if (c.de) throw new Recusa(409, "Este cliente é de um revendedor."); vale(await adm.from("clientes").update({ revendedor: p.valor === true }).eq("id", c.id)); return { revendedor: p.valor === true }; },
   async creditos(p, req) { const eu = await quem(req, true), c = await alvo(eu, p.id), q = Number(p.quantos); if (!Number.isInteger(q) || !q) throw new Recusa(400, "Digite quantos créditos."); return { creditos: vale(await adm.rpc("mexer_creditos", { quem: eu.id, alvo: c.id, q })) }; },
   async extrato(p, req) { const eu = await quem(req), id = p.id && p.id !== eu.id ? (await alvo(eu, p.id)).id : eu.id; return { extrato: vale(await adm.rpc("extrato_de", { alvo: id })) }; },
-  // quanto resta no ElevenLabs: só Pedro vê. A chave fica nos segredos do Supabase e só lê a conta
+  // os números do mês, só para Pedro. mes: "2026-12"
+  async resumo(p, req) { const eu = await quem(req, true), m = /^20\d\d-(0[1-9]|1[0-2])$/.test(String(p.mes ?? "")) ? `${p.mes}-01` : null; return vale(await adm.rpc("resumo_do_dono", { quem: eu.id, mes: m })); },
+  // quanto resta no ElevenLabs: só Pedro vê. A chave fica nos segredos do Supabase; para ler a conta ela precisa da permissão de usuário, só leitura
   async vozes(_p, req) {
-    await quem(req, true); const k = Deno.env.get("ELEVENLABS_CHAVE"); if (!k) return { falta: true };
-    const r = await fetch("https://api.elevenlabs.io/v1/user/subscription", { headers: { "xi-api-key": k }, signal: AbortSignal.timeout(10000) }).catch(() => null);
-    if (!r?.ok) { console.error("elevenlabs", r?.status); throw new Recusa(502, r?.status === 401 ? "A chave do ElevenLabs não foi aceita." : "O ElevenLabs não respondeu agora."); }
-    const s = await r.json(); return { usado: s.character_count, total: s.character_limit, renova: s.next_character_count_reset_unix ? new Date(s.next_character_count_reset_unix * 1000).toISOString() : null };
+    await quem(req, true); const k = Deno.env.get("ELEVENLABS_API_KEY")?.trim(); if (!k) return { falta: "chave" };
+    const r = await fetch("https://api.elevenlabs.io/v1/user/subscription", { headers: { "xi-api-key": k }, signal: AbortSignal.timeout(10000) }).catch(() => null), s = await r?.json().catch(() => null);
+    if (r?.status === 401 && s?.detail?.status === "missing_permissions") return { falta: "permissao" };
+    if (!r?.ok || !(s?.character_limit > 0)) { console.error("elevenlabs", r?.status, s?.detail?.status); throw new Recusa(502, r?.status === 401 ? "A chave do ElevenLabs não foi aceita." : "O ElevenLabs não respondeu agora."); }
+    return { usado: s.character_count, total: s.character_limit, renova: s.next_character_count_reset_unix ? new Date(s.next_character_count_reset_unix * 1000).toISOString() : null };
   },
 };
 
