@@ -391,7 +391,8 @@ const VideoFilme = (() => {
       return it.trailer;
     } catch (e) {
       console.warn('trailer auto', e && e.message);
-      it._semTrailerAuto = true;
+      // Falha temporária do servidor/YouTube não deve bloquear novas tentativas.
+      it._semTrailerAuto = false;
       throw e;
     }
   }
