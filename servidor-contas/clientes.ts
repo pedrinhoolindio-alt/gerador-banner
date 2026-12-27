@@ -30,11 +30,29 @@ const normEmail = (v: unknown) => {
 
 class Recusa extends Error { codigo: number; motivo?: string; constructor(codigo: number, m: string, motivo?: string) { super(m); this.codigo = codigo; this.motivo = motivo; } }
 // recusas que o próprio banco dá
-const DO_BANCO: Record<string, [number, string]> = { sem_credito: [402, "Créditos insuficientes."], ja_testou: [409, "Este e-mail ou telefone já teve um teste grátis."], nao_achei: [404, "Cadastro não encontrado."], proibido: [403, "Você não pode fazer isso."], pedido: [400, "Pedido inválido."], um_nivel: [409, "Quem é cliente de um sub-revendedor não pode ser revendedor."], tem_credito: [409, "Recolha os créditos dele antes de tirar a revenda."], tem_clientes: [409, "Ele ainda tem clientes. Bloqueie o cadastro em vez de tirar a revenda."] };
+const DO_BANCO: Record<string, [number, string]> = {
+  sem_credito: [402, "Créditos insuficientes para este plano."],
+  ja_testou: [409, "Este e-mail ou telefone já teve um teste grátis."],
+  nao_achei: [404, "Cadastro não encontrado."],
+  proibido: [403, "Você não pode fazer isso."],
+  pedido: [400, "Pedido inválido."],
+  so_dono_revenda: [403, "Somente a Quasar IA pode cadastrar revendedores."],
+  nao_revendedor: [403, "Cadastro de revenda inválido. Somente revendedores cadastrados pela Quasar IA podem operar."],
+  mensalidade_vencida: [402, "Sua mensalidade está vencida. Renove sua assinatura para voltar a comprar créditos e ativar clientes."],
+  sem_aceite_politica: [409, "Aceite a Política de Uso de Revendedores no WhatsApp antes de ativar clientes ou comprar créditos."],
+  auto_uso: [403, "Proibido usar crédito de revenda na própria conta, no mesmo telefone/e-mail ou em outro revendedor."],
+  duplicado: [409, "Este e-mail ou telefone já possui outro cadastro ativo neste período."],
+  plano_nao_liberado: [403, "Este plano ainda não está liberado para a sua revenda."],
+  credito_vencido: [402, "Seus créditos venceram e não podem mais ser utilizados."],
+  limite_mensal: [429, "Limite mensal de créditos atingido."],
+  um_nivel: [409, "Somente a Quasar IA pode cadastrar revendedores."],
+  tem_credito: [409, "Recolha os créditos dele antes de tirar a revenda."],
+  tem_clientes: [409, "Ele ainda tem clientes. Bloqueie o cadastro em vez de tirar a revenda."],
+};
 // deno-lint-ignore no-explicit-any
 const vale = (r: { data: any; error: any }) => { if (r.error) { const m = DO_BANCO[r.error.message]; if (m) throw new Recusa(m[0], m[1], r.error.message); console.error(r.error); throw new Recusa(500, RUIM); } return r.data; };
 // deno-lint-ignore no-explicit-any
-type Eu = { id: string; papel: string; revendedor: boolean; creditos?: number; [k: string]: any };
+type Eu = { id: string; papel: string; revendedor: boolean; de?: string | null; creditos?: number; [k: string]: any };
 
 async function novoLink(cliente: string) {
   vale(await adm.from("convites").delete().eq("cliente", cliente).is("usado_em", null)); // o link anterior deixa de valer
@@ -51,16 +69,17 @@ function conferirCrm(req: Request) {
   if (!igualConstante(segredo, recebido)) throw new Recusa(401, "Chave do CRM inválida.");
 }
 
-// quem está pedindo no painel: o dono ou um revendedor com a conta em dia
+// quem está pedindo no painel: o dono ou um revendedor cadastrado pelo dono (de IS NULL)
 async function quem(req: Request, soDono = false): Promise<Eu> {
   const t = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
   const { data } = t ? await adm.auth.getUser(t) : { data: { user: null } };
   if (!data.user) throw new Recusa(401, "Entre de novo.");
-  const c = vale(await adm.from("clientes").select("id,papel,ativo,revendedor,vence_em,creditos").eq("id", data.user.id).maybeSingle());
-  // o mesmo que pode_revender no banco: com saldo, o revendedor cuida dos clientes mesmo com o próprio plano vencido
+  const c = vale(await adm.from("clientes").select("id,papel,ativo,revendedor,de,plano,vence_em,creditos").eq("id", data.user.id).maybeSingle());
+  if (!c?.ativo || (c.papel !== "dono" && (soDono || !c.revendedor || c.de !== null))) {
+    throw new Recusa(403, soDono ? "Só o dono pode fazer isso." : "Você não pode fazer isso.");
+  }
   const vencido = !!c?.vence_em && new Date(c.vence_em) <= new Date();
-  if (!c?.ativo || (c.papel !== "dono" && (soDono || !c.revendedor))) throw new Recusa(403, soDono ? "Só o dono pode fazer isso." : "Você não pode fazer isso.");
-  if (vencido && (c.papel === "dono" || !(c.creditos > 0))) throw new Recusa(403, "Seu plano venceu e os créditos acabaram. Fale com quem cadastrou você.");
+  if (c.papel === "dono" && vencido) throw new Recusa(403, "Sessão expirada.");
   return c;
 }
 
@@ -84,19 +103,22 @@ async function alvoDireto(id: unknown) {
 const PLANOS = ["imagem", "video", "narracao"], meses = (m: unknown) => m === null ? null : [0, 1, 3, 6, 12].includes(m as number) ? m as number : (() => { throw new Recusa(400, "Escolha o período."); })();
 
 async function criar(eu: Eu, p: Record<string, unknown>) {
-  const dono = eu.papel === "dono", n = String(p.nome ?? "").trim().slice(0, 80), e = String(p.email ?? "").trim().toLowerCase(), f = normFone(p.fone), antigo = dono && p.plano === undefined && p.fone === undefined, plano = antigo ? "narracao" : String(p.plano ?? "teste"), rev = p.revendedor === true, m = plano === "teste" ? 0 : antigo ? null : meses(p.meses === undefined ? 1 : p.meses), cred = rev && Number.isInteger(p.creditos) && (p.creditos as number) > 0 ? p.creditos as number : 0; // o Painel antigo só manda nome e e-mail: tudo liberado, como sempre foi
+  const dono = eu.papel === "dono", n = String(p.nome ?? "").trim().slice(0, 80), e = String(p.email ?? "").trim().toLowerCase(), f = normFone(p.fone), antigo = dono && p.plano === undefined && p.fone === undefined, plano = antigo ? "narracao" : String(p.plano ?? "teste"), rev = p.revendedor === true, m = plano === "teste" ? 0 : antigo ? null : meses(p.meses === undefined ? 1 : p.meses), cred = dono && rev && Number.isInteger(p.creditos) && (p.creditos as number) > 0 ? p.creditos as number : 0; // o Painel antigo só manda nome e e-mail: tudo liberado, como sempre foi
   if (!n) throw new Recusa(400, "Digite o nome.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) || e.length > 254) throw new Recusa(400, "E-mail incompleto. Confira o @ e o final.");
   if (!antigo && !/^[1-9]\d{9,10}$/.test(f)) throw new Recusa(400, "Telefone incompleto. Digite com o DDD.");
   if (plano !== "teste" && !PLANOS.includes(plano)) throw new Recusa(400, "Escolha o plano.");
+  if (!dono && rev) throw new Recusa(403, DO_BANCO.so_dono_revenda[1], "so_dono_revenda");
   if (vale(await adm.from("clientes").select("id").eq("email", e).maybeSingle())) throw new Recusa(409, "Esse e-mail já está cadastrado.");
   // o que daria errado depois é conferido antes de abrir a conta
   if (plano === "teste" && !(dono && p.mesmo === true) && vale(await adm.rpc("ja_testou", { e, f }))) throw new Recusa(409, DO_BANCO.ja_testou[1], "ja_testou");
   if (!dono) {
     if (plano !== "teste" && !m) throw new Recusa(400, "Escolha o período.");
     const d = vale(await adm.rpc("painel_de", { quem: eu.id })), custo = plano === "teste" ? 0 : (d.regras.creditos_por_mes[plano] ?? 1) * (m ?? 0);
-    if (rev && !d.regras.sub_revenda) throw new Recusa(403, "Você não pode cadastrar revendedores.");
-    if (d.eu.creditos < custo + cred) throw new Recusa(402, DO_BANCO.sem_credito[1], "sem_credito");
+    if (d.eu.mensalidade_em_dia === false) throw new Recusa(402, DO_BANCO.mensalidade_vencida[1], "mensalidade_vencida");
+    if (d.eu.politica_aceita === false) throw new Recusa(409, DO_BANCO.sem_aceite_politica[1], "sem_aceite_politica");
+    const saldoPlano = d.eu.creditos_por_plano ? Number(d.eu.creditos_por_plano[plano] ?? 0) : Number(d.eu.creditos ?? 0);
+    if (plano !== "teste" && saldoPlano < custo) throw new Recusa(402, DO_BANCO.sem_credito[1], "sem_credito");
   }
   vale(await adm.rpc("liberar_email", { e }));
   const { data, error } = await adm.auth.admin.createUser({ email: e, email_confirm: true });
@@ -159,18 +181,29 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
   async teste(p, req) { const eu = await quem(req, true), c = await alvo(eu, p.id); return { vence_em: vale(await adm.rpc("dar_teste", { quem: eu.id, alvo: c.id, mesmo: true })) }; },
   // devolve o vídeo grátis com narração a quem está em teste
   async narrado(p, req) { const eu = await quem(req, true), c = await alvo(eu, p.id); vale(await adm.from("clientes").update({ teste_videos: 0, teste_som_ate: null }).eq("id", c.id)); return { ok: true }; },
-  // Pedro marca qualquer cadastro; o revendedor marca só os dele. As regras estão em sub-revenda.sql
-  async revendedor(p, req) { const eu = await quem(req), c = await alvo(eu, p.id); return { revendedor: vale(await adm.rpc("marcar_revendedor", { quem: eu.id, alvo: c.id, v: p.valor === true })) }; },
-  // Pedro cria e retira créditos; o revendedor passa do próprio saldo para um sub-revendedor dele, ou recolhe
+  // Somente o dono cadastra/desmarca revendedores (decisão Pedro 27/12)
+  async revendedor(p, req) { const eu = await quem(req, true), c = await alvo(eu, p.id); return { revendedor: vale(await adm.rpc("marcar_revendedor", { quem: eu.id, alvo: c.id, v: p.valor === true })) }; },
+  // Somente o dono adiciona ou estorna/retira créditos por plano (P1/P2/P3)
   async creditos(p, req) {
-    const eu = await quem(req), c = await alvo(eu, p.id), q = Number(p.quantos); if (!Number.isInteger(q) || !q) throw new Recusa(400, "Digite quantos créditos.");
-    if (eu.papel === "dono") return { creditos: vale(await adm.rpc("mexer_creditos", { quem: eu.id, alvo: c.id, q })) };
-    const r = vale(await adm.rpc("transferir_creditos", { quem: eu.id, alvo: c.id, q })); return { creditos: r.alvo_creditos, meu_saldo: r.eu_creditos };
+    const eu = await quem(req, true), c = await alvo(eu, p.id), q = Number(p.quantos);
+    const plano = p.plano ? String(p.plano) : "imagem";
+    if (!Number.isInteger(q) || !q) throw new Recusa(400, "Digite quantos créditos.");
+    if (!PLANOS.includes(plano)) throw new Recusa(400, "Escolha o plano dos créditos.");
+    return vale(await adm.rpc("mexer_creditos_plano", { quem: eu.id, alvo: c.id, p: plano, q }));
   },
-  // o revendedor vê o próprio extrato inteiro; o de um sub-revendedor, só o que passou entre os dois
+  // Somente o dono libera quais planos (P1/P2/P3) e limite mensal o revendedor pode usar
+  async config_revenda(p, req) {
+    const eu = await quem(req, true), c = await alvo(eu, p.id);
+    const planos = Array.isArray(p.planos) ? p.planos.map(String).filter((x) => PLANOS.includes(x)) : ["imagem"];
+    const limite = p.limite === null || p.limite === undefined || p.limite === "" ? null : Number(p.limite);
+    if (limite !== null && (!Number.isInteger(limite) || limite < 0)) throw new Recusa(400, "Limite mensal inválido.");
+    return vale(await adm.rpc("configurar_revendedor", { quem: eu.id, alvo: c.id, planos: planos.length ? planos : ["imagem"], limite }));
+  },
+  // o revendedor vê apenas o próprio extrato; o dono vê o de qualquer conta
   async extrato(p, req) {
     const eu = await quem(req); if (!p.id || p.id === eu.id) return { extrato: vale(await adm.rpc("extrato_de", { alvo: eu.id })) };
-    const c = await alvo(eu, p.id); return { extrato: vale(eu.papel === "dono" ? await adm.rpc("extrato_de", { alvo: c.id }) : await adm.rpc("extrato_entre", { quem: eu.id, alvo: c.id })) };
+    if (eu.papel !== "dono") throw new Recusa(403, "Só o dono pode ver o extrato de outra conta.");
+    const c = await alvo(eu, p.id); return { extrato: vale(await adm.rpc("extrato_de", { alvo: c.id })) };
   },
   // os números do mês, só para Pedro. mes: "2026-12"
   async resumo(p, req) { const eu = await quem(req, true), m = /^20\d\d-(0[1-9]|1[0-2])$/.test(String(p.mes ?? "")) ? `${p.mes}-01` : null; return vale(await adm.rpc("resumo_do_dono", { quem: eu.id, mes: m })); },
@@ -195,10 +228,22 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
       teste_dias: Number(regras.teste_dias ?? 3),
       teste_narrados: Number(regras.teste_narrados ?? 1),
       precos: regras.precos ?? {},
-      preco_credito_centavos: Number(regras.preco_credito_centavos) || null, // null: Pedro ainda não definiu, créditos não são vendidos
+      preco_credito_centavos: Number(regras.preco_credito_centavos) || null,
+      precos_creditos_centavos: regras.precos_creditos_centavos ?? { imagem: 1000, video: 1500, narracao: 2000 },
+      politica_revenda_versao: String(regras.politica_revenda_versao ?? "1.0"),
+      creditos_validade_dias: Number(regras.creditos_validade_dias ?? 90),
       pacotes_creditos: regras.pacotes_creditos ?? [],
       creditos_por_mes: regras.creditos_por_mes ?? { imagem: 1, video: 1, narracao: 1 },
     };
+  },
+
+  async crm_aceitar_politica(p, req) {
+    conferirCrm(req);
+    const c = await alvoDireto(p.id ?? p.cliente_id);
+    if (!c.revendedor) throw new Recusa(403, DO_BANCO.nao_revendedor[1], "nao_revendedor");
+    const versao = String(p.versao ?? "1.0").trim().slice(0, 20);
+    const fone = normFone(p.fone ?? c.fone) || null;
+    return vale(await adm.rpc("registrar_aceite_politica", { alvo: c.id, versao, fone }));
   },
 
   async crm_consultar(p, req) {

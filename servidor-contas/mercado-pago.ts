@@ -9,7 +9,19 @@ const PLANOS: Record<string, string> = { imagem: "Plano Imagem", video: "Plano I
 
 class Recusa extends Error { codigo: number; motivo?: string; constructor(codigo: number, m: string, motivo?: string) { super(m); this.codigo = codigo; this.motivo = motivo; } }
 // recusas que o próprio banco dá
-const DO_BANCO: Record<string, [number, string]> = { pedido: [400, "Pedido inválido."], nao_achei: [404, "Cadastro não encontrado."], bloqueado: [409, "Este acesso está pausado."], cliente_revendedor: [403, "Este cadastro é cuidado por um revendedor."], sem_preco: [409, "Esta opção ainda não está à venda."], sem_vencimento: [409, "Este cadastro já tem acesso sem prazo."] };
+const DO_BANCO: Record<string, [number, string]> = {
+  pedido: [400, "Pedido inválido."],
+  nao_achei: [404, "Cadastro não encontrado."],
+  bloqueado: [409, "Este acesso está pausado."],
+  cliente_revendedor: [403, "Este cadastro é cuidado por um revendedor."],
+  nao_revendedor: [403, "Apenas revendedores cadastrados pela Quasar IA podem comprar créditos."],
+  mensalidade_vencida: [402, "Sua mensalidade precisa estar em dia para comprar créditos de revenda."],
+  sem_aceite_politica: [409, "Aceite a Política de Uso de Revendedores no WhatsApp antes de comprar créditos."],
+  plano_nao_liberado: [403, "Este tipo de crédito ainda não está liberado para a sua revenda."],
+  limite_mensal: [429, "Limite mensal de créditos atingido. Fale com a Quasar IA."],
+  sem_preco: [409, "Esta opção ainda não está à venda."],
+  sem_vencimento: [409, "Este cadastro já tem acesso sem prazo."]
+};
 // deno-lint-ignore no-explicit-any
 type Json = any;
 async function banco(nome: string, dados: Record<string, unknown> = {}): Promise<Json> {
@@ -51,8 +63,9 @@ async function criarPix(p: Record<string, unknown>) {
   if (!ID.test(String(p.cliente_id ?? ""))) throw new Recusa(400, "Pedido inválido.", "pedido");
   exigir("MERCADOPAGO_ACCESS_TOKEN"); exigir("MERCADOPAGO_WEBHOOK_SECRET"); // sem os dois a liberação não anda: melhor nem cobrar
   const n = (v: unknown) => v === undefined || v === null ? null : Number.isInteger(Number(v)) ? Number(v) : -1;
-  const c = await banco("abrir_cobranca", { alvo: p.cliente_id, t: String(p.tipo ?? ""), p: p.plano ?? null, m: p.tipo === "plano" ? n(p.meses ?? 1) : null, q: n(p.creditos ?? p.quantos) });
-  const descricao = "Quasar Studio: " + (c.tipo === "plano" ? `${PLANOS[c.plano]} (${c.meses === 12 ? "1 ano" : c.meses === 1 ? "1 mês" : `${c.meses} meses`})` : `${c.creditos} ${c.creditos === 1 ? "crédito" : "créditos"} de revenda`);
+  const tipo = String(p.tipo ?? "");
+  const c = await banco("abrir_cobranca", { alvo: p.cliente_id, t: tipo, p: p.plano ?? (tipo === "creditos" ? "imagem" : null), m: tipo === "plano" ? n(p.meses ?? 1) : null, q: n(p.creditos ?? p.quantos) });
+  const descricao = "Quasar Studio: " + (c.tipo === "plano" ? `${PLANOS[c.plano]} (${c.meses === 12 ? "1 ano" : c.meses === 1 ? "1 mês" : `${c.meses} meses`})` : `${c.creditos} ${c.creditos === 1 ? "crédito" : "créditos"} ${PLANOS[c.plano || "imagem"]}`);
   let pix = c.pix;
   if (!pix) {
     const [nome = "Cliente", ...resto] = String(c.nome || "Cliente").trim().split(/\s+/);
