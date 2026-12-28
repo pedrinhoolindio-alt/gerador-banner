@@ -13,8 +13,8 @@ const Movimento=(()=>{
   function botaoSom(){ if(ehFilme(est.item)){ const tr=est.item.trailer, tem=!!(tr&&tr.url), m=emMov(est.item); bSom.hidden=false; bSom.classList.toggle('ligada',m&&tem); bSom.innerHTML=SVG(tem&&tr.som===false?MUDO:LIGADO)+`<span>${tem?'Trailer':'+ Trailer'}</span><i></i>`; bSom.setAttribute('aria-label',tem?'Ajustar trailer do filme':'Inserir trailer no vídeo do filme'); return; } bSom.hidden=!VOZ; const m=emMov(est.item), s=m&&(!bFaz.hidden||est.item._narra&&est.item._narra.indo)?fala:somDe(est.item), n=FALAS.find(f=>f[0]===s); bSom.classList.toggle('ligada',m); bSom.innerHTML=SVG(m&&!s?MUDO:LIGADO)+`<span>${m?n[2]:'Narração'}</span><i></i>`; bSom.setAttribute('aria-label',m?'Som do vídeo: '+n[1]+'. Toque para trocar':'Vídeo com narração. Toque para escolher a voz'); }
   const lugar=r=>{ L.peca=r; const s=(e,x,y)=>e.style.transform=`translate3d(${x}px,${y}px,0)`; Object.assign(video.style,{width:r.w+'px',height:r.h+'px'}); s(video,r.x,r.y);  s(bVer,r.x+8,r.y+8); barra.style.width=Math.max(150,r.w*.78)+'px'; s(bFaz,r.x+r.w/2-(bFaz.offsetWidth||210)/2,r.y+r.h/2-(bFaz.offsetHeight||60)/2); s(barra,r.x+r.w/2,r.y+r.h-54); barra.style.marginLeft=-Math.max(150,r.w*.78)/2+'px'; };
 
-  async function escolher(k){ if(k==='movimento'&&!pode('torcida')){ avisar('O vídeo faz parte do plano Vídeo. Fale com quem cadastrou você para mudar de plano.',false); return; } if(k==='movimento'&&existe&&est.item&&est.item.tipo==='lista'){ est.modo=k; voltarPara('fila'); const i=linha().findIndex(temMov); if(i>=0) focar(i); avisar('O vídeo é de um jogo de cada vez. Toque no jogo que você quer.',false); return; } if(k==='movimento'&&est.item) est.item._quer=true; if((k==='movimento')===(est.modo==='movimento')) return bFaz.hidden?undefined:bFaz.click(); if(k==='movimento'&&!existe){ avisar('Este navegador não faz vídeo. Abra no Chrome atualizado. A imagem continua pronta aqui.'); return; }
-    est.modo=k; sair(); marcar(); if(est.tela==='painel') montarPainel(); await redesenhar(); }
+  async function escolher(k){ if(k==='movimento'&&!pode('torcida')){ abrirAvisoPix({titulo:'Libere vídeos com trailer',texto:'Ative o Plano Vídeo (30/mês) ou compre 10 créditos por R$ 9,90 no Pix.',motivo:'videos'}); return; } if(k==='movimento'&&existe&&est.item&&est.item.tipo==='lista'){ est.modo=k; voltarPara('fila'); const i=linha().findIndex(temMov); if(i>=0) focar(i); avisar('O vídeo é de um jogo de cada vez. Toque no jogo que você quer.',false); return; } if(k==='movimento'&&est.item) est.item._quer=true; if((k==='movimento')===(est.modo==='movimento')) return bFaz.hidden?undefined:bFaz.click(); if(k==='movimento'&&!existe){ avisar('Este navegador só faz imagem. Abra no Chrome atualizado.'); return; }
+    est.modo=k; sair(); marcar(); atualizarCotaPill(); if(k==='movimento'&&!cota) verCota(); if(est.tela==='painel') montarPainel(); await redesenhar(); }
 
   // ---------- som e narração ----------
   // cada som é uma trilha pronta, misturada no vídeo na hora de fazer. O servidor só entrega a quem entrou
@@ -61,18 +61,28 @@ const Movimento=(()=>{
   bSom.onclick=()=>{ if(ehFilme(est.item)){ if(!pode('torcida')) return escolher('movimento'); const tem=!!(est.item.trailer&&est.item.trailer.url); if(!tem){ const it=est.item; it._semTrailerAuto=false; if(est.tela==='painel') voltarPara('detalhe'); if(est.modo!=='movimento') return escolher('movimento'); return preparar(); } if(est.modo!=='movimento'){ if(est.tela==='painel') voltarPara('detalhe'); return escolher('movimento'); } est.aba='Trailer'; if(est.tela!=='painel') $('ajustar').click(); else montarPainel(); return; } if(!existe||est.item&&est.item.tipo==='lista') return escolher('movimento'); if(!pode('torcida')) return escolher('movimento'); if((Narracao.pode()||Narracao.ouve())&&est.item) return Narracao.abrir(est.item); abrirFalas(); };
   function sair(){ lista.hidden=true; vez++; atual=null; barra.hidden=true; bVer.hidden=true; bFaz.hidden=true; video.classList.remove('vista'); video.pause(); video.hidden=true; if(espera&&est.item){ const e=espera; espera=null; for(const [k,v] of prontos) if(v===e.g) prontos.delete(k); e.ok(null); filmador&&filmador.then(w=>w.postMessage({parar:true})).catch(()=>0); } }
 
-  // ---------- aviso curto de cota com botão grande para Pix ----------
+  // ---------- aviso curto de cota com botão grande para Pix (10 créditos por R$ 9,90) ----------
   let caixaPix=null;
-  function abrirAvisoPix({titulo='Seus vídeos acabaram',texto='Recarregue agora no Pix e continue criando na hora.',motivo='videos'}={}){
+  const cotaPill=el('button',{type:'button',id:'cotaSimples',hidden:true,onclick:()=>abrirAvisoPix()});
+  if($('acoes')) $('acoes').prepend(cotaPill);
+  function atualizarCotaPill(){
+    if(!cotaPill) return;
+    if(dono()||!cota||cota.limite==null||!emMov(est.item)){ cotaPill.hidden=true; return; }
+    const restam=cota.restam!=null?Number(cota.restam):Math.max(0,Number(cota.limite)-Number(cota.usados||0))+Number(cota.extras||0);
+    cotaPill.hidden=false;
+    cotaPill.classList.toggle('zerou',restam<=0);
+    cotaPill.textContent=restam>0?`🎬 Restam ${restam} ${restam===1?'vídeo':'vídeos'} · +10 no Pix`:'⚡ 0 vídeos · Comprar 10 no Pix (R$ 9,90)';
+  }
+  function abrirAvisoPix({titulo='Seus vídeos do mês acabaram',texto='Pacote extra: 10 vídeos por R$ 9,90 no Pix. Libera na hora.',motivo='videos'}={}){
     if(caixaPix) caixaPix.remove();
-    const u=conta(), quem=u&&u.nome?` (${u.nome})`:'', msg=motivo==='narrados'?`Olá! Quero comprar créditos de Narração no Pix no Quasar Studio${quem}.`:`Olá! Quero comprar créditos de Vídeo no Pix no Quasar Studio${quem}.`;
+    const u=conta(), quem=u&&u.nome?` (${u.nome})`:'', msg=motivo==='narrados'?`Olá! Quero comprar o pacote extra de 10 créditos de Narração por R$ 9,90 no Pix no Quasar Studio${quem}.`:`Olá! Quero comprar o pacote extra de 10 créditos de Vídeo/Trailer por R$ 9,90 no Pix no Quasar Studio${quem}.`;
     const fechar=()=>{ if(caixaPix){ caixaPix.remove(); caixaPix=null; } };
     caixaPix=el('div',{id:'cotaPix',role:'dialog','aria-modal':'true','aria-label':titulo,onclick:e=>{ if(e.target===caixaPix) fechar(); }},
       el('div',{className:'pix-card'},
         el('div',{className:'pix-ico','aria-hidden':'true',textContent:'⚡'}),
         el('h3',{textContent:titulo}),
         el('p',{textContent:texto}),
-        el('a',{className:'pix-btn',href:'https://wa.me/5585991723927?text='+encodeURIComponent(msg),target:'_blank',rel:'noopener',textContent:'Comprar créditos no Pix'}),
+        el('a',{className:'pix-btn',href:'https://wa.me/5585991723927?text='+encodeURIComponent(msg),target:'_blank',rel:'noopener',textContent:'Comprar 10 créditos · R$ 9,90 no Pix'}),
         el('button',{type:'button',className:'pix-fechar',textContent:'Fechar',onclick:fechar})));
     B.append(caixaPix);
     caixaPix.querySelector('.pix-btn').focus();
@@ -80,13 +90,13 @@ const Movimento=(()=>{
 
   // ---------- baixar e compartilhar ----------
   const nome=(it,f)=>nomeDoArquivo(it,f,0,1).replace(/\.png$/,'.mp4'), arquivoDe=(r,s=true)=>s||!r.mudo?r.blob:r.mudo;
-  // limite de vídeos por mês do plano. O servidor conta um por jogo: outro formato do mesmo jogo, ou baixar de novo, não gasta outro
+  // limite de vídeos por mês do plano (Plano 2: 30/mês, Plano 3: 60/mês + pacote extra 10 por R$ 9,90). Pedro (dono) não tem limite
   let cota=null; const dono=()=>!window.QuasarAcesso||!conta().papel||conta().papel==='dono', numero=n=>n===1?'1 vídeo':n+' vídeos', volta=c=>new Date(c.volta+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long'}).replace(/^1 /,'1º ');
-  const textoCota=()=>!cota||cota.limite==null?'':`${cota.usados} de ${numero(cota.limite)} neste mês${cota.limite_narrados==null?'':`, ${cota.narrados} de ${cota.limite_narrados} com narração`}.`;
-  async function verCota(){ if(dono()) return ''; try{ cota=await QuasarAcesso.perguntar('minha_cota'); }catch(e){} return textoCota(); }
-  async function vaga(it,narrado){ if(dono()) return true; let r=null; try{ r=await QuasarAcesso.perguntar('usar_video',{p_item:String(it.id).replace(/[^\w.:-]/g,'_').slice(0,80),p_narrado:narrado}); }catch(e){ avisar('Sem internet agora. Tente de novo.'); return false; } if(r&&r.limite!=null) cota=r; if(r&&r.ok) return true;
-    if(r&&r.motivo==='videos'){ abrirAvisoPix({titulo:r.limite?'Seus vídeos do mês acabaram':'Libere o plano de Vídeo',texto:r.limite?`Você usou ${numero(r.limite)}. Volta em ${volta(r)} — ou recarregue agora no Pix.`:'Recarregue no Pix para baixar vídeos com trailer na hora.',motivo:'videos'}); return false; }
-    if(r&&r.motivo==='narrados'){ abrirAvisoPix({titulo:'Suas narrações do mês acabaram',texto:`Volta em ${volta(r)} — ou compre mais créditos no Pix agora.`,motivo:'narrados'}); return false; }
+  const textoCota=()=>{ if(!cota||cota.limite==null) return ''; const restam=cota.restam!=null?Number(cota.restam):Math.max(0,Number(cota.limite)-Number(cota.usados||0))+Number(cota.extras||0); return `Restam ${numero(restam)} no mês.`; };
+  async function verCota(){ if(dono()){ atualizarCotaPill(); return ''; } try{ cota=await QuasarAcesso.perguntar('minha_cota'); }catch(e){} atualizarCotaPill(); return textoCota(); }
+  async function vaga(it,narrado){ if(dono()) return true; let r=null; try{ r=await QuasarAcesso.perguntar('usar_video',{p_item:String(it.id).replace(/[^\w.:-]/g,'_').slice(0,80),p_narrado:narrado}); }catch(e){ avisar('Sem internet agora. Tente de novo.'); return false; } if(r&&r.limite!=null){ cota=r; atualizarCotaPill(); } if(r&&r.ok) return true;
+    if(r&&r.motivo==='videos'){ abrirAvisoPix({titulo:r.limite?'Seus vídeos do mês acabaram':'Libere vídeos com trailer',texto:r.limite?`Você usou ${numero(r.limite)} neste mês. Pacote extra: 10 vídeos por R$ 9,90 no Pix.`:'Pacote extra: 10 vídeos por R$ 9,90 no Pix ou ative o Plano Vídeo.',motivo:'videos'}); return false; }
+    if(r&&r.motivo==='narrados'){ abrirAvisoPix({titulo:'Suas narrações do mês acabaram',texto:`Volta em ${volta(r)} — ou compre o pacote extra de 10 créditos por R$ 9,90 no Pix.`,motivo:'narrados'}); return false; }
     avisar('Não deu agora. Entre de novo e tente outra vez.',false); return false; }
   const comVoz=(it,s)=>!ehFilme(it)&&!!(s&&atual&&atual.som&&somDe(it)&&somDe(it)!=='torcida');
   async function baixar(s){ const it=est.item, f=est.formato; if(baixando) return; baixando=true; $('baixar').classList.add('ocupado'); try{ avisar('Preparando o vídeo',true); it._quer=true; const r=atual||await preparar(); if(!r||!r.blob){ if(r) return; throw 0; } if(emMov(it)&&!await vaga(it,comVoz(it,s!==false))) return; const b=arquivoDe(r,s), n=nome(it,f); await salvarArquivo(b,n); const u=pronto[pecaChave(it,f)], parado=u?await fetch(u).then(x=>x.blob()):null; if(parado) await guardarBanner(it,f,b,n,parado); avisar(`Vídeo salvo! (${(b.size/1048576).toFixed(1).replace('.',',')} MB)`); }
@@ -95,4 +105,4 @@ const Movimento=(()=>{
     const b=m?atual&&arquivoDe(atual):it.png; try{ if(b&&navigator.canShare&&navigator.canShare({files:[new File([b],'a.mp4',{type:'video/mp4'})]})) l.push(x('Compartilhar',async()=>{ if(m&&!await vaga(it,comVoz(it,true))) return; navigator.share({files:[new File([b],m?nome(it,est.formato):it.arquivo,{type:'video/mp4'})]}).catch(()=>0); })); }catch(e){}
     if(!l.length) return true; $('menu').replaceChildren(...l); $('menu').hidden=false; $('mais').setAttribute('aria-expanded','true'); return true; }
   function salvo(it){ if(!ehVideo(it)) return; vez++; tocar({url:it.url,som:false,blob:it.png}); }
-  marcar(); return {lugar,escolher,usarSom,usarNarracao,gastar,emTeste,podeVoz:k=>pode(k)||usado.has(k),sair,marcar,preparar,salvo,baixar,verCota,abrirAvisoPix,menu,prontos,existe}; })();
+  marcar(); return {lugar,escolher,usarSom,usarNarracao,gastar,emTeste,podeVoz:k=>pode(k)||usado.has(k),sair,marcar,preparar,salvo,baixar,verCota,abrirAvisoPix,atualizarCotaPill,menu,prontos,existe}; })();

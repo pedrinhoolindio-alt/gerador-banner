@@ -278,11 +278,12 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     box.replaceChildren(colEsq,colDir);
   }
 
-  // ---------- Acervo de Trailers (R2) — somente dono ----------
+  // ---------- Acervo de Trailers (R2) + Prioridade de Lançamentos — somente dono ----------
   const FILMES_API='https://quasar-filmes.pedrinhoolindio.workers.dev';
   const semAc=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const fmtMB=b=>`${((+b||0)/1048576).toFixed(1).replace('.',',')} MB`;
-  const T={carregando:false,erro:'',acervo:new Map(),lista:[],cats:[],catSel:'',busca:'',buscando:false,resultados:[],progresso:''};
+  const T={carregando:false,erro:'',acervo:new Map(),lista:[],cats:[],catSel:'',busca:'',buscando:false,resultados:[],lancamentos:[],modo:'prioridade',progresso:''};
+  const lancamentosPendentes=()=>T.lancamentos.filter(it=>!T.acervo.has(`${it.tipo}_${it.id}.mp4`));
   async function apiFilmes(caminho,opts={}){
     const p=await A.passe();
     const r=await fetch(FILMES_API+caminho,{...opts,headers:{Authorization:'Bearer '+p,...(opts.headers||{})}});
@@ -290,27 +291,50 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     if(!r.ok) throw new Error(j.erro||('erro '+r.status));
     return j;
   }
-  async function carregarAcervoTrailers(){
+  function pintarAlertaLancamentos(){
+    const box=$('alertaLancamentos'); if(!box) return;
+    const pend=lancamentosPendentes();
+    if(!dono()||!pend.length||aba==='trailers'){ box.hidden=true; return; }
+    box.hidden=false;
+    box.replaceChildren(el('div',{className:'tr-alerta'},
+      el('div',{},
+        el('b',{textContent:`🔥 ${plural(pend.length,'filme lançamento','filmes lançamentos')} sem trailer no acervo`}),
+        el('small',{textContent:`Prioridade: ${pend.slice(0,3).map(x=>x.titulo).join(', ')}${pend.length>3?'…':''}. Suba 1 vez e fica pronto em 1 clique para todos os clientes.`})),
+      el('button',{type:'button',className:'p-btn prim',textContent:'Alimentar agora',onclick:()=>{ aba='trailers'; T.modo='prioridade'; recado(''); pintar(); carregarAcervoTrailers(); }})));
+  }
+  async function carregarAcervoTrailers(silencioso=false){
     if(!dono()) return;
-    T.carregando=true; T.erro=''; pintarTrailers();
+    T.carregando=true; T.erro=''; if(!silencioso&&aba==='trailers') pintarTrailers();
     try{
       const [ac,ct]=await Promise.all([apiFilmes('/admin/trailers'),T.cats.length?Promise.resolve({itens:T.cats}):apiFilmes('/categorias?v=7').catch(()=>({itens:[]}))]);
       T.acervo=new Map((ac.itens||[]).map(x=>[x.chave,x]));
       T.lista=ac.itens||[];
       if(ct&&Array.isArray(ct.itens)&&ct.itens.length){
         T.cats=ct.itens;
-        if(!T.catSel){
-          const nov=T.cats.find(c=>/lan[çc]amento|novidade|2026|estreia/i.test(c.nome||''))||T.cats[0];
-          if(nov) T.catSel=`${nov.tipo}/${nov.id}`;
+        const catsLanc=T.cats.filter(c=>c.tipo==='filme'&&/lan[çc]amento|novidade|2026|estreia|cinema|rec[eé]m/i.test(c.nome||'')).slice(0,2);
+        const alvo=catsLanc.length?catsLanc:T.cats.filter(c=>c.tipo==='filme').slice(0,1);
+        if(!T.catSel&&alvo[0]) T.catSel=`${alvo[0].tipo}/${alvo[0].id}`;
+        if(!T.lancamentos.length&&alvo.length){
+          const ls=await Promise.allSettled(alvo.map(c=>apiFilmes(`/categoria/${c.tipo}/${c.id}?v=7`).then(r=>(r.itens||[]).map(x=>({tipo:c.tipo,id:String(x[0]),titulo:String(x[1]||'').trim(),entrou:Number(x[3]||0),prioridade:true})))));
+          const vistos=new Set(), todos=[];
+          for(const r of ls){
+            if(r.status!=='fulfilled') continue;
+            for(const it of r.value){
+              const k=`${it.tipo}_${it.id}`;
+              if(it.id&&it.titulo&&!vistos.has(k)){ vistos.add(k); todos.push(it); }
+            }
+          }
+          todos.sort((a,b)=>b.entrou-a.entrou);
+          T.lancamentos=todos.slice(0,40);
         }
       }
-    }catch(e){ T.erro='Não consegui abrir o acervo agora ('+(e.message||'erro')+').'; }
-    finally{ T.carregando=false; if(aba==='trailers') pintarTrailers(); }
+    }catch(e){ if(!silencioso) T.erro='Não consegui abrir o acervo agora ('+(e.message||'erro')+').'; }
+    finally{ T.carregando=false; pintarAlertaLancamentos(); if(aba==='trailers') pintarTrailers(); else if(D) pintar(); }
   }
   async function carregarCategoriaTrailers(sel){
     if(!sel) return;
     const [tipo,id]=sel.split('/'); if(!tipo||!id) return;
-    T.buscando=true; T.progresso='Carregando categoria...'; pintarTrailers();
+    T.modo='busca'; T.buscando=true; T.progresso='Carregando categoria...'; pintarTrailers();
     try{
       const r=await apiFilmes(`/categoria/${tipo}/${id}?v=7`);
       const itens=(r.itens||[]).slice(0,80).map(x=>({tipo,id:String(x[0]),titulo:String(x[1]||'').trim()})).filter(x=>x.id&&x.titulo);
@@ -320,8 +344,8 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
   }
   async function buscarCatalogoTrailers(termo){
     const q=semAc(termo).trim();
-    if(!q){ return carregarCategoriaTrailers(T.catSel); }
-    T.buscando=true; T.resultados=[]; T.progresso='Procurando no catálogo...'; pintarTrailers();
+    if(!q){ T.modo='prioridade'; T.resultados=[]; T.progresso=''; return pintarTrailers(); }
+    T.modo='busca'; T.buscando=true; T.resultados=[]; T.progresso='Procurando no catálogo...'; pintarTrailers();
     const fila=[...T.cats], achados=[], vistos=new Set(); let feitas=0;
     const worker=async()=>{
       while(fila.length&&achados.length<40){
@@ -356,7 +380,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
       T.acervo.set(j.chave,{chave:j.chave,tamanho:j.tamanho||file.size,titulo:it.titulo,enviado_em:new Date().toISOString()});
       T.lista=[...T.acervo.values()];
       recado(`Trailer salvo no acervo (${j.chave} · ${fmtMB(j.tamanho||file.size)}). Já sai em 1 clique no gerador!`,true);
-      pintarTrailers();
+      pintarAlertaLancamentos(); pintarTrailers();
     }catch(e){ recado('Não consegui enviar o trailer: '+(e.message||'erro')); btn.disabled=false; btn.textContent=origTxt; }
   }
   async function removerTrailerR2(chave,btn){
@@ -365,16 +389,17 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
       await apiFilmes('/admin/trailer?chave='+encodeURIComponent(chave),{method:'DELETE'});
       T.acervo.delete(chave); T.lista=[...T.acervo.values()];
       recado(`Trailer ${chave} removido do acervo.`,true);
-      pintarTrailers();
+      pintarAlertaLancamentos(); pintarTrailers();
     }catch(e){ recado('Erro ao remover: '+(e.message||'')); btn.disabled=false; }
   }
   function pintarTrailers(){
     const box=$('trailersPainel'); if(!box) return;
     const totalBytes=T.lista.reduce((s,x)=>s+(+x.tamanho||0),0);
+    const pend=lancamentosPendentes();
     const topo=el('section',{className:'p-card'},
       el('div',{className:'tr-bar'},
-        el('div',{},el('h3',{textContent:'Acervo de Trailers (Cloudflare R2)'}),el('small',{textContent:`${plural(T.lista.length,'trailer pronto','trailers prontos')} no acervo · ${fmtMB(totalBytes)} de 10 GB grátis`})),
-        el('div',{className:'acoes'},el('button',{type:'button',className:'p-btn',textContent:T.carregando?'Atualizando...':'Atualizar acervo',disabled:T.carregando,onclick:carregarAcervoTrailers}))));
+        el('div',{},el('h3',{textContent:'Acervo de Trailers (Cloudflare R2)'}),el('small',{textContent:`${plural(T.lista.length,'trailer pronto','trailers prontos')} no acervo · ${fmtMB(totalBytes)} de 10 GB grátis · ${plural(pend.length,'lançamento pendente','lançamentos pendentes')}`})),
+        el('div',{className:'acoes'},el('button',{type:'button',className:'p-btn',textContent:T.carregando?'Atualizando...':'Atualizar acervo',disabled:T.carregando,onclick:()=>carregarAcervoTrailers(false)}))));
     const inBusca=el('input',{type:'search',value:T.busca,placeholder:'Buscar filme ou série no catálogo (ex.: Enfeitiçadas)'});
     inBusca.addEventListener('input',e=>{ T.busca=e.target.value; });
     inBusca.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); buscarCatalogoTrailers(T.busca); } });
@@ -383,16 +408,21 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
       ...T.cats.map(c=>el('option',{value:`${c.tipo}/${c.id}`,textContent:`${c.tipo==='serie'?'Série':'Filme'} · ${c.nome}`,selected:T.catSel===`${c.tipo}/${c.id}`})));
     selCat.addEventListener('change',e=>{ T.catSel=e.target.value; T.busca=''; inBusca.value=''; carregarCategoriaTrailers(T.catSel); });
     const bBuscar=el('button',{type:'button',className:'p-btn prim',textContent:T.buscando?'Buscando...':'Buscar no catálogo',disabled:T.buscando,onclick:()=>buscarCatalogoTrailers(T.busca)});
-    const bCat=el('button',{type:'button',className:'p-btn',textContent:'Ver categoria',disabled:T.buscando||!T.catSel,onclick:()=>carregarCategoriaTrailers(T.catSel)});
+    const chips=el('div',{className:'tr-chips',style:'margin-top:10px'},
+      el('button',{type:'button',className:'f-chip','aria-pressed':String(T.modo==='prioridade'),textContent:`🔥 Lançamentos pendentes (${pend.length})`,onclick:()=>{ T.modo='prioridade'; pintarTrailers(); }}),
+      el('button',{type:'button',className:'f-chip','aria-pressed':String(T.modo==='acervo'),textContent:`✅ Já no acervo (${T.lista.length})`,onclick:()=>{ T.modo='acervo'; pintarTrailers(); }}),
+      T.resultados.length>0&&el('button',{type:'button',className:'f-chip','aria-pressed':String(T.modo==='busca'),textContent:`🔍 Busca (${T.resultados.length})`,onclick:()=>{ T.modo='busca'; pintarTrailers(); }}));
     const buscaCard=el('section',{className:'p-card'},
-      el('div',{className:'tr-busca'},inBusca,bBuscar,selCat,bCat),
+      el('div',{className:'tr-busca'},inBusca,bBuscar,selCat),
+      chips,
       T.progresso&&el('p',{style:'margin:10px 0 0;color:#93a4b8;font-size:13px',textContent:T.progresso}),
       T.erro&&el('p',{style:'margin:10px 0 0;color:#ff8b8b;font-size:13px',textContent:T.erro}));
 
-    const itensMostrar=T.resultados.length?T.resultados:T.lista.map(x=>{
-      const m=/^(filme|serie)_(\d+)\.mp4$/.exec(x.chave);
-      return {tipo:m?m[1]:'filme',id:m?m[2]:'',chave:x.chave,titulo:x.titulo||x.chave};
-    });
+    let itensMostrar=[];
+    if(T.modo==='busca') itensMostrar=T.resultados;
+    else if(T.modo==='acervo') itensMostrar=T.lista.map(x=>{ const m=/^(filme|serie)_(\d+)\.mp4$/.exec(x.chave); return {tipo:m?m[1]:'filme',id:m?m[2]:'',chave:x.chave,titulo:x.titulo||x.chave}; });
+    else itensMostrar=pend.length?pend:T.lancamentos;
+
     const ul=el('ul',{className:'tr-lista'},...(itensMostrar.length?itensMostrar.map(it=>{
       const chave=it.chave||`${it.tipo}_${it.id}.mp4`;
       const tem=T.acervo.get(chave);
@@ -406,18 +436,20 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
           el('b',{textContent:it.titulo}),
           el('small',{textContent:`${it.tipo==='serie'?'Série':'Filme'} · arquivo automático: ${chave}${tem?` · ${fmtMB(tem.tamanho)}`:''}`})),
         el('div',{className:'tr-acoes'},
+          !tem&&it.prioridade&&el('span',{className:'c-tag prio',textContent:'🔥 Prioridade'}),
           el('span',{className:'c-tag '+(tem?'sim':'meio')},el('i'),tem?'No acervo':'Sem trailer'),
           inFile,bSubir,bRem));
-    }):[el('li',{className:'tr-item'},el('span',{style:'color:#93a4b8',textContent:'Nenhum trailer no acervo ainda. Busque um filme/série acima (ex.: Enfeitiçadas) ou clique em "Ver categoria" e clique em Subir MP4.'}))]));
+    }):[el('li',{className:'tr-item'},el('span',{style:'color:#93a4b8',textContent:T.modo==='acervo'?'Nenhum trailer no acervo ainda.':'Todos os lançamentos recentes já têm trailer no acervo!'}))]));
     box.replaceChildren(topo,buscaCard,ul);
   }
 
-  function pintar(){ if(!D) return; const t=D.clientes, rs=sub()?t.filter(c=>c.revendedor):[], cs=sub()?t.filter(c=>!c.revendedor):t, abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length],['whatsapp','WhatsApp',Z.conversas.reduce((s,c)=>s+(c.unread||0),0)||null],['trailers','Trailers',T.lista.length||null]]:[['clientes','Clientes',cs.length],['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
+  function pintar(){ if(!D) return; const t=D.clientes, rs=sub()?t.filter(c=>c.revendedor):[], cs=sub()?t.filter(c=>!c.revendedor):t, pend=lancamentosPendentes().length, abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length],['whatsapp','WhatsApp',Z.conversas.reduce((s,c)=>s+(c.unread||0),0)||null],['trailers','Trailers',pend||T.lista.length||null]]:[['clientes','Clientes',cs.length],['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
     $('tClientes').textContent=dono()?'Painel Administrativo':'Painel de Revenda';
     $('saldo').hidden=dono(); $('saldo').replaceChildren(el('b',{textContent:D.eu.creditos_por_plano?resumoSaldos(D.eu):D.eu.creditos}),D.eu.creditos_por_plano?'':(D.eu.creditos===1?' crédito':' créditos'));
-    $('abas').replaceChildren(...abas.map(([k,n,q])=>{ const b=el('button',{type:'button',role:'tab'},n,q!=null&&el('em',{textContent:q})); b.setAttribute('aria-selected',k===aba); b.addEventListener('click',()=>{ aba=k; filtro=''; aberto=''; recado(''); if(k==='whatsapp'){ iniciarTimerZap(); carregarZap(); } else { pararTimerZap(); } if(k==='trailers'){ carregarAcervoTrailers(); } pintar(); }); return b; }));
+    $('abas').replaceChildren(...abas.map(([k,n,q])=>{ const b=el('button',{type:'button',role:'tab'},n,q!=null&&el('em',{textContent:q})); b.setAttribute('aria-selected',k===aba); b.addEventListener('click',()=>{ aba=k; filtro=''; aberto=''; recado(''); if(k==='whatsapp'){ iniciarTimerZap(); carregarZap(); } else { pararTimerZap(); } if(k==='trailers'){ carregarAcervoTrailers(false); } pintar(); }); return b; }));
     const ul=$('listaClientes'), ext=aba==='extrato', res=aba==='resumo', zap=aba==='whatsapp', tr=aba==='trailers';
     $('resumo').hidden=!res; $('zapPainel').hidden=!zap; if($('trailersPainel')) $('trailersPainel').hidden=!tr; $('pTools').hidden=res||ext||zap||tr; $('meuExtrato').hidden=!ext; ul.hidden=res||ext||zap||tr;
+    pintarAlertaLancamentos();
     if(res){ $('vazioClientes').hidden=true; pintarResumo(); if(!R) buscarResumo(); if(!V) buscarVoz(); return; }
     if(zap){ $('vazioClientes').hidden=true; pintarZap(); return; }
     if(tr){ $('vazioClientes').hidden=true; pintarTrailers(); return; }
@@ -433,5 +465,5 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     $('vazioClientes').textContent=q?'Ninguém encontrado com esse nome, e-mail ou telefone.':filtro?'Nenhum cadastro nesta situação.':aba==='revendedores'?'Nenhum revendedor ainda. Clique em "+ Novo cliente" e marque Revendedor.':'Nenhum cliente ainda. Clique em "+ Novo cliente" acima para começar.'; }
 
   $('buscar').addEventListener('input',e=>{ busca=e.target.value.trim(); pintar(); });
-  async function listar(){ try{ D=await A.clientes('listar'); }catch(e){ if(e.tipo==='sessao') return location.reload(); recado(dizer(e)); return; } if(primeira){ primeira=false; if(dono()) aba='resumo'; } if(dono()&&R) buscarResumo(mes.slice(0,7)); pintar(); montarCadastro(); }
+  async function listar(){ try{ D=await A.clientes('listar'); }catch(e){ if(e.tipo==='sessao') return location.reload(); recado(dizer(e)); return; } if(primeira){ primeira=false; if(dono()){ aba='resumo'; carregarAcervoTrailers(true); } } if(dono()&&R) buscarResumo(mes.slice(0,7)); pintar(); montarCadastro(); }
   return { mostrar(v){ abriu(v); if(v){ $('tClientes').focus({preventScroll:true}); aberto=''; filtro=''; if(dono()) aba='resumo'; R=V=null; listar(); } else { pararTimerZap(); abrirCad(false); $('novoLink').hidden=true; $('linkConvite').value=''; recado(''); } } }; };

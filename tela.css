@@ -199,6 +199,8 @@ body:not(.chegou) #inicio{visibility:hidden}.indo #inicio{overflow:hidden}
 .tr-status-card small{font-size:13.5px;color:#d6e0ea;line-height:1.4}
 .tr-tentar{min-height:48px;font-size:15px;font-weight:700;padding:12px 18px}
 .pe #modos button,.pe #baixar{min-height:48px;font-size:15.5px}
+#cotaSimples{width:100%;min-height:42px;padding:8px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(16,25,43,.85);color:#eaf2ff;font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:center}
+#cotaSimples.zerou{background:rgba(25,195,89,.18);border-color:rgba(25,195,89,.55);color:#7bffac}
 #cotaPix{position:fixed;inset:0;z-index:999;display:grid;place-items:center;padding:20px;background:rgba(5,9,16,.78);backdrop-filter:blur(6px)}
 #cotaPix .pix-card{width:min(100%,380px);background:#10192b;border:1px solid rgba(255,255,255,.16);border-radius:18px;padding:24px 20px;text-align:center;color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.55);display:grid;gap:12px}
 #cotaPix .pix-ico{font-size:34px;line-height:1}
