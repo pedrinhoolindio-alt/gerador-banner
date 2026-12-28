@@ -25,22 +25,66 @@ export default {
     // imagem em <img> comum não manda Origin: nesse caso vale o Referer
     let origem = request.headers.get('Origin') || ''; if (!origem && rota === 'imagem') try { origem = new URL(request.headers.get('Referer')).origin; } catch (e) {}
     if (!permitidas.includes(origem)) return new Response('Origem não permitida', { status: 403 });
-    const cab = { 'Access-Control-Allow-Origin': origem, 'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'authorization, content-type, range', 'Access-Control-Expose-Headers': 'X-Trailer-Fonte, X-Trailer-Titulo, Content-Length, Content-Range, Accept-Ranges', 'Access-Control-Max-Age': '86400', Vary: 'Origin, Authorization', 'X-Content-Type-Options': 'nosniff' };
+    const cab = { 'Access-Control-Allow-Origin': origem, 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'authorization, content-type, range', 'Access-Control-Expose-Headers': 'X-Trailer-Fonte, X-Trailer-Titulo, Content-Length, Content-Range, Accept-Ranges', 'Access-Control-Max-Age': '86400', Vary: 'Origin, Authorization', 'X-Content-Type-Options': 'nosniff' };
     const resposta = (dados, status = 200, vale = 0) => new Response(typeof dados === 'string' ? dados : JSON.stringify(dados), { status, headers: { ...cab, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': vale ? `public, max-age=${vale}` : 'no-store' } });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cab });
 
-    // Rotas administrativas do acervo R2 de trailers (somente dono)
-    if (rota === 'admin' && (a === 'trailers' || a === 'trailer') && partes.length === 2) {
+    // Ticket de pedido de trailer fora do acervo (qualquer cliente autenticado, 1 clique)
+    if (rota === 'pedido-trailer' && partes.length === 1 && request.method === 'POST') {
+      if (!env.TRAILERS) return resposta({ erro: 'r2_nao_configurado' }, 503);
+      if (!await ehLiberado(request)) return resposta({ erro: 'nao_autorizado' }, 403);
+      let body = {};
+      try { body = await request.json(); } catch (e) { return resposta({ erro: 'json_invalido' }, 400); }
+      const tipo = body.tipo === 'serie' ? 'serie' : 'filme';
+      const id = String(body.id || '').trim();
+      const titulo = String(body.titulo || '').trim().slice(0, 140);
+      if (!NUM.test(id) || !titulo) return resposta({ erro: 'dados_incompletos' }, 400);
+      const chaveMp4 = `${tipo}_${id}.mp4`, chavePed = `pedidos/${tipo}_${id}.json`;
+      let atual = { tipo, id, titulo, chave: chaveMp4, pedidos: 0, criado_em: new Date().toISOString() };
+      try { const prev = await env.TRAILERS.get(chavePed); if (prev) atual = { ...atual, ...(await prev.json()) }; } catch (e) {}
+      atual.titulo = titulo || atual.titulo;
+      atual.pedidos = Number(atual.pedidos || 0) + 1;
+      atual.ultimo_em = new Date().toISOString();
+      await env.TRAILERS.put(chavePed, JSON.stringify(atual), { httpMetadata: { contentType: 'application/json; charset=utf-8' } });
+      return resposta({ ok: true, chave: chaveMp4, pedidos: atual.pedidos });
+    }
+
+    // Rotas administrativas do acervo R2 de trailers e tickets de pedido (somente dono)
+    if (rota === 'admin' && ['trailers', 'trailer', 'pedidos-trailer', 'pedido-trailer'].includes(a) && partes.length === 2) {
       if (!env.TRAILERS) return resposta({ erro: 'r2_nao_configurado' }, 503);
       if (!await ehDono(request)) return resposta({ erro: 'somente_dono' }, 403);
       if (a === 'trailers' && request.method === 'GET') {
         const itens = []; let cursor;
         do {
           const r = await env.TRAILERS.list({ limit: 500, cursor, include: ['customMetadata'] });
-          for (const o of r.objects || []) itens.push({ chave: o.key, tamanho: o.size, enviado_em: o.uploaded, titulo: (o.customMetadata && o.customMetadata.titulo) || '' });
+          for (const o of r.objects || []) {
+            if (o.key.startsWith('pedidos/')) continue;
+            itens.push({ chave: o.key, tamanho: o.size, enviado_em: o.uploaded, titulo: (o.customMetadata && o.customMetadata.titulo) || '' });
+          }
           cursor = r.truncated ? r.cursor : undefined;
         } while (cursor && itens.length < 2000);
         return resposta({ ok: true, total: itens.length, itens });
+      }
+      if (a === 'pedidos-trailer' && request.method === 'GET') {
+        const listaPed = []; let cursor;
+        do {
+          const r = await env.TRAILERS.list({ prefix: 'pedidos/', limit: 200, cursor });
+          for (const o of r.objects || []) {
+            try {
+              const obj = await env.TRAILERS.get(o.key);
+              if (obj) listaPed.push(await obj.json());
+            } catch (e) {}
+          }
+          cursor = r.truncated ? r.cursor : undefined;
+        } while (cursor && listaPed.length < 300);
+        listaPed.sort((x, y) => (Number(y.pedidos || 0) - Number(x.pedidos || 0)) || String(y.ultimo_em || '').localeCompare(String(x.ultimo_em || '')));
+        return resposta({ ok: true, total: listaPed.length, itens: listaPed });
+      }
+      if (a === 'pedido-trailer' && request.method === 'DELETE') {
+        const chave = (url.searchParams.get('chave') || '').trim();
+        if (!CHAVE_TR.test(chave)) return resposta({ erro: 'chave_invalida' }, 400);
+        await env.TRAILERS.delete('pedidos/' + chave.replace(/\.mp4$/, '.json'));
+        return resposta({ ok: true, chave });
       }
       if (a === 'trailer' && request.method === 'PUT') {
         const tipo = url.searchParams.get('tipo') === 'serie' ? 'serie' : 'filme';
@@ -58,6 +102,7 @@ export default {
           httpMetadata: { contentType: ct === 'application/octet-stream' ? 'video/mp4' : ct },
           customMetadata: { titulo, tipo, id: NUM.test(id) ? id : '', yt: YT_ID.test(yt) ? yt : '' }
         });
+        await env.TRAILERS.delete('pedidos/' + chave.replace(/\.mp4$/, '.json')).catch(() => 0);
         return resposta({ ok: true, chave, tamanho: salvo ? salvo.size : len });
       }
       if (a === 'trailer' && request.method === 'DELETE') {

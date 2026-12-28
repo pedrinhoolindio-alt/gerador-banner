@@ -278,11 +278,11 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     box.replaceChildren(colEsq,colDir);
   }
 
-  // ---------- Acervo de Trailers (R2) + Prioridade de Lançamentos — somente dono ----------
+  // ---------- Acervo de Trailers (R2) + Prioridade de Lançamentos + Pedidos de Clientes — somente dono ----------
   const FILMES_API='https://quasar-filmes.pedrinhoolindio.workers.dev';
   const semAc=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const fmtMB=b=>`${((+b||0)/1048576).toFixed(1).replace('.',',')} MB`;
-  const T={carregando:false,erro:'',acervo:new Map(),lista:[],cats:[],catSel:'',busca:'',buscando:false,resultados:[],lancamentos:[],modo:'prioridade',progresso:''};
+  const T={carregando:false,erro:'',acervo:new Map(),lista:[],pedidos:[],cats:[],catSel:'',busca:'',buscando:false,resultados:[],lancamentos:[],modo:'prioridade',progresso:''};
   const lancamentosPendentes=()=>T.lancamentos.filter(it=>!T.acervo.has(`${it.tipo}_${it.id}.mp4`));
   async function apiFilmes(caminho,opts={}){
     const p=await A.passe();
@@ -293,22 +293,30 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
   }
   function pintarAlertaLancamentos(){
     const box=$('alertaLancamentos'); if(!box) return;
-    const pend=lancamentosPendentes();
-    if(!dono()||!pend.length||aba==='trailers'){ box.hidden=true; return; }
+    const pend=lancamentosPendentes(), nPed=T.pedidos.length;
+    if(!dono()||(!pend.length&&!nPed)||aba==='trailers'){ box.hidden=true; return; }
     box.hidden=false;
+    const partes=[];
+    if(nPed) partes.push(`🎟️ ${plural(nPed,'pedido de trailer','pedidos de trailer')} dos clientes`);
+    if(pend.length) partes.push(`🔥 ${plural(pend.length,'lançamento','lançamentos')} sem trailer`);
     box.replaceChildren(el('div',{className:'tr-alerta'},
       el('div',{},
-        el('b',{textContent:`🔥 ${plural(pend.length,'filme lançamento','filmes lançamentos')} sem trailer no acervo`}),
-        el('small',{textContent:`Prioridade: ${pend.slice(0,3).map(x=>x.titulo).join(', ')}${pend.length>3?'…':''}. Suba 1 vez e fica pronto em 1 clique para todos os clientes.`})),
-      el('button',{type:'button',className:'p-btn prim',textContent:'Alimentar agora',onclick:()=>{ aba='trailers'; T.modo='prioridade'; recado(''); pintar(); carregarAcervoTrailers(); }})));
+        el('b',{textContent:partes.join(' · ')}),
+        el('small',{textContent:nPed?`Pedidos: ${T.pedidos.slice(0,3).map(x=>x.titulo).join(', ')}${nPed>3?'…':''}. Avalie e suba em 1 clique.`:`Prioridade: ${pend.slice(0,3).map(x=>x.titulo).join(', ')}${pend.length>3?'…':''}. Suba 1 vez e fica pronto para todos.`})),
+      el('button',{type:'button',className:'p-btn prim',textContent:nPed?'Avaliar pedidos':'Alimentar agora',onclick:()=>{ aba='trailers'; T.modo=nPed?'pedidos':'prioridade'; recado(''); pintar(); carregarAcervoTrailers(false); }})));
   }
   async function carregarAcervoTrailers(silencioso=false){
     if(!dono()) return;
     T.carregando=true; T.erro=''; if(!silencioso&&aba==='trailers') pintarTrailers();
     try{
-      const [ac,ct]=await Promise.all([apiFilmes('/admin/trailers'),T.cats.length?Promise.resolve({itens:T.cats}):apiFilmes('/categorias?v=7').catch(()=>({itens:[]}))]);
+      const [ac,pd,ct]=await Promise.all([
+        apiFilmes('/admin/trailers'),
+        apiFilmes('/admin/pedidos-trailer').catch(()=>({itens:[]})),
+        T.cats.length?Promise.resolve({itens:T.cats}):apiFilmes('/categorias?v=7').catch(()=>({itens:[]}))
+      ]);
       T.acervo=new Map((ac.itens||[]).map(x=>[x.chave,x]));
       T.lista=ac.itens||[];
+      T.pedidos=(pd.itens||[]).filter(x=>!T.acervo.has(x.chave));
       if(ct&&Array.isArray(ct.itens)&&ct.itens.length){
         T.cats=ct.itens;
         const catsLanc=T.cats.filter(c=>c.tipo==='filme'&&/lan[çc]amento|novidade|2026|estreia|cinema|rec[eé]m/i.test(c.nome||'')).slice(0,2);
@@ -330,6 +338,15 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
       }
     }catch(e){ if(!silencioso) T.erro='Não consegui abrir o acervo agora ('+(e.message||'erro')+').'; }
     finally{ T.carregando=false; pintarAlertaLancamentos(); if(aba==='trailers') pintarTrailers(); else if(D) pintar(); }
+  }
+  async function dispensarPedidoTrailer(chave,btn){
+    btn.disabled=true; recado('');
+    try{
+      await apiFilmes('/admin/pedido-trailer?chave='+encodeURIComponent(chave),{method:'DELETE'});
+      T.pedidos=T.pedidos.filter(x=>x.chave!==chave);
+      recado('Pedido dispensado.',true);
+      pintarAlertaLancamentos(); pintarTrailers();
+    }catch(e){ recado('Erro ao dispensar pedido: '+(e.message||'')); btn.disabled=false; }
   }
   async function carregarCategoriaTrailers(sel){
     if(!sel) return;
@@ -379,6 +396,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
       if(!r.ok) throw new Error(j.erro||('erro '+r.status));
       T.acervo.set(j.chave,{chave:j.chave,tamanho:j.tamanho||file.size,titulo:it.titulo,enviado_em:new Date().toISOString()});
       T.lista=[...T.acervo.values()];
+      T.pedidos=T.pedidos.filter(x=>x.chave!==j.chave);
       recado(`Trailer salvo no acervo (${j.chave} · ${fmtMB(j.tamanho||file.size)}). Já sai em 1 clique no gerador!`,true);
       pintarAlertaLancamentos(); pintarTrailers();
     }catch(e){ recado('Não consegui enviar o trailer: '+(e.message||'erro')); btn.disabled=false; btn.textContent=origTxt; }
@@ -398,7 +416,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     const pend=lancamentosPendentes();
     const topo=el('section',{className:'p-card'},
       el('div',{className:'tr-bar'},
-        el('div',{},el('h3',{textContent:'Acervo de Trailers (Cloudflare R2)'}),el('small',{textContent:`${plural(T.lista.length,'trailer pronto','trailers prontos')} no acervo · ${fmtMB(totalBytes)} de 10 GB grátis · ${plural(pend.length,'lançamento pendente','lançamentos pendentes')}`})),
+        el('div',{},el('h3',{textContent:'Acervo de Trailers (Cloudflare R2)'}),el('small',{textContent:`${plural(T.lista.length,'trailer pronto','trailers prontos')} no acervo · ${fmtMB(totalBytes)} de 10 GB grátis · ${plural(T.pedidos.length,'pedido','pedidos')} · ${plural(pend.length,'lançamento pendente','lançamentos pendentes')}`})),
         el('div',{className:'acoes'},el('button',{type:'button',className:'p-btn',textContent:T.carregando?'Atualizando...':'Atualizar acervo',disabled:T.carregando,onclick:()=>carregarAcervoTrailers(false)}))));
     const inBusca=el('input',{type:'search',value:T.busca,placeholder:'Buscar filme ou série no catálogo (ex.: Enfeitiçadas)'});
     inBusca.addEventListener('input',e=>{ T.busca=e.target.value; });
@@ -409,6 +427,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     selCat.addEventListener('change',e=>{ T.catSel=e.target.value; T.busca=''; inBusca.value=''; carregarCategoriaTrailers(T.catSel); });
     const bBuscar=el('button',{type:'button',className:'p-btn prim',textContent:T.buscando?'Buscando...':'Buscar no catálogo',disabled:T.buscando,onclick:()=>buscarCatalogoTrailers(T.busca)});
     const chips=el('div',{className:'tr-chips',style:'margin-top:10px'},
+      el('button',{type:'button',className:'f-chip','aria-pressed':String(T.modo==='pedidos'),textContent:`🎟️ Pedidos dos clientes (${T.pedidos.length})`,onclick:()=>{ T.modo='pedidos'; pintarTrailers(); }}),
       el('button',{type:'button',className:'f-chip','aria-pressed':String(T.modo==='prioridade'),textContent:`🔥 Lançamentos pendentes (${pend.length})`,onclick:()=>{ T.modo='prioridade'; pintarTrailers(); }}),
       el('button',{type:'button',className:'f-chip','aria-pressed':String(T.modo==='acervo'),textContent:`✅ Já no acervo (${T.lista.length})`,onclick:()=>{ T.modo='acervo'; pintarTrailers(); }}),
       T.resultados.length>0&&el('button',{type:'button',className:'f-chip','aria-pressed':String(T.modo==='busca'),textContent:`🔍 Busca (${T.resultados.length})`,onclick:()=>{ T.modo='busca'; pintarTrailers(); }}));
@@ -420,6 +439,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
 
     let itensMostrar=[];
     if(T.modo==='busca') itensMostrar=T.resultados;
+    else if(T.modo==='pedidos') itensMostrar=T.pedidos;
     else if(T.modo==='acervo') itensMostrar=T.lista.map(x=>{ const m=/^(filme|serie)_(\d+)\.mp4$/.exec(x.chave); return {tipo:m?m[1]:'filme',id:m?m[2]:'',chave:x.chave,titulo:x.titulo||x.chave}; });
     else itensMostrar=pend.length?pend:T.lancamentos;
 
@@ -431,19 +451,21 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
       bSubir.addEventListener('click',()=>inFile.click());
       inFile.addEventListener('change',()=>{ const f=inFile.files&&inFile.files[0]; if(f) enviarTrailerR2(it,f,bSubir); inFile.value=''; });
       const bRem=tem?el('button',{type:'button',className:'p-btn perigo',textContent:'Remover',onclick:e=>removerTrailerR2(chave,e.currentTarget)}):null;
+      const bDisp=!tem&&T.modo==='pedidos'?el('button',{type:'button',className:'p-btn perigo',textContent:'Dispensar',onclick:e=>dispensarPedidoTrailer(chave,e.currentTarget)}):null;
       return el('li',{className:'tr-item'},
         el('div',{className:'tr-info'},
           el('b',{textContent:it.titulo}),
-          el('small',{textContent:`${it.tipo==='serie'?'Série':'Filme'} · arquivo automático: ${chave}${tem?` · ${fmtMB(tem.tamanho)}`:''}`})),
+          el('small',{textContent:`${it.tipo==='serie'?'Série':'Filme'} · arquivo automático: ${chave}${tem?` · ${fmtMB(tem.tamanho)}`:''}${it.pedidos?` · ${plural(it.pedidos,'pedido','pedidos')} de clientes`:''}`})),
         el('div',{className:'tr-acoes'},
-          !tem&&it.prioridade&&el('span',{className:'c-tag prio',textContent:'🔥 Prioridade'}),
+          !tem&&it.pedidos&&el('span',{className:'c-tag prio',textContent:`🎟️ ${plural(it.pedidos,'pedido','pedidos')}`}),
+          !tem&&!it.pedidos&&it.prioridade&&el('span',{className:'c-tag prio',textContent:'🔥 Prioridade'}),
           el('span',{className:'c-tag '+(tem?'sim':'meio')},el('i'),tem?'No acervo':'Sem trailer'),
-          inFile,bSubir,bRem));
-    }):[el('li',{className:'tr-item'},el('span',{style:'color:#93a4b8',textContent:T.modo==='acervo'?'Nenhum trailer no acervo ainda.':'Todos os lançamentos recentes já têm trailer no acervo!'}))]));
+          inFile,bSubir,bDisp,bRem));
+    }):[el('li',{className:'tr-item'},el('span',{style:'color:#93a4b8',textContent:T.modo==='pedidos'?'Nenhum pedido de trailer pendente.':T.modo==='acervo'?'Nenhum trailer no acervo ainda.':'Todos os lançamentos recentes já têm trailer no acervo!'}))]));
     box.replaceChildren(topo,buscaCard,ul);
   }
 
-  function pintar(){ if(!D) return; const t=D.clientes, rs=sub()?t.filter(c=>c.revendedor):[], cs=sub()?t.filter(c=>!c.revendedor):t, pend=lancamentosPendentes().length, abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length],['whatsapp','WhatsApp',Z.conversas.reduce((s,c)=>s+(c.unread||0),0)||null],['trailers','Trailers',pend||T.lista.length||null]]:[['clientes','Clientes',cs.length],['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
+  function pintar(){ if(!D) return; const t=D.clientes, rs=sub()?t.filter(c=>c.revendedor):[], cs=sub()?t.filter(c=>!c.revendedor):t, pend=lancamentosPendentes().length+T.pedidos.length, abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length],['whatsapp','WhatsApp',Z.conversas.reduce((s,c)=>s+(c.unread||0),0)||null],['trailers','Trailers',pend||T.lista.length||null]]:[['clientes','Clientes',cs.length],['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
     $('tClientes').textContent=dono()?'Painel Administrativo':'Painel de Revenda';
     $('saldo').hidden=dono(); $('saldo').replaceChildren(el('b',{textContent:D.eu.creditos_por_plano?resumoSaldos(D.eu):D.eu.creditos}),D.eu.creditos_por_plano?'':(D.eu.creditos===1?' crédito':' créditos'));
     $('abas').replaceChildren(...abas.map(([k,n,q])=>{ const b=el('button',{type:'button',role:'tab'},n,q!=null&&el('em',{textContent:q})); b.setAttribute('aria-selected',k===aba); b.addEventListener('click',()=>{ aba=k; filtro=''; aberto=''; recado(''); if(k==='whatsapp'){ iniciarTimerZap(); carregarZap(); } else { pararTimerZap(); } if(k==='trailers'){ carregarAcervoTrailers(false); } pintar(); }); return b; }));
