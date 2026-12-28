@@ -1,5 +1,5 @@
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
-const ALLOWED_ORIGINS = new Set(["https://pedrinhoolindio-alt.github.io"]);
+const ALLOWED_ORIGINS = new Set(["https://studio.quasaria.com.br", "https://pedrinhoolindio-alt.github.io"]);
 const MAX_PROMPT_LENGTH = 7000;
 const MAX_BODY_BYTES = 7 * 1024 * 1024;
 const FORMATS = { story:[768,1344], feed:[1024,1280], square:[1024,1024], landscape:[1344,768] };
