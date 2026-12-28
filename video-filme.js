@@ -221,20 +221,6 @@ const VideoFilme = (() => {
     rad.addColorStop(0, U.cor(k, .22)); rad.addColorStop(1, U.cor(k, 0));
     cFun.save(); cFun.globalCompositeOperation = 'screen'; cFun.fillStyle = rad; cFun.fillRect(0, 0, W, H); cFun.restore();
 
-    // Arte nítida para o modo automático (sem trailer): respeita escolha Arte cheia ou Cartaz
-    const camArte = novaTela(W, H), cArt = U.ctxDe(camArte);
-    if (d.modelo === 'cartaz' && d.cartazImg) {
-      cArt.drawImage(camFundo, 0, 0, W, H);
-      const ci = d.cartazImg, [ca, cb] = [ci.naturalWidth || ci.width, ci.naturalHeight || ci.height];
-      const padT = H * .045, maxH = Math.max(H * .32, yT - padT - H * .02), maxW = W * .82;
-      const sc = Math.min(maxW / ca, maxH / cb), cw = ca * sc, ch = cb * sc, cx = (W - cw) / 2, cy = padT + (maxH - ch) * .5;
-      cArt.save(); cArt.shadowColor = U.cor(k, .75); cArt.shadowBlur = W * .075; cArt.fillStyle = '#000'; cArt.fillRect(cx, cy, cw, ch); cArt.restore();
-      cArt.imageSmoothingQuality = 'high'; cArt.drawImage(ci, cx, cy, cw, ch);
-      cArt.strokeStyle = 'rgba(255,255,255,.26)'; cArt.lineWidth = 2; cArt.strokeRect(cx + 1, cy + 1, cw - 2, ch - 2);
-    } else {
-      cArt.drawImage(d.arte(W, H), 0, 0, W, H);
-    }
-
     // Camada de efeito (borda e riscos de energia do modelo-filme.js quando ativo)
     let camEfeito = null;
     const ef = typeof d.efeito === 'number' ? Banner.EFEITOS[d.efeito] : (Banner.EFEITOS || []).find(e => e.nome === d.efeito) || Banner.EFEITOS[d.efeito || 0];
@@ -251,7 +237,7 @@ const VideoFilme = (() => {
       r: 1.5 + (i % 4) * 1.1, v: 0.015 + (i % 5) * 0.008, fase: i * 1.3
     }));
 
-    return { W, H, m, a, k, y0, yT, P, d, camTit, camSelos, camSin, camMarca, camFundo, camArte, camEfeito, particulas };
+    return { W, H, m, a, k, y0, yT, P, d, camTit, camSelos, camSin, camMarca, camFundo, camEfeito, particulas };
   }
 
   function retanguloArredondado(c, x, y, w, h, r) {
@@ -273,7 +259,6 @@ const VideoFilme = (() => {
   // Desenha um quadro em tempo t (segundos) no canvas final (escala s = cfg.width / W)
   function desenharQuadro(c, L, t, dur, vEl, modo, anim, corte) {
     const U = Banner.util, { W, H, a, k, y0, yT, P } = L;
-    const p = dur > 0 ? lim(t / dur) : 0;
     c.save();
     c.fillStyle = '#05070c';
     const parou = anim === 'continuo' || t > 1.5, pontos = L.particulas.map(pt => { const yy = ((pt.y - t * pt.v) % 1 + 1) % 1, op = (0.16 + 0.14 * Math.sin(t * 2 + pt.fase)) * (1 - Math.abs(yy - .5) * 1.4); return op <= 0.02 ? null : { x: (pt.x + Math.sin(t * .9 + pt.fase) * .012) * W, y: yy * H, r: pt.r, op }; }).filter(Boolean);
@@ -314,24 +299,10 @@ const VideoFilme = (() => {
       c.drawImage(base, 0, 0, W, H); filme();
       L._antes = parou ? { c, pontos } : null;
     } else {
-      if (vw > 0 && vh > 0) {
-        // Tela cheia (cover centralizado)
-        const esc = Math.max(W / vw, H / vh), dw = vw * esc, dh = vh * esc;
-        c.fillRect(0, 0, W, H); c.imageSmoothingQuality = 'medium';
-        c.drawImage(vEl, vx, vy, vw, vh, (W - dw) / 2, (H - dh) * .35, dw, dh);
-      } else {
-        // Modo automático sem trailer: arte do filme com movimento suave cinematográfico (Ken Burns)
-        const zoom = 1.0 + 0.085 * p;
-        const panX = (p - 0.5) * -W * 0.032;
-        const panY = (p - 0.5) * -H * 0.02;
-        c.fillRect(0, 0, W, H);
-        c.save();
-        c.translate(W / 2 + panX, H / 2 + panY);
-        c.scale(zoom, zoom);
-        c.imageSmoothingQuality = 'high';
-        c.drawImage(L.camArte, -W / 2, -H / 2, W, H);
-        c.restore();
-      }
+      // Tela cheia (cover centralizado)
+      const esc = Math.max(W / vw, H / vh), dw = vw * esc, dh = vh * esc;
+      c.fillRect(0, 0, W, H); c.imageSmoothingQuality = 'medium';
+      c.drawImage(vEl, vx, vy, vw, vh, (W - dw) / 2, (H - dh) * .35, dw, dh);
       pedaco(c, L, sombra(), 0, 0, W, H * .16); pedaco(c, L, sombra(), 0, Math.max(y1, H * .16), W, H);
     }
 
@@ -440,7 +411,7 @@ const VideoFilme = (() => {
   }
 
   // Cache local + deduplicação para trailers MP4 autorizados (ex.: R2 próprio via servidor-filmes)
-  const CAIXA_TR = 'quasar-trailers-v1', emBusca = new Map();
+  const CAIXA_TR = 'quasar-trailers-v1', emBusca = new Map(), sem = it => { it._semTrailerAuto = true; it._trailerErro = false; return null; }, falhou = it => { it._trailerErro = true; return null; };
   async function buscarTrailerAutorizado(it, passe, status) {
     if (it.trailer && it.trailer.url) return it.trailer;
     if (it._semTrailerAuto || typeof Catalogo === 'undefined' || !Catalogo.ligado || !Catalogo.ligado()) return null;
@@ -465,11 +436,12 @@ const VideoFilme = (() => {
             try { r = await fetch(u, { headers: h }); if (r.status < 500) break; } catch (e) {}
             if (tent === 0) await espera(800);
           }
-          if (!r || !r.ok) { it._semTrailerAuto = true; return null; }
+          if (r && r.status === 404) return sem(it); // o servidor disse que não tem. Qualquer outra falha não quer dizer isso
+          if (!r || !r.ok) return falhou(it);
           ct = r.headers.get('content-type') || 'video/mp4';
-          if (!ct.startsWith('video/')) { it._semTrailerAuto = true; return null; }
+          if (!ct.startsWith('video/')) return falhou(it);
           blob = await r.blob();
-          if (!blob || blob.size < 20000) { it._semTrailerAuto = true; return null; }
+          if (!blob || blob.size < 20000) return falhou(it);
           try { const c = await caches.open(CAIXA_TR); await c.put(cacheKey, new Response(blob, { headers: { 'Content-Type': ct } })); } catch (e) {}
         }
         status && status('Processando vídeo...');
@@ -481,8 +453,7 @@ const VideoFilme = (() => {
         return it.trailer;
       } catch (e) {
         console.warn('trailer autorizado', e && e.message);
-        it._semTrailerAuto = true;
-        return null;
+        return falhou(it);
       } finally {
         emBusca.delete(chave);
       }
@@ -504,11 +475,9 @@ const VideoFilme = (() => {
       if (parou()) return null;
     }
 
-    if (!(it.trailer && it.trailer.url)) {
-      status('Preparando banner animado...');
-    } else {
-      status('Preparando banner com trailer...');
-    }
+    // sem trailer não há vídeo: a tela oferece Pedir trailer
+    if (!(it.trailer && it.trailer.url)) return it._trailerErro ? { erro: true } : (sem(it), { semTrailer: true });
+    status('Preparando banner com trailer...');
 
     aviso(0.05);
     // as letras do banner precisam estar abertas nesta página antes de medir o texto; sem isso o primeiro vídeo saía com outra letra na sinopse
@@ -518,13 +487,11 @@ const VideoFilme = (() => {
     d.cliente = visao(p);
     if (parou()) return null;
 
-    const tr = it.trailer || null;
-    if (tr && tr.url) status('Montando vídeo com trailer...');
-    const durReq = tr && tr.dur != null ? Number(tr.dur) : (tr && tr.url ? 0 : 8);
-    const dur = tr && tr.url
-      ? Math.max(4, Math.min(180, durReq > 0 ? Math.min(durReq, tr.duracao) : tr.duracao))
-      : Math.max(4, Math.min(30, durReq || 8));
-    const ini = tr && tr.url && durReq > 0 ? lim(Number(tr.ini) || 0, 0, Math.max(0, tr.duracao - dur)) : 0;
+    const tr = it.trailer;
+    status('Montando vídeo com trailer...');
+    const durReq = Number(tr.dur) || 0;
+    const dur = Math.max(4, Math.min(180, durReq > 0 ? Math.min(durReq, tr.duracao) : tr.duracao));
+    const ini = durReq > 0 ? lim(Number(tr.ini) || 0, 0, Math.max(0, tr.duracao - dur)) : 0;
     const modo = (tr && tr.modo) || 'cinema';
     const anim = (tr && tr.anim) || 'suave';
     const querSom = !!(tr && tr.url && tr.som !== false && comprimirSom);
@@ -594,6 +561,7 @@ const VideoFilme = (() => {
             let img = null, m0 = agora();
             if (leitor) { try { img = await leitor.quadro(ini + t); } catch (e) { console.warn('trailer', e && e.message); leitor.fechar(); leitor = null; vEl = await abrirVideo(tr.url).catch(() => null); } }
             if (!img && vEl) { await irPara(vEl, Math.min(Math.max(0, (vEl.duration || dur) - 0.04), ini + t)); img = parado(vEl); }
+            if (!img || !(img.videoWidth || img.displayWidth)) throw new Error('o trailer não abriu');
             if (parou()) return null;
             if (M) { M.ler += agora() - m0; m0 = agora(); }
             ctx.save();

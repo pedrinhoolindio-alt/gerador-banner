@@ -70,11 +70,11 @@ async function cenaDoItem(it){ if(it.tipo==='lista'){ const w=++pedidoCena, f=SE
 
 // ---------- medidas: tudo sai da altura e da largura úteis da janela ----------
 let L={};
-// linhas a mais no pé do banner aberto: o contador de vídeos e o botão Pedir trailer. O banner encolhe para dar lugar a elas
-const alturaExtra=ag=>['cotaSimples','pedirTrailerBtn'].reduce((a,id)=>{ const e=$(id); return e&&!e.hidden?a+(id==='pedirTrailerBtn'?56:44)+ag:a; },0), acertarAcoes=()=>{ if(L.W&&alturaExtra(L.ag)!==L.extra) medir(); };
+// linhas a mais no pé do banner aberto: o contador de vídeos e o botão Pedir trailer, que fica no lugar de Baixar. O banner encolhe para dar lugar a elas
+const alturaExtra=(ag,hb)=>['cotaSimples','pedirTrailerBtn'].reduce((a,id)=>{ const e=$(id); return e&&!e.hidden?a+(id==='pedirTrailerBtn'?56-hb:44+ag):a; },0), acertarAcoes=()=>{ if(L.W&&alturaExtra(L.ag,L.hb)!==L.extra) medir(); };
 function medir(){ const W=innerWidth,H=innerHeight, pe=W/H<.92; if(pe!==PE){ PE=pe; vistaAtual=null; } const u=Math.max(4.6,Math.min(H/100,W/(pe?56:150),11)), m=pe?Math.max(18,W*.05):Math.max(24,W*.045), curta=!pe&&H<600, ht=pe?Math.max(84,u*9.6+16):Math.max(48,Math.min(72,u*8)); B.classList.toggle('pe',pe); B.classList.toggle('curta',curta);
   const ch=pe?Math.min(H*.25,W*.52,330):Math.min(H*.255,270), cw=ch*.8, bt=pe?Math.max(64,H*.085):Math.max(50,u*8.4), hb=pe?50:curta?42:Math.max(46,Math.min(56,u*6)), hf=pe?42:curta?36:Math.max(40,Math.min(48,u*5)), ag=pe?10:Math.max(8,u*1.2), ab=pe?Math.max(16,H*.024):Math.max(16,u*3.4);
-  L.extra=alturaExtra(ag); const ha=(pe?hf+hb+ag:hf*2+hb+ag*2)+L.extra; let col,ph,px,py;
+  L.extra=alturaExtra(ag,hb); const ha=(pe?hf+hb+ag:hf*2+hb+ag*2)+L.extra; let col,ph,px,py;
   if(pe){ col=W-2*m; ph=Math.min((H-ha-ab)*.62,(W-2*m)*1.25,760); }
   else { const topo=Math.max(18,u*3); ph=Math.min(H-ha-ab-topo-u*2.4,(W*.30)/.8,820); col=Math.max(ph*.8,curta?250:270); }
   L={W,H,u,m,ht,ch,cw,bt,hb,hf,ag,ab,ha,col,ph,curta,pt:H*(H<700?.40:.45)}; const s=B.style, p=(k,v)=>s.setProperty('--'+k,typeof v==='number'?v+'px':v);

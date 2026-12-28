@@ -197,8 +197,9 @@ body:not(.chegou) #inicio{visibility:hidden}.indo #inicio{overflow:hidden}
 .tr-status-card.ok{background:rgba(25,227,90,.12);border-color:rgba(25,227,90,.42)}
 .tr-status-card b{font-size:16px;line-height:1.3}
 .tr-status-card small{font-size:13.5px;color:#d6e0ea;line-height:1.4}
+#acoes>#pedirTrailerBtn{order:9}.sem-trailer #descer,.sem-trailer #ajustar{display:none!important}
 .tr-pedir,#acoes>#pedirTrailerBtn{grid-column:1/-1;width:100%;height:56px;border-radius:10px;border:0;background:#ffb21f;color:#1a1200;font:inherit;font-size:19px;font-weight:800;cursor:pointer;text-align:center}.tr-pedir:active,#pedirTrailerBtn:active{transform:scale(.985)}.tr-pedir:disabled,#acoes>#pedirTrailerBtn:disabled{opacity:1;background:rgba(25,227,90,.14);box-shadow:inset 0 0 0 1.5px rgba(25,227,90,.5);color:#c9ffd9;cursor:default}[data-tela=painel] #pedirTrailerBtn,[data-tela=painel] #cotaSimples{display:none}
-.pe #modos button,.pe #baixar{min-height:48px;font-size:15.5px}
+.pe #modos{height:48px}.pe #modos button,.pe #baixar{font-size:15.5px}.pe #baixar{min-height:48px}
 #cotaSimples{grid-column:1/-1;width:100%;height:44px;padding:8px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(16,25,43,.85);color:#eaf2ff;font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:center}
 #cotaSimples.zerou{background:rgba(25,195,89,.18);border-color:rgba(25,195,89,.55);color:#7bffac}
 #cotaPix{position:fixed;inset:0;z-index:999;display:grid;place-items:center;padding:20px;background:rgba(5,9,16,.78);backdrop-filter:blur(6px)}
