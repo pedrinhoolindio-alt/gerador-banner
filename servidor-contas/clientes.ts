@@ -3,8 +3,8 @@
 // As contas de crédito, transferência e vencimento acontecem no banco (planos.sql + crm-integracao.sql), numa operação só.
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
-const SITES = ["https://pedrinhoolindio-alt.github.io", "https://quasar-studio.pedrinhoolindio.workers.dev"];
-const SITE_CONVITE = (Deno.env.get("QUASAR_SITE_URL") ?? "https://quasar-studio.pedrinhoolindio.workers.dev/entrar/").replace(/\/?$/, "/");
+const SITES = ["https://studio.quasaria.com.br", "https://pedrinhoolindio-alt.github.io", "https://quasar-studio.pedrinhoolindio.workers.dev"];
+const SITE_CONVITE = (Deno.env.get("QUASAR_SITE_URL") ?? "https://studio.quasaria.com.br/entrar/").replace(/\/?$/, "/");
 const adm = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
 const SEMPRE = "876000h", RUIM = "Não deu certo agora. Tente de novo.";
 

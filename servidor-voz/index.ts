@@ -3,7 +3,7 @@
 // ela só recebe gravações que o dono já fez, a fala do jogo e o final com o nome da empresa.
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
-const SITES = ["https://pedrinhoolindio-alt.github.io", "https://quasar-studio.pedrinhoolindio.workers.dev"];
+const SITES = ["https://studio.quasaria.com.br", "https://pedrinhoolindio-alt.github.io", "https://quasar-studio.pedrinhoolindio.workers.dev"];
 const adm = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false, autoRefreshToken: false } });
 // quantas gravações novas por dia: falas de jogo e finais com o nome da empresa. Para trocar sem mexer no código, crie o segredo NARRACOES_POR_DIA no Supabase
 const POR_DIA = Number(Deno.env.get("NARRACOES_POR_DIA")) || 10, NOMES_POR_DIA = 20, tetoDe = (t: string) => t.length <= 60 ? NOMES_POR_DIA : POR_DIA;
