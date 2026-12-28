@@ -19,6 +19,10 @@
 /* cartas da chegada: cada painel desenhado uma vez, para a folha se abrir sem redesenhar nada */
 .mz-cartas,.mz-carta,.mz-base,.mz-luz,.mz-corte,.mz-chapa{position:absolute;left:0;top:0;pointer-events:none}
 .mz-cartas{width:100%;height:100%;z-index:20;color:#f5f8fb;text-align:left}
+.mz-fixas{z-index:2}
+.mz-oco{background:none}.mz-oco>*{visibility:hidden}
+.mz-solto .mz-nome,.mz-solto .mz-selo{will-change:transform}.mz-solto .mz-dobra,.mz-solto .mz-sombra,.mz-solto .mz-veu{will-change:opacity}
+.mz-aresta{position:absolute;left:0;top:0;width:100px;height:3px;background:#ffb21f;transform-origin:0 0;z-index:12;pointer-events:none;opacity:0;will-change:transform,opacity}
 .mz-chapa{transform-origin:0 0}
 .mz-carta{will-change:transform}
 .mz-luz{will-change:opacity}

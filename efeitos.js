@@ -18,9 +18,9 @@
     c.putImageData(im,0,0); const g=ctxDe(tela(W,H)); g.drawImage(c.canvas,0,0,W,H); const ks=Object.keys(guardada); if(ks.length>7) delete guardada[ks[0]]; return guardada[k]=g.canvas;
   }
   function faiscas(ctx,W,H,E,D,y0,y1){ const k=`f${W}${H}${E}${D}${y0|0}${y1|0}`; let v=guardada[k]; if(!v){ v=tela(W,H); soltarFaiscas(ctxDe(v),W,H,E,D,y0,y1); const ks=Object.keys(guardada); if(ks.length>7) delete guardada[ks[0]]; guardada[k]=v; } ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.drawImage(v,0,0); ctx.restore(); }
-  function soltarFaiscas(ctx,W,H,E,D,y0,y1){ let s=4242; const r=()=>(s=(s*16807)%2147483647)/2147483647; ctx.save(); ctx.globalCompositeOperation='lighter';
-    for(let i=0;i<150;i++){ const x=r()*W,y=y0+(y1-y0)*r(),t=1+Math.pow(r(),3)*4.2,a=.25+r()*.75; if(Math.abs(x-W/2)<W*.10&&r()<.4) continue; ctx.fillStyle=r()<.5?`rgba(255,214,130,${a})`:cor(x<W/2?E:D,a); ctx.shadowColor=ctx.fillStyle; ctx.shadowBlur=12;
-      ctx.beginPath(); ctx.ellipse(x,y,t*.7,t*(1+r()*1.6),(r()-.5)*1.4,0,7); ctx.fill(); } ctx.restore(); }
+  function soltarFaiscas(ctx,W,H,E,D,y0,y1){ let s=4242; const r=()=>(s=(s*16807)%2147483647)/2147483647; ctx.save(); ctx.globalCompositeOperation='lighter'; const q=ctxDe(tela(80,80)); // cada faísca num quadrinho: com brilho, desenhar direto custaria a tela inteira por faísca
+    for(let i=0;i<150;i++){ const x=r()*W,y=y0+(y1-y0)*r(),t=1+Math.pow(r(),3)*4.2,a=.25+r()*.75; if(Math.abs(x-W/2)<W*.10&&r()<.4) continue; q.fillStyle=r()<.5?`rgba(255,214,130,${a})`:cor(x<W/2?E:D,a); q.shadowColor=q.fillStyle; q.shadowBlur=12;
+      const X=Math.floor(x)-40, Y=Math.floor(y)-40; q.clearRect(0,0,80,80); q.beginPath(); q.ellipse(x-X,y-Y,t*.7,t*(1+r()*1.6),(r()-.5)*1.4,0,7); q.fill(); ctx.drawImage(q.canvas,X,Y); } ctx.restore(); }
 
   const sorte=n=>{ let s=n; return ()=>(s=(s*16807)%2147483647)/2147483647; };
   function poeira(c,W,H,E,D,F){ const r=sorte(77); for(let i=0;i<70;i++){ const x=r()*W,y=F.cabeca.topo+r()*(F.some[1]-F.cabeca.topo),t=6+Math.pow(r(),2.2)*46; U.brilho(c,x,y,t,x<W/2?E:D,.16+r()*.34,W,H); if(r()<.4) U.brilho(c,x,y,t*.35,'#ffffff',.35,W,H); } }

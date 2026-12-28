@@ -4,7 +4,7 @@
   const U=Banner.util, {tela,ctxDe,cor,rgb,misturar}=U;
   const sorte=n=>{ let s=n; return ()=>(s=(s*16807)%2147483647)/2147483647; };
   const FORA=9000; // desenha longe e traz só o brilho: assim funciona também no iPhone, que não tem ctx.filter
-  const clarao=(c,b,k,f,x=0,y=0)=>{ c.save(); c.shadowColor=k; c.shadowBlur=b; c.shadowOffsetX=FORA+x; c.shadowOffsetY=y; c.translate(-FORA,0); f(c); c.restore(); };
+  const clarao=(c,b,k,f,x=0,y=0)=>{ if(b>=20) return U.macio(c,b,k,f,x,y); c.save(); c.shadowColor=k; c.shadowBlur=b; c.shadowOffsetX=FORA+x; c.shadowOffsetY=y; c.translate(-FORA,0); f(c); c.restore(); };
   const forma=ps=>c=>{ c.beginPath(); ps.forEach(p=>c.lineTo(...p)); c.closePath(); c.fill(); };
 
   // cor acesa para luz: mantém o matiz do time, sem lavar
@@ -25,8 +25,11 @@
     [[E,-1],[D,1]].forEach(([k,l])=>{ clarao(c,120*g,cor(k,.75),lente(l*30*g,34*g)); clarao(c,46*g,cor(k,.95),lente(l*13*g,15*g)); c.fillStyle=cor(k,.75); lente(l*7*g,7*g)(c); });
     clarao(c,20*g,'rgba(255,255,255,.9)',lente(0,5*g)); c.fillStyle='#fff'; lente(0,3.6*g)(c);
     // raios finos saindo do corte
-    for(let i=0;i<16;i++){ const t=.08+.84*r(), l=i%2?1:-1, k=l<0?E:D; let [px,py]=ponto(t), a=(l<0?Math.PI:0)+(r()-.5)*1.9, tam=(26+r()*r()*150)*g, n=5+Math.floor(r()*4); c.save(); c.shadowColor=k; c.shadowBlur=14*g; c.lineCap='round';
-      for(let j=0;j<n;j++){ const b=a+(r()-.5)*1.5, s=tam/n*(.7+r()*.6), nx=px+Math.cos(b)*s, ny=py+Math.sin(b)*s; c.strokeStyle=cor(claro(k,.62),.9*(1-j/n)); c.lineWidth=Math.max(.8,2.9*g*(1-j/n)); c.beginPath(); c.moveTo(px,py); c.lineTo(nx,ny); c.stroke(); px=nx; py=ny; } c.restore(); }
+    for(let i=0;i<16;i++){ const t=.08+.84*r(), l=i%2?1:-1, k=l<0?E:D; let [px,py]=ponto(t), a=(l<0?Math.PI:0)+(r()-.5)*1.9, tam=(26+r()*r()*150)*g, n=5+Math.floor(r()*4); const ps=[[px,py]];
+      for(let j=0;j<n;j++){ const b=a+(r()-.5)*1.5, s=tam/n*(.7+r()*.6); px+=Math.cos(b)*s; py+=Math.sin(b)*s; ps.push([px,py]); }
+      // cada raio é desenhado num pedaço do tamanho dele: com brilho, cada traço custaria a tela inteira
+      const f=Math.ceil(32*g)+3, x0=Math.floor(Math.min(...ps.map(p=>p[0])))-f, y0=Math.floor(Math.min(...ps.map(p=>p[1])))-f, v=tela(Math.ceil(Math.max(...ps.map(p=>p[0])))+f-x0,Math.ceil(Math.max(...ps.map(p=>p[1])))+f-y0), q=ctxDe(v); q.translate(-x0,-y0); q.globalCompositeOperation='lighter'; q.shadowColor=k; q.shadowBlur=14*g; q.lineCap='round';
+      for(let j=0;j<n;j++){ q.strokeStyle=cor(claro(k,.62),.9*(1-j/n)); q.lineWidth=Math.max(.8,2.9*g*(1-j/n)); q.beginPath(); q.moveTo(...ps[j]); q.lineTo(...ps[j+1]); q.stroke(); } c.drawImage(v,x0,y0); }
     // fagulhas
     for(let i=0;i<120;i++){ const t=r(), l=r()<.5?-1:1, k=l<0?E:D, ds=-Math.log(1-r()*.97)*46*g, [px,py]=ponto(t), a=(l<0?Math.PI:0)+(r()-.5)*1.7, s=(3+r()*r()*24)*g, X=px+Math.cos(a)*ds, Y=py+Math.sin(a)*ds; c.strokeStyle=cor(claro(k,r()*.8),.35+.65*r()); c.lineWidth=(.8+r()*2)*g; c.beginPath(); c.moveTo(X,Y); c.lineTo(X+Math.cos(a)*s,Y+Math.sin(a)*s); c.stroke(); }
     // clarão deitado no meio

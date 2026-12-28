@@ -20,10 +20,21 @@ const Banner = (() => {
       comp:{y:22,h:100}, cabeca:{topo:78,alt:226}, xE:420, xD:1180, some:[560,745],
       escudo:{y:500,h:230,dx:200}, data:{y:640,s:30}, nome1:690, nomeS:66, entre:58,
       canais:{y:790,s:24}, cliente:{y:838,h:66,s:33}, teto:0.42, arq:[480,300] }});
+  // capa da fila e primeira prévia: o mesmo desenho em 2/3 do tamanho, que é o tamanho em que ela aparece. ESCALA encolhe junto as medidas fixas (sombras e desfoques)
+  const reduzido=(o,k)=>Array.isArray(o)?o.map(v=>reduzido(v,k)):o&&typeof o==='object'?Object.fromEntries(Object.entries(o).map(([n,v])=>[n,/^(xE|xD|l)$/.test(n)&&Math.abs(v)<1?v:reduzido(v,k)])):typeof o==='number'?o*k:o;
+  for(const f of ['feed','story','quadrado']) Object.defineProperty(FORMATOS,'capa-'+f,{value:{...reduzido(FORMATOS[f],2/3),teto:FORMATOS[f].teto}}); let ESCALA=1; const escala=k=>{ ESCALA=k; };
   const FONTE = 'Archivo, "Archivo Black", Arial, sans-serif';
 
   const tela = (w,h) => { const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w)); c.height=Math.max(1,Math.round(h)); return c; };
   const ctxDe = c => { const x=c.getContext('2d',{willReadFrequently:true}); x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high'; return x; };
+  // Luz ou sombra bem macia: o borrão é feito numa tela reduzida e volta ao tamanho cheio. Ali só há tom suave, então o resultado é o mesmo por uma fração do trabalho.
+  // f desenha a forma; só a luz dela aparece (longe: a forma fica fora da tela, o que também funciona no iPhone, que não tem ctx.filter)
+  const LONGE=9000;
+  function macio(ctx,b,k,f,dx=0,dy=0){ const W=ctx.canvas.width, H=ctx.canvas.height, e=Math.max(1,Math.min(8,Math.floor(b/9))), m=ctx.getTransform(), v=tela(W/e,H/e), x=ctxDe(v), ex=v.width/W, ey=v.height/H;
+    x.setTransform(m.a*ex,m.b*ey,m.c*ex,m.d*ey,m.e*ex-LONGE,m.f*ey); x.fillStyle=ctx.fillStyle; x.strokeStyle=ctx.strokeStyle; x.lineWidth=ctx.lineWidth; x.lineJoin=ctx.lineJoin; x.lineCap=ctx.lineCap; x.font=ctx.font; x.textAlign=ctx.textAlign; x.textBaseline=ctx.textBaseline;
+    x.shadowColor=k; x.shadowBlur=b*ex; x.shadowOffsetX=LONGE+dx*ex; x.shadowOffsetY=dy*ey; f(x); ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.shadowColor='rgba(0,0,0,0)'; ctx.drawImage(v,0,0,W,H); ctx.restore(); }
+  // a forma com a sombra dela atrás
+  function comSombra(ctx,b,k,f,dx=0,dy=0){ if(b>=20){ macio(ctx,b,k,f,dx,dy); return f(ctx); } ctx.save(); ctx.shadowColor=k; ctx.shadowBlur=b; ctx.shadowOffsetX=dx; ctx.shadowOffsetY=dy; f(ctx); ctx.restore(); }
   const larg = i => i.naturalWidth||i.width, alt = i => i.naturalHeight||i.height;
   const rgb = hex => { const n=parseInt((hex||'#888888').replace('#',''),16); return [n>>16&255,n>>8&255,n&255]; };
   const cor = (hex,a) => `rgba(${rgb(hex).join(',')},${a})`;
@@ -104,11 +115,15 @@ const Banner = (() => {
     const im=c.createImageData(w,h), d=im.data, Y=new Float32Array(w*h);
     for(let r=0;r<h;r++) for(let q=0;q<w;q++){ let R=0,G=0,Z=0,T=0; for(let j=0;j<6;j++){ const u=((iy[r*6+j]-l0)*w+q)*4, v=vy[r*6+j]; R+=m[u]*v; G+=m[u+1]*v; Z+=m[u+2]*v; T+=m[u+3]*v; } const u=(r*w+q)*4; if(T<=1) continue; let a=T>255?1:T/255; if(k>1.25){ a=Math.max(0,Math.min(1,(a-.16)/.68)); a=a*a*(3-2*a); } a*=255; /* contorno do recorte mais firme */ d[u]=R/T; d[u+1]=G/T; d[u+2]=Z/T; d[u+3]=a; Y[r*w+q]=.3*d[u]+.59*d[u+1]+.11*d[u+2]; }
     firmar(d,Y,w,h,k); const t=tela(w,h); ctxDe(t).putImageData(im,0,0); c.drawImage(t,x0,y0); }
-  function firmar(d,Y,w,h,k){ const n=w*h, r=Math.max(1,Math.round(k*.8)), forca=Math.min(1,.35+k*.27), b=new Float32Array(Y), lo=new Float32Array(Y), hi=new Float32Array(Y), t=new Float32Array(n);
-    // média, menor e maior luz em volta de cada ponto, primeiro na linha e depois na coluna
-    const passar=(o,f)=>{ for(const [p,q,e] of [[1,w,h],[w,h,w]]) { t.set(o); for(let l=0;l<e;l++){ const z=p===1?l*w:l; for(let i=0;i<q;i++){ let v=f===0?0:t[z+i*p]; for(let j=-r;j<=r;j++){ const u=t[z+Math.max(0,Math.min(q-1,i+j))*p]; if(f===0) v+=u; else if(f<0?u<v:u>v) v=u; } o[z+i*p]=f===0?v/(2*r+1):v; } } } };
-    passar(b,0); passar(b,0); passar(lo,-1); passar(hi,1);
-    for(let i=0,u=0;i<n;i++,u+=4){ if(d[u+3]<200) continue; const y=Y[i], D=y-b[i], sobra=3, z=Math.min(1,Math.max(0,(Math.abs(D)-1.5)/6)); let v=y+D*forca*z*z*(3-2*z); /* diferença pequena é pele e grão da foto: fica como está */ v=Math.max(lo[i]-sobra,Math.min(hi[i]+sobra,v)); const g=v-y; d[u]+=g; d[u+1]+=g; d[u+2]+=g; } }
+  function firmar(d,Y,w,h,k){ const n=w*h, r=Math.max(1,Math.round(k*.8)), forca=Math.min(1,.35+k*.27), b=new Float32Array(Y), t=new Float32Array(n), N=2*r+1;
+    // média da luz em volta de cada ponto, duas vezes: primeiro na linha e depois na coluna. Só a beira da imagem precisa de cuidado com o limite
+    const media=()=>{ t.set(b); for(let l=0;l<h;l++){ const z=l*w; for(let i=0;i<w;i++){ let v=0; if(i>=r&&i<w-r) for(let j=z+i-r,f=z+i+r;j<=f;j++) v+=t[j]; else for(let j=-r;j<=r;j++) v+=t[z+Math.max(0,Math.min(w-1,i+j))]; b[z+i]=v/N; } }
+      t.set(b); for(let l=0;l<h;l++){ const z=l*w, borda=l<r||l>=h-r; for(let i=0;i<w;i++){ let v=0; if(!borda) for(let j=z+i-r*w,f=z+i+r*w;j<=f;j+=w) v+=t[j]; else for(let j=-r;j<=r;j++) v+=t[Math.max(0,Math.min(h-1,l+j))*w+i]; b[z+i]=v/N; } } };
+    media(); media();
+    for(let i=0,u=0;i<n;i++,u+=4){ if(d[u+3]<200) continue; const y=Y[i], D=y-b[i], A=Math.abs(D); if(A<=1.5) continue; /* diferença pequena é pele e grão da foto: fica como está */ const sobra=3, z=Math.min(1,(A-1.5)/6); let v=y+D*forca*z*z*(3-2*z);
+      // a menor e a maior luz em volta, só para os pontos que mudam
+      let lo=y, hi=y; const X=i%w, L=(i-X)/w, x0=Math.max(0,X-r), x1=Math.min(w-1,X+r), y1=Math.min(h-1,L+r); for(let q=Math.max(0,L-r);q<=y1;q++) for(let p=q*w+x0,f=q*w+x1;p<=f;p++){ const e=Y[p]; if(e<lo) lo=e; else if(e>hi) hi=e; }
+      v=Math.max(lo-sobra,Math.min(hi+sobra,v)); const g=v-y; d[u]+=g; d[u+1]+=g; d[u+2]+=g; } }
 
   // Foto pequena demais: os dois jogadores diminuem juntos, no máximo 16%, para a foto não ser esticada além do que aguenta
   // Foto curta (retrato até o peito): os dois crescem e descem juntos, com o mesmo tamanho de rosto, até o corpo chegar na faixa do nome.
@@ -121,11 +136,12 @@ const Banner = (() => {
     const img=lado.foto; if(!img){ if(lado.escudo){ ctx.save(); ctx.globalAlpha=.16; caber(ctx,lado.escudo,L==='E'?F.xE-40:F.xD+40,F.cabeca.topo+F.cabeca.alt*.85,F.cabeca.alt*1.7,F.cabeca.alt*1.7,false); ctx.restore(); } return; }
     // o jogador já tratado fica guardado: trocar fundo, texto ou marca não refaz a foto
     const m=medir(img), aj=lado.ajuste||{}, esq=L==='E', chave=[NUM(img),m.topo,m.alt,m.cx,L,F.w,F.h,F.cabeca.topo,F.cabeca.alt,esq?F.xE:F.xD,F.some,aj.zoom||1,aj.x||0,aj.y||0,lado.cor,lado.luzCena||''].join(), tem=GUARDADOS.find(g=>g.chave===chave);
-    if(tem){ GUARDADOS.push(GUARDADOS.splice(GUARDADOS.indexOf(tem),1)[0]); ctx.save(); ctx.globalCompositeOperation='screen'; ctx.drawImage(tem.halo,0,0); ctx.restore(); ctx.drawImage(tem.cv,0,0); return; }
+    if(tem){ GUARDADOS.push(GUARDADOS.splice(GUARDADOS.indexOf(tem),1)[0]); ctx.save(); ctx.globalCompositeOperation='screen'; ctx.drawImage(tem.halo,0,0,F.w,F.h); ctx.restore(); ctx.drawImage(tem.cv,0,0); return; }
     const fator=F.cabeca.alt/m.alt*(aj.zoom||1), W=F.w, H=F.h;
     const x=(esq?F.xE:F.xD)-m.cx*fator+(aj.x||0)*W/100, y=F.cabeca.topo-m.topo*fator+(aj.y||0)*H/100;
-    const cv=tela(W,H), c=ctxDe(cv);
-    ampliar(c,img,x,y,fator); tratar(cv);
+    // trabalha só na área que a foto ocupa, em passos de 4 pontos para a nitidez cair nos mesmos pontos da tela inteira
+    const bx=Math.max(0,Math.floor(x/4)*4-8), by=Math.max(0,Math.floor(y/4)*4-8), cv=tela(Math.max(4,Math.min(W,Math.ceil((x+larg(img)*fator)/4)*4+8)-bx),Math.max(4,Math.min(H,Math.ceil((y+alt(img)*fator)/4)*4+8)-by)), c=ctxDe(cv);
+    ampliar(c,img,x-bx,y-by,fator); tratar(cv); c.translate(-bx,-by);
     const luz=corDeLuz(lado.cor); c.globalCompositeOperation='source-atop';
     let g=c.createLinearGradient(esq?0:W,0,esq?W*.5:W*.5,0); // luz lateral na cor do time
     g.addColorStop(0,cor(luz,.42)); g.addColorStop(.45,cor(luz,.08)); g.addColorStop(1,cor(luz,0));
@@ -136,18 +152,18 @@ const Banner = (() => {
     const fd=noite(lado.cor); g.addColorStop(0,cor(fd,0)); g.addColorStop(.6,cor(fd,.16)); g.addColorStop(1,cor(fd,.50));
     c.fillStyle=g; c.fillRect(0,0,W,H);
     c.globalCompositeOperation='destination-in'; // some no estádio
-    const fim=Math.min(F.some[1],y+alt(img)*fator-6), ini=Math.min(F.some[0],fim-(F.curta?F.cabeca.alt*.5:150));
+    const fim=Math.min(F.some[1],y+alt(img)*fator-6), ini=Math.min(F.some[0],fim-(F.curta?F.cabeca.alt*.5:150*ESCALA));
     g=c.createLinearGradient(0,ini,0,fim); g.addColorStop(0,'#000'); g.addColorStop(.5,'rgba(0,0,0,.72)'); g.addColorStop(1,'rgba(0,0,0,0)');
     c.fillStyle=g; c.fillRect(0,0,W,H);
-    const halo=tela(W,H), ch=ctxDe(halo); ch.shadowColor=cor(luz,.75); ch.shadowBlur=F.cabeca.alt*.34; ch.shadowOffsetX=9000+(esq?-1:1)*F.cabeca.alt*.05; ch.drawImage(cv,-9000,0); // halo atrás: separa do estádio
-    const pronto=tela(W,H), cp=ctxDe(pronto); cp.shadowColor='rgba(0,0,0,.72)'; cp.shadowBlur=54; cp.shadowOffsetX=esq?16:-16; cp.shadowOffsetY=10; cp.drawImage(cv,0,0);
-    ctx.save(); ctx.globalCompositeOperation='screen'; ctx.drawImage(halo,0,0); ctx.restore(); ctx.drawImage(pronto,0,0);
+    const bh=F.cabeca.alt*.34, eh=Math.max(1,Math.min(8,Math.floor(bh/9))), halo=tela(W/eh,H/eh), ch=ctxDe(halo); ch.scale(halo.width/W,halo.height/H); { const q=halo.width/W; ch.shadowColor=cor(luz,.75); ch.shadowBlur=bh*q; ch.shadowOffsetX=9000+(esq?-1:1)*F.cabeca.alt*.05*q; ch.drawImage(cv,bx-9000/q,by); } // halo atrás: separa do estádio
+    const pronto=tela(W,H), cp=ctxDe(pronto); comSombra(cp,54*ESCALA,'rgba(0,0,0,.72)',q=>q.drawImage(cv,bx,by),(esq?16:-16)*ESCALA,10*ESCALA);
+    ctx.save(); ctx.globalCompositeOperation='screen'; ctx.drawImage(halo,0,0,W,H); ctx.restore(); ctx.drawImage(pronto,0,0);
     GUARDADOS.push({chave,halo,cv:pronto}); if(GUARDADOS.length>4) GUARDADOS.shift();
   }
   const GUARDADOS=[], NUMS=new WeakMap(); let CONTA=0; const NUM=i=>{ if(!NUMS.has(i)) NUMS.set(i,++CONTA); return NUMS.get(i); };
   // Fio de luz na beira da silhueta. Só soma luz por cima da foto: não muda o desenho do rosto nem do corpo.
   function contorno(cv,l,hex,e,a){ const W=cv.width,H=cv.height,t=ctxDe(tela(W,H)); t.drawImage(cv,0,0); t.globalCompositeOperation='destination-out'; [.35,.62,1].forEach((f,i)=>{ t.globalAlpha=[.45,.6,1][i]; t.drawImage(cv,-l*e*f,e*f*.30); });
-    t.globalAlpha=1; t.globalCompositeOperation='source-in'; t.fillStyle=hex; t.fillRect(0,0,W,H); const c=ctxDe(cv); c.save(); c.globalCompositeOperation='screen'; c.globalAlpha=a; c.drawImage(t.canvas,0,0); c.restore(); }
+    t.globalAlpha=1; t.globalCompositeOperation='source-in'; t.fillStyle=hex; t.fillRect(0,0,W,H); const c=ctxDe(cv); c.save(); c.setTransform(1,0,0,1,0,0); c.globalCompositeOperation='screen'; c.globalAlpha=a; c.drawImage(t.canvas,0,0); c.restore(); }
 
   // ---------- fundo ----------
   const cinzas=new Map();
@@ -269,7 +285,7 @@ const Banner = (() => {
   // Escudo e logo entram como vieram da fonte: sem recolorir nem deformar.
   function caber(ctx,img,cx,cy,mw,mh,sombra=true){
     const b=limites(img), k=Math.min(mw/b.w,mh/b.h), w=b.w*k, h=b.h*k; ctx.save();
-    if(sombra){ ctx.shadowColor='rgba(0,0,0,.75)'; ctx.shadowBlur=40; ctx.shadowOffsetY=12; ctx.drawImage(img,b.x,b.y,b.w,b.h,cx-w/2,cy-h/2,w,h); ctx.shadowColor='rgba(255,255,255,.75)'; ctx.shadowBlur=7; ctx.shadowOffsetY=0; }
+    if(sombra){ ctx.shadowColor='rgba(0,0,0,.75)'; ctx.shadowBlur=40*ESCALA; ctx.shadowOffsetY=12*ESCALA; ctx.drawImage(img,b.x,b.y,b.w,b.h,cx-w/2,cy-h/2,w,h); ctx.shadowColor='rgba(255,255,255,.75)'; ctx.shadowBlur=7*ESCALA; ctx.shadowOffsetY=0; }
     ctx.drawImage(img,b.x,b.y,b.w,b.h,cx-w/2,cy-h/2,w,h); ctx.restore();
   }
   function limites(img){ // ignora a margem transparente do arquivo
@@ -373,5 +389,5 @@ const Banner = (() => {
     ls.forEach((t,i)=>{ ctx.fillText(t,x,F.canais.y+s*.33); x+=w[i]+gap; });
   }
   return { FORMATOS, FUNDOS, MODELOS, modelosPara, novoFundo, fundoExtra, desenhar, medir, marcarRosto,
-    util:{ tela, ctxDe, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, temCor, cenaNoJogador, contorno, brilho, caber, temCor, granulado, espacoCliente, linhaCanais, quebrar, comecar, halo:()=>{HALO=true;}, zona, rostos, cobre, lugares, chao, semEsticar, corpoDe, noite, sombraDoTexto, acender, viva, funda, acabamento, comFio, brasao, misturar, brilhoDe, medidaDe:limites, marcaSolta, porLogo, porTelefone, seloTel, fechar, semMarca, folga, patrocinadores } };
+    util:{ tela, ctxDe, escala, reduzido, macio, comSombra, cor, corDeLuz, rgb, fonte, linha, escrever, larguraTexto, jogador, fundo, temCor, cenaNoJogador, contorno, brilho, caber, temCor, granulado, espacoCliente, linhaCanais, quebrar, comecar, halo:()=>{HALO=true;}, zona, rostos, cobre, lugares, chao, semEsticar, corpoDe, noite, sombraDoTexto, acender, viva, funda, acabamento, comFio, brasao, misturar, brilhoDe, medidaDe:limites, marcaSolta, porLogo, porTelefone, seloTel, fechar, semMarca, folga, patrocinadores } };
 })();
