@@ -32,20 +32,26 @@ export default {
     if (rota === 'imagem' && partes.length === 1) { const c = url.searchParams.get('c') || ''; if (!lista.caminhoServe(c)) return resposta({ erro: 'imagem' }, 400); const r = await lista.arquivo(c); if (!r) return resposta({ erro: 'imagem' }, 404); return new Response(r.body, { headers: { ...cab, 'Content-Type': r.headers.get('content-type'), 'Cache-Control': 'public, max-age=604800' } }); }
     if (rota === 'trailer' && partes.length === 1) {
       if (!await ehLiberado(request)) return resposta({ erro: 'nao_autorizado' }, 403);
-      const yt = (url.searchParams.get('yt') || '').trim(), q = (url.searchParams.get('q') || '').trim().slice(0, 100), baseTr = String(env.TRAILER_API_URL || '').replace(/\/+$/, '');
-      if (!baseTr || (!YT_ID.test(yt) && q.length < 2)) return resposta({ ok: false, motivo: !baseTr ? 'sem_servico' : 'sem_trailer' }, 404);
-      const durRaw = parseInt(url.searchParams.get('dur') || '0', 10);
-      const dur = isFinite(durRaw) && durRaw > 0 ? Math.min(180, durRaw) : 0;
-      const h = { 'User-Agent': 'QuasarStudio/1.0' };
-      if (env.TRAILER_API_KEY) h['Authorization'] = 'Bearer ' + env.TRAILER_API_KEY;
-      const qs = new URLSearchParams({ dur: String(dur) });
-      if (YT_ID.test(yt)) qs.set('yt', yt);
-      if (q) qs.set('q', q);
-      const vid = await fetch(`${baseTr}/clip?${qs.toString()}`, { headers: h, signal: AbortSignal.timeout(90000) });
-      if (!vid.ok || !vid.body) return resposta({ ok: false, motivo: 'falha_video' }, 502);
-      const hVid = { ...cab, 'Content-Type': vid.headers.get('content-type') || 'video/mp4', 'Cache-Control': 'public, max-age=86400', 'X-Trailer-Fonte': 'lista' };
-      if (vid.headers.get('content-length')) hVid['Content-Length'] = vid.headers.get('content-length');
-      return new Response(vid.body, { status: 200, headers: hVid });
+      const tipo = url.searchParams.get('tipo') === 'serie' ? 'serie' : 'filme';
+      const id = (url.searchParams.get('id') || '').trim();
+      const yt = (url.searchParams.get('yt') || '').trim();
+      const idOk = NUM.test(id), ytOk = YT_ID.test(yt);
+      if (!idOk && !ytOk) return resposta({ ok: false, motivo: 'sem_identificador' }, 400);
+      // 1. Fonte própria autorizada: bucket Cloudflare R2 (env.TRAILERS), chave única por filme/série ou yt
+      if (env.TRAILERS) {
+        const chaves = [...(idOk ? [`${tipo}_${id}.mp4`] : []), ...(ytOk ? [`${yt}.mp4`] : [])];
+        for (const k of chaves) {
+          try {
+            const obj = await env.TRAILERS.get(k);
+            if (obj && obj.body) {
+              const hR2 = { ...cab, 'Content-Type': (obj.httpMetadata && obj.httpMetadata.contentType) || 'video/mp4', 'Cache-Control': 'public, max-age=86400', 'X-Trailer-Fonte': 'r2', 'X-Trailer-Titulo': encodeURIComponent(k) };
+              if (obj.size != null) hR2['Content-Length'] = String(obj.size);
+              return new Response(obj.body, { status: 200, headers: hR2 });
+            }
+          } catch (e) {}
+        }
+      }
+      return resposta({ ok: false, motivo: 'nao_encontrado' }, 404);
     }
 
     let vale, buscar;
