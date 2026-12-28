@@ -14,7 +14,7 @@ const Movimento=(()=>{
   const lugar=r=>{ L.peca=r; const s=(e,x,y)=>e.style.transform=`translate3d(${x}px,${y}px,0)`; Object.assign(video.style,{width:r.w+'px',height:r.h+'px'}); s(video,r.x,r.y);  s(bVer,r.x+8,r.y+8); barra.style.width=Math.max(150,r.w*.78)+'px'; s(bFaz,r.x+r.w/2-(bFaz.offsetWidth||210)/2,r.y+r.h/2-(bFaz.offsetHeight||60)/2); s(barra,r.x+r.w/2,r.y+r.h-54); barra.style.marginLeft=-Math.max(150,r.w*.78)/2+'px'; };
 
   async function escolher(k){ if(k==='movimento'&&!pode('torcida')){ avisar('O vídeo faz parte do plano Vídeo. Fale com quem cadastrou você para mudar de plano.',false); return; } if(k==='movimento'&&existe&&est.item&&est.item.tipo==='lista'){ est.modo=k; voltarPara('fila'); const i=linha().findIndex(temMov); if(i>=0) focar(i); avisar('O vídeo é de um jogo de cada vez. Toque no jogo que você quer.',false); return; } if(k==='movimento'&&est.item) est.item._quer=true; if((k==='movimento')===(est.modo==='movimento')) return bFaz.hidden?undefined:bFaz.click(); if(k==='movimento'&&!existe){ avisar('Este navegador não faz vídeo. Abra no Chrome atualizado. A imagem continua pronta aqui.'); return; }
-    est.modo=k; sair(); marcar(); if(est.tela==='painel') montarPainel(); await redesenhar(); }
+    est.modo=k; sair(); marcar(); if(window.TrailerBanner) TrailerBanner.posicionar(); if(est.tela==='painel') montarPainel(); await redesenhar(); }
 
   // ---------- som e narração ----------
   // cada som é uma trilha pronta, misturada no vídeo na hora de fazer. O servidor só entrega a quem entrou

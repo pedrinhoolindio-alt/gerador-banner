@@ -355,8 +355,58 @@ const VideoFilme = (() => {
     c.restore();
   }
 
-  // O trailer do YouTube toca no player incorporado da prévia. O MP4 é renderizado
-  // com as camadas do banner; não tentamos baixar o vídeo por um servidor externo.
+  // Cache local + deduplicação para trailers MP4 autorizados (ex.: R2 próprio via servidor-filmes)
+  const CAIXA_TR = 'quasar-trailers-v1', emBusca = new Map();
+  async function buscarTrailerAutorizado(it, passe, status) {
+    if (it.trailer && it.trailer.url) return it.trailer;
+    if (it._semTrailerAuto || typeof Catalogo === 'undefined' || !Catalogo.ligado || !Catalogo.ligado()) return null;
+    const u = Catalogo.trailerUrl && Catalogo.trailerUrl(it);
+    if (!u) return null;
+    const chave = it.id || u;
+    if (emBusca.has(chave)) return emBusca.get(chave);
+    const prom = (async () => {
+      try {
+        status && status('Identificando trailer...');
+        const cacheKey = new Request(new URL(`guardado-trailer/${encodeURIComponent(chave)}.mp4`, location.href).href);
+        let blob = null, ct = 'video/mp4';
+        try {
+          const c = await caches.open(CAIXA_TR), hit = await c.match(cacheKey);
+          if (hit && hit.ok) { blob = await hit.blob(); ct = hit.headers.get('content-type') || 'video/mp4'; }
+        } catch (e) {}
+        if (!blob) {
+          status && status('Obtendo vídeo...');
+          const h = passe ? { Authorization: 'Bearer ' + passe } : {};
+          let r = null;
+          for (let tent = 0; tent < 2; tent++) {
+            try { r = await fetch(u, { headers: h }); if (r.status < 500) break; } catch (e) {}
+            if (tent === 0) await espera(800);
+          }
+          if (!r || !r.ok) { it._semTrailerAuto = true; return null; }
+          ct = r.headers.get('content-type') || 'video/mp4';
+          if (!ct.startsWith('video/')) { it._semTrailerAuto = true; return null; }
+          blob = await r.blob();
+          if (!blob || blob.size < 20000) { it._semTrailerAuto = true; return null; }
+          try { const c = await caches.open(CAIXA_TR); await c.put(cacheKey, new Response(blob, { headers: { 'Content-Type': ct } })); } catch (e) {}
+        }
+        status && status('Processando vídeo...');
+        const file = new File([blob], `${chave}.mp4`, { type: ct });
+        const info = await lerTrailer(file);
+        const prev = it.trailer || {};
+        const dur0 = prev.dur != null ? Number(prev.dur) : 0;
+        it.trailer = { ...info, auto: true, fonte: 'Acervo', ini: 0, dur: dur0, modo: prev.modo || 'cinema', anim: prev.anim || 'suave', som: prev.som !== false };
+        return it.trailer;
+      } catch (e) {
+        console.warn('trailer autorizado', e && e.message);
+        it._semTrailerAuto = true;
+        return null;
+      } finally {
+        emBusca.delete(chave);
+      }
+    })();
+    emBusca.set(chave, prom);
+    return prom;
+  }
+
   // Gera o vídeo MP4 completo do filme/série
   async function fazer(it, formato, { aviso = () => 0, status = () => 0, parou = () => false, largura = 1080, comprimirSom = null, passe = '' } = {}) {
     const t0 = performance.now();
@@ -365,11 +415,15 @@ const VideoFilme = (() => {
     if (parou()) return null;
 
     aviso(0.02);
-    // Vídeos enviados pelo usuário continuam sendo incorporados ao MP4.
-    // Trailers do catálogo são prévias oficiais do YouTube e não podem ser
-    // capturados pelo canvas; por isso não chamamos mais o antigo /clip.
+    if (!(it.trailer && it.trailer.url) && !it._semTrailerAuto) {
+      await buscarTrailerAutorizado(it, passe, status);
+      if (parou()) return null;
+    }
+
     if (!(it.trailer && it.trailer.url) && it.f && it.f.youtube) {
-      status('O trailer do YouTube fica disponível no player da prévia. O MP4 será gerado com a animação do banner.');
+      status('Preparando banner animado (trailer oficial disponível na prévia)...');
+    } else if (it.trailer && it.trailer.url) {
+      status('Preparando banner com trailer...');
     }
 
     aviso(0.05);
