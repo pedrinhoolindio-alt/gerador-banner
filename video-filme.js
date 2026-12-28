@@ -420,9 +420,9 @@ const VideoFilme = (() => {
       if (parou()) return null;
     }
 
-    if (!(it.trailer && it.trailer.url) && it.f && it.f.youtube) {
-      status('Preparando banner animado (trailer oficial disponível na prévia)...');
-    } else if (it.trailer && it.trailer.url) {
+    if (!(it.trailer && it.trailer.url)) {
+      status('Preparando banner animado...');
+    } else {
       status('Preparando banner com trailer...');
     }
 

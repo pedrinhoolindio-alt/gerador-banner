@@ -50,7 +50,7 @@ const Catalogo=(()=>{
     await Promise.all([um(),um(),um()]); if(!valendo()) return; cat.andando=false; if(!cat.itens.length) cat.estado=falhas&&falhas===categorias.length?'erro':'vazio'; avisar(); }
   const texto=()=>({buscando:cat.busca&&cat.total?`Procurando “${cat.busca}” no catálogo: ${Math.round(cat.feitas/cat.total*100)}%`:'Buscando os títulos',erro:`Não consegui abrir o catálogo agora${cat.por?` (${cat.por})`:''}. Toque de novo em uma opção.`,vazio:cat.busca?`Nada encontrado para “${cat.busca}”.`:'Nada por aqui agora. Tente outra opção.'}[cat.estado]||(cat.busca?`Resultado para “${cat.busca}”. ${cat.andando?`Procurando mais: ${Math.round(cat.feitas/cat.total*100)}%.`:'Toque em um título e o banner sai pronto.'}`:'Toque em um título e o banner sai pronto.'));
   const esquecer=()=>caches.delete(CAIXA).catch(()=>0);
-  // Consulta trailer MP4 autorizado (R2 próprio via servidor-filmes) por identificador único do filme/série; sem arquivo no acervo, o player oficial em trailer-banner.js segue ativo na prévia.
+  // Consulta trailer MP4 autorizado (R2 próprio via servidor-filmes) por identificador único do filme/série.
   const trailerUrl=it=>{ if(!ligado()||!it||!it.f) return ''; const f=it.f, p=new URLSearchParams({tipo:f.tipo==='Série'?'serie':'filme'}); if(f.id) p.set('id',String(f.id)); if(f.youtube) p.set('yt',f.youtube); if(!p.has('id')&&!p.has('yt')) return ''; return base()+'trailer?'+p.toString(); };
   return {esquecer,ligado,cat,buscar,texto,trailerUrl,filtros:()=>['Novidades',...GENEROS.filter(g=>!categorias.length||categorias.some(c=>g[1].test(c.nome))).map(g=>g[0])]};
 })();
