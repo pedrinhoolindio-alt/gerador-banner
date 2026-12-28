@@ -12,9 +12,9 @@ const Mp4=(()=>{
     const cs=cor||{}, colr=caixa('colr',txt('nclx'),u16(CP[cs.primaries]||1),u16(CT[cs.transfer]||1),u16(CM[cs.matrix]??1),[cs.fullRange?128:0]);
     const avc1=caixa('avc1',[0,0,0,0,0,0],u16(1),new Uint8Array(16),u16(w),u16(h),u32(0x480000),u32(0x480000),u32(0),u16(1),new Uint8Array(32),u16(24),[255,255],caixa('avcC',avcC),colr);
     const ftyp=caixa('ftyp',txt('isom'),u32(512),txt('isomiso2avc1mp41'));
-    const ms=Math.round(dur/ESC*1000), A=som&&som.quadros.length?som:null, qa=A?A.quadros.slice(0,Math.ceil((ms/1000*A.taxa+1024)/1024)):[], des=(tag,...p)=>{ const c=junta(p); return [tag,128,128,128,c.length,...c]; };
+    const ms=Math.round(dur/ESC*1000), A=som&&som.quadros.length?som:null, FOLGA=A&&A.inicio!=null?A.inicio:1024, qa=A?A.quadros.slice(0,Math.ceil((ms/1000*A.taxa+FOLGA)/1024)):[], des=(tag,...p)=>{ const c=junta(p); return [tag,128,128,128,c.length,...c]; };
     // o som vai em blocos de meio segundo, intercalado com a imagem, para tocar enquanto carrega
-    const porBloco=Math.round(fps/2), blocos=[]; for(let i=0,ia=0;i<n;i+=porBloco){ const fim=Math.min(n,i+porBloco), at=fim>=n?qa.length:Math.min(qa.length,Math.ceil((fim/fps*(A?A.taxa:1)+1024)/1024)); blocos.push({v:[i,fim],a:[ia,at]}); ia=at; }
+    const porBloco=Math.round(fps/2), blocos=[]; for(let i=0,ia=0;i<n;i+=porBloco){ const fim=Math.min(n,i+porBloco), at=fim>=n?qa.length:Math.min(qa.length,Math.ceil((fim/fps*(A?A.taxa:1)+FOLGA)/1024)); blocos.push({v:[i,fim],a:[ia,at]}); ia=at; }
     const moov=ini=>{ const posV=[],posA=[]; let o=ini; for(const b of blocos){ posV.push(o); for(let i=b.v[0];i<b.v[1];i++) o+=tam[i]; if(A){ posA.push(o); for(let i=b.a[0];i<b.a[1];i++) o+=qa[i].length; } }
       const stsc=k=>{ const r=[]; blocos.forEach((b,i)=>{ const q=b[k][1]-b[k][0]; if(!r.length||r[r.length-1][1]!==q) r.push([i+1,q]); }); return cheia('stsc',0,0,u32(r.length),...r.map(([i,q])=>[...u32(i),...u32(q),...u32(1)])); };
       const stbl=caixa('stbl',cheia('stsd',0,0,u32(1),avc1),cheia('stts',0,0,u32(1),u32(n),u32(passo)),...(dif?[cheia('ctts',0,0,u32(n),...desvio.map(d=>[...u32(1),...u32(d-menor)]))]:[]),
@@ -25,7 +25,7 @@ const Mp4=(()=>{
       const edts=menor<0?caixa('edts',cheia('elst',0,0,u32(1),u32(ms),u32(-menor),u32(65536))):[];
       let trilha=[]; if(A){ const na=qa.length, da=na*1024, es=des(3,u16(2),[0],des(4,[0x40,0x15,0,0,0],u32(192000),u32(128000),des(5,A.config)),des(6,[2])), mp4a=caixa('mp4a',[0,0,0,0,0,0],u16(1),new Uint8Array(8),u16(A.canais),u16(16),u32(0),u32(A.taxa*65536>>>0),cheia('esds',0,0,es));
         const sa=caixa('stbl',cheia('stsd',0,0,u32(1),mp4a),cheia('stts',0,0,u32(1),u32(na),u32(1024)),stsc('a'),cheia('stsz',0,0,u32(0),u32(na),lista(qa.map(q=>q.length))),cheia('stco',0,0,u32(posA.length),lista(posA)));
-        trilha=caixa('trak',cheia('tkhd',0,3,u32(0),u32(0),u32(2),u32(0),u32(ms),new Uint8Array(8),u16(0),u16(1),u16(256),u16(0),MAT,u32(0),u32(0)),caixa('edts',cheia('elst',0,0,u32(1),u32(ms),u32(1024),u32(65536))), // o compressor põe 1024 amostras de folga no começo: pula, para o som bater com o quadro
+        trilha=caixa('trak',cheia('tkhd',0,3,u32(0),u32(0),u32(2),u32(0),u32(ms),new Uint8Array(8),u16(0),u16(1),u16(256),u16(0),MAT,u32(0),u32(0)),caixa('edts',cheia('elst',0,0,u32(1),u32(ms),u32(FOLGA),u32(65536))), // o compressor põe 1024 amostras de folga no começo: pula, para o som bater com o quadro
           caixa('mdia',cheia('mdhd',0,0,u32(0),u32(0),u32(A.taxa),u32(da),u16(0x55c4),u16(0)),cheia('hdlr',0,0,u32(0),txt('soun'),new Uint8Array(12),txt('Som'),[0]),caixa('minf',cheia('smhd',0,0,u32(0)),caixa('dinf',cheia('dref',0,0,u32(1),cheia('url ',0,1))),sa))); }
       return caixa('moov',cheia('mvhd',0,0,u32(0),u32(0),u32(1000),u32(ms),u32(65536),u16(256),new Uint8Array(10),MAT,new Uint8Array(24),u32(3)),caixa('trak',tkhd,edts,mdia),trilha); };
     const m=moov(ftyp.length+moov(0).length+8), t=tam.reduce((a,b)=>a+b,0)+qa.reduce((a,b)=>a+b.length,0);
