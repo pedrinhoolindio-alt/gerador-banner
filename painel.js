@@ -46,28 +46,22 @@ function montarOpcoes(jaAberto){ const it=est.item, d=it.d, a=est.aba, o=$('opco
   if(a==='Trailer'&&it.tipo==='filme') abaTrailer(it,{por,regua,linhaDe,chave,rs});
   $('reguas').replaceChildren(...rs); o.replaceChildren(...l); if(jaAberto&&!calmo) l.forEach((b,i)=>b.animate([{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}],{duration:260,delay:Math.min(i,12)*18,easing:'cubic-bezier(.16,.9,.24,1)',fill:'backwards'})); }
 
-// ---------- trailer de filme/série ----------
+// ---------- trailer de filme/série (100% automático para o cliente final, sem upload manual) ----------
 function abaTrailer(it,{por,regua,linhaDe,chave,rs}){
   const tr=it.trailer||{}, tem=!!tr.url, durAtual=tr.dur!=null?Number(tr.dur):(tem?0:8);
   const atualizar=mud=>{ it.trailer={...tr,...mud}; it.v++; Movimento.marcar(); if(est.modo!=='movimento') Movimento.escolher('movimento'); else{ Movimento.sair(); Movimento.preparar(); } montarOpcoes(); };
-  const inp=el('input',{type:'file',accept:'video/*,.mp4,.mov,.webm,.m4v','aria-label':'Escolher vídeo do trailer',style:{display:'none'}});
-  inp.onchange=async()=>{ const arq=inp.files[0]; inp.value=''; if(!arq) return; avisar('Lendo o trailer...',true); try{ const info=await VideoFilme.lerTrailer(arq); if(tr.url) URL.revokeObjectURL(tr.url); it._semTrailerAuto=false; it.trailer={...info,auto:false,ini:0,dur:0,modo:tr.modo||'cinema',anim:tr.anim||'suave',som:tr.som!==false}; it.v++; est.modo='movimento'; Movimento.marcar(); if(est.tela==='painel') voltarPara('detalhe'); else{ Movimento.sair(); Movimento.preparar(); } avisar(`Trailer completo carregado (${Math.round(info.duracao)}s). Montando vídeo...`); }catch(e){ avisar(e&&e.message||'Não consegui abrir esse vídeo. Tente um MP4.'); } };
-  por(inp);
-  por(el('button',{className:'ficha opcao',textContent:tem?(tr.auto?'Trocar trailer oficial por outro vídeo':`Trocar vídeo (${tr.nome.slice(0,18)})`):'+ Escolher vídeo do trailer (MP4)',onclick:()=>inp.click()}));
-  if(tem) por(el('button',{className:'ficha opcao',textContent:'Tirar trailer (usar arte animada)',onclick:()=>{ if(tr.url) URL.revokeObjectURL(tr.url); it.trailer=null; it._semTrailerAuto=true; it.v++; Movimento.marcar(); if(est.modo==='movimento'){ Movimento.sair(); Movimento.preparar(); } montarOpcoes(); }}));
   if(tem){
-    linhaDe(chave('Completo',()=>durAtual===0,()=>atualizar({dur:0,ini:0})),...[10,15,30].filter(s=>s<Math.floor(tr.duracao)).map(s=>chave(s+'s',()=>durAtual===s,()=>atualizar({dur:s,ini:Math.min(tr.ini||0,Math.max(0,tr.duracao-s))}))));
-  } else {
-    linhaDe(...[6,8,10].map(s=>chave(s+'s',()=>durAtual===s,()=>atualizar({dur:s}))));
-  }
-  linhaDe(chave('Cinema suave',()=>(tr.anim||'suave')==='suave',()=>atualizar({anim:'suave'})),chave('Impacto',()=>tr.anim==='impacto',()=>atualizar({anim:'impacto'})),chave('Direto',()=>tr.anim==='continuo',()=>atualizar({anim:'continuo'})));
-  if(tem){
-    linhaDe(chave('Cinema (16:9)',()=>(tr.modo||'cinema')==='cinema',()=>atualizar({modo:'cinema'})),chave('Tela cheia',()=>tr.modo==='cheia',()=>atualizar({modo:'cheia'})),el('i',{className:'risco'}),chave('Com som',()=>tr.som!==false,()=>atualizar({som:true})),chave('Sem som',()=>tr.som===false,()=>atualizar({som:false})));
+    por(el('div',{className:'tr-status-card ok'},el('b',{textContent:'🎬 Trailer pronto'}),el('small',{textContent:`${Math.round(tr.duracao||0)}s · já entra no seu vídeo`})));
+    linhaDe(chave('Completo',()=>durAtual===0,()=>atualizar({dur:0,ini:0})),...[15,30].filter(s=>s<Math.floor(tr.duracao)).map(s=>chave(s+'s',()=>durAtual===s,()=>atualizar({dur:s,ini:Math.min(tr.ini||0,Math.max(0,tr.duracao-s))}))));
+    linhaDe(chave('Cinema',()=>(tr.modo||'cinema')==='cinema',()=>atualizar({modo:'cinema'})),chave('Tela cheia',()=>tr.modo==='cheia',()=>atualizar({modo:'cheia'})),el('i',{className:'risco'}),chave('Com som',()=>tr.som!==false,()=>atualizar({som:true})),chave('Sem som',()=>tr.som===false,()=>atualizar({som:false})));
     const maxIni=durAtual>0?Math.max(0,Math.floor(tr.duracao-durAtual)):0;
     if(maxIni>=1) regua('Começo do trailer',0,maxIni/100,Math.min(maxIni,tr.ini||0)/100,v=>atualizar({ini:Math.round(v*100)}),rs,x=>Math.round(x*100)+'s');
   } else {
-    por(el('p',{className:'sub opcao',textContent:'Toque em Vídeo para puxar o trailer completo automaticamente da lista (ou escolha um MP4 acima).'}));
+    por(el('div',{className:'tr-status-card'},el('b',{textContent:'🎬 Sem trailer ainda'}),el('small',{textContent:'O vídeo sai pronto com a arte animada e a sinopse.'})));
+    por(el('button',{className:'ficha opcao tr-tentar',textContent:'🔄 Tentar buscar trailer de novo',onclick:()=>{ it._semTrailerAuto=false; if(est.tela==='painel') voltarPara('detalhe'); if(est.modo!=='movimento') Movimento.escolher('movimento'); else{ Movimento.sair(); Movimento.preparar(); } }}));
+    linhaDe(...[6,8,10].map(s=>chave(s+'s',()=>durAtual===s,()=>atualizar({dur:s}))));
   }
+  linhaDe(chave('Suave',()=>(tr.anim||'suave')==='suave',()=>atualizar({anim:'suave'})),chave('Impacto',()=>tr.anim==='impacto',()=>atualizar({anim:'impacto'})),chave('Direto',()=>tr.anim==='continuo',()=>atualizar({anim:'continuo'})));
 }
 
 // ---------- foto: trocar, buscar outra, enviar e encaixar ----------
