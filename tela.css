@@ -198,6 +198,8 @@ body:not(.chegou) #inicio{visibility:hidden}.indo #inicio{overflow:hidden}
 .tr-status-card b{font-size:16px;line-height:1.3}
 .tr-status-card small{font-size:13.5px;color:#d6e0ea;line-height:1.4}
 .tr-tentar{min-height:48px;font-size:15px;font-weight:700;padding:12px 18px}
+.tr-pedir,#pedirTrailerBtn{width:100%;min-height:50px;padding:12px 18px;border-radius:12px;border:1px solid rgba(255,178,31,.55);background:linear-gradient(135deg,#ffb21f,#ff8c1a);color:#140c02;font:inherit;font-size:16px;font-weight:800;cursor:pointer;text-align:center}
+.tr-pedir:disabled,#pedirTrailerBtn:disabled{opacity:.85;background:rgba(25,227,90,.18);border-color:rgba(25,227,90,.45);color:#8dffb4;cursor:default}
 .pe #modos button,.pe #baixar{min-height:48px;font-size:15.5px}
 #cotaSimples{width:100%;min-height:42px;padding:8px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(16,25,43,.85);color:#eaf2ff;font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:center}
 #cotaSimples.zerou{background:rgba(25,195,89,.18);border-color:rgba(25,195,89,.55);color:#7bffac}

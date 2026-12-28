@@ -56,22 +56,49 @@ const Movimento=(()=>{
   // o convite sobre a imagem: diz o que vai acontecer e quanto resta antes de gastar
   function convidar(c){ barra.hidden=true; bFaz.replaceChildren(el('b',{textContent:'Fazer com os nomes'}),el('small',{textContent:c.restam!=null?`Grava a voz. ${c.restam===1?'Resta 1':'Restam '+c.restam} hoje`:'Grava a voz deste jogo'})); bFaz.hidden=false; botaoSom(); if(L.peca) lugar(L.peca); }
   bFaz.onclick=()=>{ if(est.item) est.item._quer=true; preparar(); };
-  async function tocar(r){ atual=r; video.src=r.url; video.loop=false; video.muted=!r.som; video.hidden=false; if(L.peca) setTimeout(()=>lugar(L.peca)); botaoSom(); bVer.hidden=true; const v=vez; const ir=async()=>{ try{ await video.play(); }catch(e){ video.muted=true; try{ await video.play(); }catch(x){} } }; video.onplaying=()=>{ if(v===vez) video.classList.add('vista'); }; video.onended=()=>{ if(v===vez) bVer.hidden=false; }; await ir(); }
+  async function tocar(r){ atual=r; video.src=r.url; video.loop=false; video.muted=!r.som; video.hidden=false; if(L.peca) setTimeout(()=>lugar(L.peca)); botaoSom(); atualizarPedirBtn(); bVer.hidden=true; const v=vez; const ir=async()=>{ try{ await video.play(); }catch(e){ video.muted=true; try{ await video.play(); }catch(x){} } }; video.onplaying=()=>{ if(v===vez) video.classList.add('vista'); }; video.onended=()=>{ if(v===vez) bVer.hidden=false; }; await ir(); }
   bVer.onclick=()=>{ bVer.hidden=true; video.currentTime=0; video.muted=!(atual&&atual.som); video.play().catch(()=>0); };
   bSom.onclick=()=>{ if(ehFilme(est.item)){ if(!pode('torcida')) return escolher('movimento'); const tem=!!(est.item.trailer&&est.item.trailer.url); if(!tem){ const it=est.item; it._semTrailerAuto=false; if(est.tela==='painel') voltarPara('detalhe'); if(est.modo!=='movimento') return escolher('movimento'); return preparar(); } if(est.modo!=='movimento'){ if(est.tela==='painel') voltarPara('detalhe'); return escolher('movimento'); } est.aba='Trailer'; if(est.tela!=='painel') $('ajustar').click(); else montarPainel(); return; } if(!existe||est.item&&est.item.tipo==='lista') return escolher('movimento'); if(!pode('torcida')) return escolher('movimento'); if((Narracao.pode()||Narracao.ouve())&&est.item) return Narracao.abrir(est.item); abrirFalas(); };
   function sair(){ lista.hidden=true; vez++; atual=null; barra.hidden=true; bVer.hidden=true; bFaz.hidden=true; video.classList.remove('vista'); video.pause(); video.hidden=true; if(espera&&est.item){ const e=espera; espera=null; for(const [k,v] of prontos) if(v===e.g) prontos.delete(k); e.ok(null); filmador&&filmador.then(w=>w.postMessage({parar:true})).catch(()=>0); } }
 
-  // ---------- aviso curto de cota com botão grande para Pix (10 créditos por R$ 9,90) ----------
+  // ---------- aviso curto de cota com botão grande para Pix (10 créditos por R$ 9,90) + botão Pedir trailer ----------
   let caixaPix=null;
   const cotaPill=el('button',{type:'button',id:'cotaSimples',hidden:true,onclick:()=>abrirAvisoPix()});
-  if($('acoes')) $('acoes').prepend(cotaPill);
+  const pedirBtn=el('button',{type:'button',id:'pedirTrailerBtn',hidden:true,textContent:'🎟️ Pedir trailer',onclick:()=>est.item&&pedirTrailer(est.item,pedirBtn)});
+  if($('acoes')) $('acoes').prepend(cotaPill,pedirBtn);
+  function atualizarPedirBtn(){
+    if(!pedirBtn) return;
+    const it=est.item, semTr=!!(it&&ehFilme(it)&&emMov(it)&&it._semTrailerAuto&&!(it.trailer&&it.trailer.url));
+    pedirBtn.hidden=!semTr;
+    if(!semTr) return;
+    pedirBtn.disabled=!!it._trailerPedido;
+    pedirBtn.textContent=it._trailerPedido?'✅ Trailer pedido! Vamos avaliar':'🎟️ Pedir trailer';
+  }
+  async function pedirTrailer(it,btn){
+    if(!it||!it.f||it._trailerPedido) return;
+    const f=it.f, baseUrl=(typeof SITES!=='undefined'&&SITES.filmes)?SITES.filmes.replace(/\/?$/,''):'https://quasar-filmes.pedrinhoolindio.workers.dev';
+    if(btn){ btn.disabled=true; btn.textContent='Enviando pedido...'; }
+    try{
+      const p=window.QuasarAcesso?await QuasarAcesso.passe().catch(()=>''):'';
+      const r=await fetch(baseUrl+'/pedido-trailer',{method:'POST',headers:{'Content-Type':'application/json',...(p?{Authorization:'Bearer '+p}:{})},body:JSON.stringify({tipo:f.tipo==='Série'?'serie':'filme',id:String(f.id||''),titulo:f.titulo||it.nome||''})});
+      if(!r.ok) throw new Error('erro');
+      it._trailerPedido=true;
+      atualizarPedirBtn();
+      if(btn){ btn.disabled=true; btn.textContent='✅ Pedido enviado! Vamos avaliar'; }
+      avisar('Pedido enviado! Vamos avaliar e avisar quando entrar.');
+    }catch(e){
+      if(btn){ btn.disabled=false; btn.textContent='🎟️ Pedir trailer'; }
+      avisar('Não enviou agora. Toque de novo.');
+    }
+  }
   function atualizarCotaPill(){
     if(!cotaPill) return;
-    if(dono()||!cota||cota.limite==null||!emMov(est.item)){ cotaPill.hidden=true; return; }
+    if(dono()||!cota||cota.limite==null||!emMov(est.item)){ cotaPill.hidden=true; atualizarPedirBtn(); return; }
     const restam=cota.restam!=null?Number(cota.restam):Math.max(0,Number(cota.limite)-Number(cota.usados||0))+Number(cota.extras||0);
     cotaPill.hidden=false;
     cotaPill.classList.toggle('zerou',restam<=0);
     cotaPill.textContent=restam>0?`🎬 Restam ${restam} ${restam===1?'vídeo':'vídeos'} · +10 no Pix`:'⚡ 0 vídeos · Comprar 10 no Pix (R$ 9,90)';
+    atualizarPedirBtn();
   }
   function abrirAvisoPix({titulo='Seus vídeos do mês acabaram',texto='Pacote extra: 10 vídeos por R$ 9,90 no Pix. Libera na hora.',motivo='videos'}={}){
     if(caixaPix) caixaPix.remove();
@@ -105,4 +132,4 @@ const Movimento=(()=>{
     const b=m?atual&&arquivoDe(atual):it.png; try{ if(b&&navigator.canShare&&navigator.canShare({files:[new File([b],'a.mp4',{type:'video/mp4'})]})) l.push(x('Compartilhar',async()=>{ if(m&&!await vaga(it,comVoz(it,true))) return; navigator.share({files:[new File([b],m?nome(it,est.formato):it.arquivo,{type:'video/mp4'})]}).catch(()=>0); })); }catch(e){}
     if(!l.length) return true; $('menu').replaceChildren(...l); $('menu').hidden=false; $('mais').setAttribute('aria-expanded','true'); return true; }
   function salvo(it){ if(!ehVideo(it)) return; vez++; tocar({url:it.url,som:false,blob:it.png}); }
-  marcar(); return {lugar,escolher,usarSom,usarNarracao,gastar,emTeste,podeVoz:k=>pode(k)||usado.has(k),sair,marcar,preparar,salvo,baixar,verCota,abrirAvisoPix,atualizarCotaPill,menu,prontos,existe}; })();
+  marcar(); return {lugar,escolher,usarSom,usarNarracao,gastar,emTeste,podeVoz:k=>pode(k)||usado.has(k),sair,marcar,preparar,salvo,baixar,verCota,abrirAvisoPix,atualizarCotaPill,pedirTrailer,menu,prontos,existe}; })();
