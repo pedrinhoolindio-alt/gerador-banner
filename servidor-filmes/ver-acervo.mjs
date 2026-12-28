@@ -1,0 +1,11 @@
+// Só leitura da lista: quantas cópias o mesmo filme tem. O registro é público: saem só contagens
+import { abrirLista, servidor } from './lista.js'; import { nomeLimpo, anoDe } from './limpar.js'; const E = process.env;
+for (const v of String(E.LISTA_ENDERECO || '').split(/[,\s]+/).filter(Boolean)) { const b = servidor(v); if (b) { const u = new URL(b); [b, u.host, u.hostname].forEach(x => console.log('::add-mask::' + x)); } }
+const nome = t => { const n = nomeLimpo(t); return [n.titulo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''), n.ano]; };
+const L = abrirLista(E), dorme = s => new Promise(r => setTimeout(r, s * 1000)), calma = async (...a) => { for (let i = 0; i < 3; i++) try { return await L.pedir(...a); } catch (e) { if (L.motivo.ultimo !== 'resposta 429' || i === 2) throw e; await dorme(Math.min(60, L.motivo.espera || 45)); } };
+try { const cs = await calma('get_vod_categories'), nc = new Map(cs.map(c => [String(c.category_id), c.category_name || ''])), l = await calma('get_vod_streams'), g = new Map();
+  for (const x of l) { const [n, a] = nome(x.name || x.title); if (!g.has(n)) g.set(n, []); g.get(n).push({ ano: a || anoDe(x.releaseDate || x.release_date || ''), em: +x.added || 0, cat: String(x.category_id), bruto: x.name }); }
+  const reps = [...g.values()].filter(x => x.length > 1), corte = Date.now() / 1000 - 60 * 86400, rec = reps.filter(x => x.some(y => y.em > corte)); console.log(`${l.length} filmes; ${reps.length} com mais de uma cópia; ${rec.length} deles entraram nos últimos 60 dias`);
+  console.log('Cópias dos recentes com anos diferentes escritos:', rec.filter(x => new Set(x.map(y => y.ano).filter(Boolean)).size > 1).length, '| sem ano em alguma:', rec.filter(x => x.some(y => !y.ano)).length);
+  for (const [k, c] of g) if (/^vingadoresdoutor/.test(k)) console.log(`O filme do teste: ${c.length} cópias em ${new Set(c.map(y => y.cat)).size} categorias; nomes escritos diferentes: ${new Set(c.map(y => y.bruto)).size}; anos: ${c.map(y => y.ano || 'sem').join(', ')}; em categoria de cinema ou lançamento: ${c.map(y => /cinema|lan[çc]/i.test(nc.get(y.cat)) ? 'sim' : 'não').join(', ')}`);
+} catch (e) { console.log('Lista: ' + (L.motivo.ultimo || 'erro')); process.exit(1); }
