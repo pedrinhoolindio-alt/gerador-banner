@@ -195,10 +195,9 @@ body:not(.chegou) #inicio{visibility:hidden}.indo #inicio{overflow:hidden}
 /* Trailer como janela de vídeo dentro da arte do banner.
    A moldura acompanha o formato Story/Feed/Quadrado; os dados seguem no canvas. */
 #trailerBanner{position:fixed;z-index:5;display:none;overflow:hidden;pointer-events:none}
-#trailerBanner.vista{display:block}
+#trailerBanner.vista{display:block;opacity:0;transition:opacity .25s}
+#trailerBanner.vista:not(.pronta) *{pointer-events:none!important}
+#trailerBanner.vista.pronta{opacity:1}
 #trailerBanner .tb-frame{position:relative;width:100%;height:100%;overflow:hidden;border:2px solid rgba(100,157,255,.9);border-radius:clamp(5px,1vw,12px);background:#02050b;box-shadow:0 0 0 1px rgba(255,163,57,.85),0 8px 26px rgba(0,0,0,.55);pointer-events:auto}
 #trailerBanner iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#02050b}
-#trailerBanner .tb-status{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:12px;background:rgba(3,8,18,.92);color:#fff;text-align:center;font-size:clamp(12px,2.8vw,18px);font-weight:700}
-#trailerBanner .tb-status[hidden],#trailerBanner .tb-retry[hidden]{display:none}
 #trailerBanner .tb-retry{position:absolute;right:6px;top:6px;width:32px;height:32px;border:1px solid rgba(255,255,255,.75);border-radius:50%;background:rgba(3,10,24,.78);color:#fff;font-size:20px;line-height:1;pointer-events:auto}
-#trailerBanner .tb-retry:disabled{opacity:.5}
