@@ -8,13 +8,16 @@ const HORA = 3600, memoria = new Map(), NUM = /^\d{1,9}$/;
 const BASE = 'https://hwstdgykminhggfrkwhn.supabase.co', CHAVE = 'sb_publishable_uS_gYshRI2hjRAgMetdw3A_5vjgBnvi', liberados = new Map();
 const semCapas = corpo => corpo.replace(/"(?:tmdb:\/|lista:\/|fora:http)[^"]*"/g, 'null');
 async function perguntar(passe) { const h = { apikey: CHAVE, Authorization: 'Bearer ' + passe }, pega = async caminho => { const r = await fetch(BASE + caminho, { headers: h, signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error('nao'); return r.json(); };
-  const { id } = await pega('/auth/v1/user'); if (!/^[0-9a-f-]{36}$/.test(id || '')) return false; const [q] = await pega('/rest/v1/clientes?select=*&id=eq.' + id); return !!q && q.ativo === true && (q.papel === 'dono' || !q.vence_em || Date.parse(q.vence_em) > Date.now()); }
-async function ehLiberado(request) { const m = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(request.headers.get('Authorization') || ''); if (!m || m[1].length > 4000) return false;
-  try { const resumo = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])))].map(b => b.toString(16).padStart(2, '0')).join(''), v = liberados.get(resumo); if (v && v.ate > Date.now()) return v.sim;
-    const sim = await perguntar(m[1]).catch(() => false); liberados.set(resumo, { sim, ate: Date.now() + 60000 }); if (liberados.size > 200) liberados.delete(liberados.keys().next().value); return sim; } catch (e) { return false; } }
-
+  const { id } = await pega('/auth/v1/user'); if (!/^[0-9a-f-]{36}$/.test(id || '')) return { liberado: false, dono: false }; const [q] = await pega('/rest/v1/clientes?select=*&id=eq.' + id); const ativo = !!q && q.ativo === true && (q.papel === 'dono' || !q.vence_em || Date.parse(q.vence_em) > Date.now()); return { liberado: ativo, dono: ativo && q.papel === 'dono' }; }
+async function checarUsuario(request) { const m = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(request.headers.get('Authorization') || ''); if (!m || m[1].length > 4000) return { liberado: false, dono: false };
+  try { const resumo = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])))].map(b => b.toString(16).padStart(2, '0')).join(''), v = liberados.get(resumo); if (v && v.ate > Date.now()) return v.u;
+    const u = await perguntar(m[1]).catch(() => ({ liberado: false, dono: false })); liberados.set(resumo, { u, ate: Date.now() + 60000 }); if (liberados.size > 200) liberados.delete(liberados.keys().next().value); return u; } catch (e) { return { liberado: false, dono: false }; } }
+const ehLiberado = async request => (await checarUsuario(request)).liberado;
+const ehDono = async request => (await checarUsuario(request)).dono;
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+const CHAVE_TR = /^(?:(?:filme|serie)_\d{1,9}|[A-Za-z0-9_-]{11})\.mp4$/;
+const MAX_TR_BYTES = 100 * 1024 * 1024;
 
 export default {
   async fetch(request, env, ctx) {
@@ -22,9 +25,50 @@ export default {
     // imagem em <img> comum não manda Origin: nesse caso vale o Referer
     let origem = request.headers.get('Origin') || ''; if (!origem && rota === 'imagem') try { origem = new URL(request.headers.get('Referer')).origin; } catch (e) {}
     if (!permitidas.includes(origem)) return new Response('Origem não permitida', { status: 403 });
-    const cab = { 'Access-Control-Allow-Origin': origem, 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'authorization', 'Access-Control-Expose-Headers': 'X-Trailer-Fonte, X-Trailer-Titulo', 'Access-Control-Max-Age': '86400', Vary: 'Origin, Authorization', 'X-Content-Type-Options': 'nosniff' };
+    const cab = { 'Access-Control-Allow-Origin': origem, 'Access-Control-Allow-Methods': 'GET, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'authorization, content-type, range', 'Access-Control-Expose-Headers': 'X-Trailer-Fonte, X-Trailer-Titulo, Content-Length, Content-Range, Accept-Ranges', 'Access-Control-Max-Age': '86400', Vary: 'Origin, Authorization', 'X-Content-Type-Options': 'nosniff' };
     const resposta = (dados, status = 200, vale = 0) => new Response(typeof dados === 'string' ? dados : JSON.stringify(dados), { status, headers: { ...cab, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': vale ? `public, max-age=${vale}` : 'no-store' } });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cab });
+
+    // Rotas administrativas do acervo R2 de trailers (somente dono)
+    if (rota === 'admin' && (a === 'trailers' || a === 'trailer') && partes.length === 2) {
+      if (!env.TRAILERS) return resposta({ erro: 'r2_nao_configurado' }, 503);
+      if (!await ehDono(request)) return resposta({ erro: 'somente_dono' }, 403);
+      if (a === 'trailers' && request.method === 'GET') {
+        const itens = []; let cursor;
+        do {
+          const r = await env.TRAILERS.list({ limit: 500, cursor, include: ['customMetadata'] });
+          for (const o of r.objects || []) itens.push({ chave: o.key, tamanho: o.size, enviado_em: o.uploaded, titulo: (o.customMetadata && o.customMetadata.titulo) || '' });
+          cursor = r.truncated ? r.cursor : undefined;
+        } while (cursor && itens.length < 2000);
+        return resposta({ ok: true, total: itens.length, itens });
+      }
+      if (a === 'trailer' && request.method === 'PUT') {
+        const tipo = url.searchParams.get('tipo') === 'serie' ? 'serie' : 'filme';
+        const id = (url.searchParams.get('id') || '').trim();
+        const yt = (url.searchParams.get('yt') || '').trim();
+        const titulo = (url.searchParams.get('titulo') || '').trim().slice(0, 140);
+        const chave = NUM.test(id) ? `${tipo}_${id}.mp4` : (YT_ID.test(yt) ? `${yt}.mp4` : '');
+        if (!chave) return resposta({ erro: 'sem_identificador' }, 400);
+        const len = Number(request.headers.get('content-length') || 0);
+        if (len > MAX_TR_BYTES) return resposta({ erro: 'arquivo_grande', max_mb: 100 }, 413);
+        const ct = (request.headers.get('content-type') || 'video/mp4').split(';')[0].trim().toLowerCase();
+        if (!['video/mp4', 'video/quicktime', 'video/webm', 'application/octet-stream'].includes(ct)) return resposta({ erro: 'formato_invalido' }, 415);
+        if (!request.body) return resposta({ erro: 'corpo_vazio' }, 400);
+        const salvo = await env.TRAILERS.put(chave, request.body, {
+          httpMetadata: { contentType: ct === 'application/octet-stream' ? 'video/mp4' : ct },
+          customMetadata: { titulo, tipo, id: NUM.test(id) ? id : '', yt: YT_ID.test(yt) ? yt : '' }
+        });
+        return resposta({ ok: true, chave, tamanho: salvo ? salvo.size : len });
+      }
+      if (a === 'trailer' && request.method === 'DELETE') {
+        const chave = (url.searchParams.get('chave') || '').trim();
+        if (!CHAVE_TR.test(chave)) return resposta({ erro: 'chave_invalida' }, 400);
+        await env.TRAILERS.delete(chave);
+        return resposta({ ok: true, chave });
+      }
+      return resposta({ erro: 'metodo' }, 405);
+    }
+
     if (request.method !== 'GET') return resposta({ erro: 'metodo' }, 405);
     const lista = abrirLista(env); if (!lista.pronta) return resposta({ erro: 'sem_lista' }, 503);
     if (env.LIMITE) { const { success } = await env.LIMITE.limit({ key: (rota === 'imagem' ? 'i' : 'd') + (request.headers.get('CF-Connecting-IP') || 'sem-ip') }); if (!success) return resposta({ erro: 'muitas_consultas' }, 429); }
@@ -40,11 +84,18 @@ export default {
       // 1. Fonte própria autorizada: bucket Cloudflare R2 (env.TRAILERS), chave única por filme/série ou yt
       if (env.TRAILERS) {
         const chaves = [...(idOk ? [`${tipo}_${id}.mp4`] : []), ...(ytOk ? [`${yt}.mp4`] : [])];
+        const rangeHdr = request.headers.get('Range');
         for (const k of chaves) {
           try {
-            const obj = await env.TRAILERS.get(k);
+            const obj = await env.TRAILERS.get(k, rangeHdr ? { range: request.headers } : undefined);
             if (obj && obj.body) {
-              const hR2 = { ...cab, 'Content-Type': (obj.httpMetadata && obj.httpMetadata.contentType) || 'video/mp4', 'Cache-Control': 'public, max-age=86400', 'X-Trailer-Fonte': 'r2', 'X-Trailer-Titulo': encodeURIComponent(k) };
+              const hR2 = { ...cab, 'Content-Type': (obj.httpMetadata && obj.httpMetadata.contentType) || 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'public, max-age=86400', 'X-Trailer-Fonte': 'r2', 'X-Trailer-Titulo': encodeURIComponent(k) };
+              if (rangeHdr && obj.range && typeof obj.range.offset === 'number' && typeof obj.range.length === 'number') {
+                const ini = obj.range.offset, fim = ini + obj.range.length - 1;
+                hR2['Content-Range'] = `bytes ${ini}-${fim}/${obj.size}`;
+                hR2['Content-Length'] = String(obj.range.length);
+                return new Response(obj.body, { status: 206, headers: hR2 });
+              }
               if (obj.size != null) hR2['Content-Length'] = String(obj.size);
               return new Response(obj.body, { status: 200, headers: hR2 });
             }

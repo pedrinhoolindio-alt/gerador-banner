@@ -257,6 +257,16 @@ button.kpi:hover{border-color:rgba(255,255,255,.22);transform:translateY(-1px);b
 #vazioClientes{color:#93a4b8;text-align:center;padding:36px 16px;background:rgba(13,21,37,.6);border:1px dashed rgba(255,255,255,.12);border-radius:12px;font-size:14px}
 /* WhatsApp unificado no painel */
 #zapPainel{display:grid;grid-template-columns:320px minmax(0,1fr);gap:14px;min-height:540px}
+#trailersPainel{display:flex;flex-direction:column;gap:14px}
+.tr-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.tr-busca{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 320px}
+.tr-busca input,.tr-busca select{flex:1 1 180px;min-width:140px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(10,16,30,.72);color:#f3f5fa;font:inherit}
+.tr-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.tr-item{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:12px;background:rgba(16,25,43,.86);border:1px solid rgba(255,255,255,.09)}
+.tr-info{display:flex;flex-direction:column;gap:3px;min-width:200px;flex:1 1 240px}
+.tr-info b{font-size:15px;color:#fff}
+.tr-info small{color:rgba(243,245,250,.68);font-size:12px}
+.tr-acoes{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .z-col{background:linear-gradient(180deg,rgba(16,25,43,.86),rgba(11,17,30,.96));border:1px solid rgba(255,255,255,.09);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;min-height:540px}
 .z-head{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:rgba(6,11,22,.55)}
 .z-head b{font-size:14.5px;color:#fff}.z-head small{font-size:12px;color:#93a4b8;display:block}
@@ -381,6 +391,7 @@ function medir(){const w=innerWidth,h=innerHeight,c=document.documentElement;c.d
     </form>
     <div id="resumo" hidden></div>
     <div id="zapPainel" hidden></div>
+    <div id="trailersPainel" hidden></div>
     <div id="pTools" class="p-tools" hidden>
       <div class="p-busca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="buscar" type="search" placeholder="Buscar por nome, e-mail ou telefone" aria-label="Buscar"></div>
       <div id="filtrosRapidos" role="group" aria-label="Filtrar lista"></div>
@@ -392,8 +403,8 @@ function medir(){const w=innerWidth,h=innerHeight,c=document.documentElement;c.d
 </div></section>
 <div id="brilho" aria-hidden="true"></div>
 <button id="pular" class="vazio" hidden>Pular</button>
-<script src="acesso.js?v=2c9271ca"></script>
-<script src="entrada.js?v=2c9271ca"></script>
-<script src="painel.js?v=2c9271ca"></script>
-<script src="porta.js?v=2c9271ca"></script>
+<script src="acesso.js?v=r2trailers1"></script>
+<script src="entrada.js?v=r2trailers1"></script>
+<script src="painel.js?v=r2trailers1"></script>
+<script src="porta.js?v=r2trailers1"></script>
 </body></html>
