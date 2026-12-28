@@ -57,9 +57,8 @@ function abaTrailer(it,{por,regua,linhaDe,chave,rs}){
     const maxIni=durAtual>0?Math.max(0,Math.floor(tr.duracao-durAtual)):0;
     if(maxIni>=1) regua('Começo do trailer',0,maxIni/100,Math.min(maxIni,tr.ini||0)/100,v=>atualizar({ini:Math.round(v*100)}),rs,x=>Math.round(x*100)+'s');
   } else {
-    por(el('div',{className:'tr-status-card'},el('b',{textContent:'🎬 Sem trailer ainda'}),el('small',{textContent:'O vídeo já sai animado com a sinopse. Quer o trailer completo?'})));
-    por(el('button',{className:'ficha opcao tr-pedir',disabled:!!it._trailerPedido,textContent:it._trailerPedido?'✅ Pedido enviado! Vamos avaliar':'🎟️ Pedir trailer',onclick:e=>Movimento.pedirTrailer(it,e.currentTarget)}));
-    por(el('button',{className:'ficha opcao tr-tentar',textContent:'🔄 Tentar buscar de novo',onclick:()=>{ it._semTrailerAuto=false; if(est.tela==='painel') voltarPara('detalhe'); if(est.modo!=='movimento') Movimento.escolher('movimento'); else{ Movimento.sair(); Movimento.preparar(); } }}));
+    const pd=el('button',{className:'ficha opcao tr-pedir',onclick:()=>Movimento.pedirTrailer(it)}); Movimento.vestirPedir(pd,it); por(pd);
+    por(el('div',{className:'tr-status-card'},el('b',{textContent:'Sem trailer ainda'}),el('small',{textContent:'O vídeo já sai pronto, com a arte e a sinopse.'})));
     linhaDe(...[6,8,10].map(s=>chave(s+'s',()=>durAtual===s,()=>atualizar({dur:s}))));
   }
   linhaDe(chave('Suave',()=>(tr.anim||'suave')==='suave',()=>atualizar({anim:'suave'})),chave('Impacto',()=>tr.anim==='impacto',()=>atualizar({anim:'impacto'})),chave('Direto',()=>tr.anim==='continuo',()=>atualizar({anim:'continuo'})));

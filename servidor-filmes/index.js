@@ -8,7 +8,7 @@ const HORA = 3600, memoria = new Map(), NUM = /^\d{1,9}$/;
 const BASE = 'https://hwstdgykminhggfrkwhn.supabase.co', CHAVE = 'sb_publishable_uS_gYshRI2hjRAgMetdw3A_5vjgBnvi', liberados = new Map();
 const semCapas = corpo => corpo.replace(/"(?:tmdb:\/|lista:\/|fora:http)[^"]*"/g, 'null');
 async function perguntar(passe) { const h = { apikey: CHAVE, Authorization: 'Bearer ' + passe }, pega = async caminho => { const r = await fetch(BASE + caminho, { headers: h, signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error('nao'); return r.json(); };
-  const { id } = await pega('/auth/v1/user'); if (!/^[0-9a-f-]{36}$/.test(id || '')) return { liberado: false, dono: false }; const [q] = await pega('/rest/v1/clientes?select=*&id=eq.' + id); const ativo = !!q && q.ativo === true && (q.papel === 'dono' || !q.vence_em || Date.parse(q.vence_em) > Date.now()); return { liberado: ativo, dono: ativo && q.papel === 'dono' }; }
+  const { id } = await pega('/auth/v1/user'); if (!/^[0-9a-f-]{36}$/.test(id || '')) return { liberado: false, dono: false }; const [q] = await pega('/rest/v1/clientes?select=*&id=eq.' + id); const ativo = !!q && q.ativo === true && (q.papel === 'dono' || !q.vence_em || Date.parse(q.vence_em) > Date.now()); return { liberado: ativo, dono: ativo && q.papel === 'dono', id }; }
 async function checarUsuario(request) { const m = /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(request.headers.get('Authorization') || ''); if (!m || m[1].length > 4000) return { liberado: false, dono: false };
   try { const resumo = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])))].map(b => b.toString(16).padStart(2, '0')).join(''), v = liberados.get(resumo); if (v && v.ate > Date.now()) return v.u;
     const u = await perguntar(m[1]).catch(() => ({ liberado: false, dono: false })); liberados.set(resumo, { u, ate: Date.now() + 60000 }); if (liberados.size > 200) liberados.delete(liberados.keys().next().value); return u; } catch (e) { return { liberado: false, dono: false }; } }
@@ -17,6 +17,8 @@ const ehDono = async request => (await checarUsuario(request)).dono;
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 const CHAVE_TR = /^(?:(?:filme|serie)_\d{1,9}|[A-Za-z0-9_-]{11})\.mp4$/;
+// o título vai codificado porque os dados do arquivo só aceitam letra sem acento
+const MARCA = o => { const c = o.customMetadata || {}; try { return { chave: o.key.slice(14).replace(/\.json$/, '.mp4'), titulo: decodeURIComponent(c.titulo || ''), estado: c.estado, em: c.em }; } catch (e) { return null; } };
 const MAX_TR_BYTES = 100 * 1024 * 1024;
 
 export default {
@@ -29,28 +31,28 @@ export default {
     const resposta = (dados, status = 200, vale = 0) => new Response(typeof dados === 'string' ? dados : JSON.stringify(dados), { status, headers: { ...cab, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': vale ? `public, max-age=${vale}` : 'no-store' } });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cab });
 
-    // Ticket de pedido de trailer fora do acervo (qualquer cliente autenticado, 1 clique)
-    if (rota === 'pedido-trailer' && partes.length === 1 && request.method === 'POST') {
+    // Pedido de trailer fora do acervo: um toque de qualquer cliente com login ativo. Cada pessoa conta uma vez por filme, e um pedido recusado não volta para a fila
+    if (rota === 'pedido-trailer' && partes.length === 1 && (request.method === 'POST' || request.method === 'GET')) {
       if (!env.TRAILERS) return resposta({ erro: 'r2_nao_configurado' }, 503);
-      if (!await ehLiberado(request)) return resposta({ erro: 'nao_autorizado' }, 403);
-      let body = {};
-      try { body = await request.json(); } catch (e) { return resposta({ erro: 'json_invalido' }, 400); }
-      const tipo = body.tipo === 'serie' ? 'serie' : 'filme';
-      const id = String(body.id || '').trim();
-      const titulo = String(body.titulo || '').trim().slice(0, 140);
-      if (!NUM.test(id) || !titulo) return resposta({ erro: 'dados_incompletos' }, 400);
-      const chaveMp4 = `${tipo}_${id}.mp4`, chavePed = `pedidos/${tipo}_${id}.json`;
-      let atual = { tipo, id, titulo, chave: chaveMp4, pedidos: 0, criado_em: new Date().toISOString() };
-      try { const prev = await env.TRAILERS.get(chavePed); if (prev) atual = { ...atual, ...(await prev.json()) }; } catch (e) {}
-      atual.titulo = titulo || atual.titulo;
-      atual.pedidos = Number(atual.pedidos || 0) + 1;
-      atual.ultimo_em = new Date().toISOString();
-      await env.TRAILERS.put(chavePed, JSON.stringify(atual), { httpMetadata: { contentType: 'application/json; charset=utf-8' } });
-      return resposta({ ok: true, chave: chaveMp4, pedidos: atual.pedidos });
+      const u = await checarUsuario(request); if (!u.liberado) return resposta({ erro: 'nao_autorizado' }, 403);
+      let body = Object.fromEntries(url.searchParams); if (request.method === 'POST') try { body = JSON.parse((await request.text()).slice(0, 2000)) || {}; } catch (e) { return resposta({ erro: 'json_invalido' }, 400); }
+      const tipo = body.tipo === 'serie' ? 'serie' : 'filme', id = String(body.id || '').trim(), titulo = String(body.titulo || '').replace(/[\u0000-\u001f<>]+/g, ' ').trim().slice(0, 140);
+      if (!NUM.test(id) || (request.method === 'POST' && !titulo)) return resposta({ erro: 'dados_incompletos' }, 400);
+      const nome = `${tipo}_${id}`, chavePed = `pedidos/${nome}.json`, ler = async k => { const o = await env.TRAILERS.get(k); try { return o ? await o.json() : null; } catch (e) { return null; } };
+      const ped = await ler(chavePed) || { tipo, id, titulo, chave: nome + '.mp4', pedidos: 0, criado_em: new Date().toISOString() }, quem = Array.isArray(ped.quem) ? ped.quem : [], meu = quem.includes(u.id);
+      if (request.method === 'GET') return resposta({ ok: true, estado: meu ? ped.estado || 'novo' : '' });
+      if (await env.TRAILERS.head(nome + '.mp4')) return resposta({ ok: true, estado: 'pronto' });
+      if (!meu && !u.dono) { // até 30 pedidos em 30 dias por pessoa
+        const chaveDe = `pedidos/de/${u.id}.json`, desde = Date.now() - 2592e6, meus = (await ler(chaveDe) || []).filter(t => t > desde);
+        if (meus.length >= 30) return resposta({ erro: 'muitos_pedidos' }, 429);
+        await env.TRAILERS.put(chaveDe, JSON.stringify([...meus, Date.now()]), { httpMetadata: { contentType: 'application/json' } });
+      }
+      if (!meu) { ped.quem = [...quem, u.id].slice(-500); ped.pedidos = Number(ped.pedidos || 0) + 1; ped.ultimo_em = new Date().toISOString(); await env.TRAILERS.put(chavePed, JSON.stringify(ped), { httpMetadata: { contentType: 'application/json; charset=utf-8' } }); }
+      return resposta({ ok: true, estado: ped.estado || 'novo' });
     }
 
     // Rotas administrativas do acervo R2 de trailers e tickets de pedido (somente dono)
-    if (rota === 'admin' && ['trailers', 'trailer', 'pedidos-trailer', 'pedido-trailer'].includes(a) && partes.length === 2) {
+    if (rota === 'admin' && ['trailers', 'trailer', 'pedidos-trailer', 'pedido-trailer', 'fila'].includes(a) && partes.length === 2) {
       if (!env.TRAILERS) return resposta({ erro: 'r2_nao_configurado' }, 503);
       if (!await ehDono(request)) return resposta({ erro: 'somente_dono' }, 403);
       if (a === 'trailers' && request.method === 'GET') {
@@ -70,9 +72,10 @@ export default {
         do {
           const r = await env.TRAILERS.list({ prefix: 'pedidos/', limit: 200, cursor });
           for (const o of r.objects || []) {
+            if (/^pedidos\/(de|marca)\//.test(o.key)) continue;
             try {
               const obj = await env.TRAILERS.get(o.key);
-              if (obj) listaPed.push(await obj.json());
+              if (obj) { const { quem, ...p } = await obj.json(); if (p.estado !== 'recusado') listaPed.push(p); }
             } catch (e) {}
           }
           cursor = r.truncated ? r.cursor : undefined;
@@ -80,11 +83,21 @@ export default {
         listaPed.sort((x, y) => (Number(y.pedidos || 0) - Number(x.pedidos || 0)) || String(y.ultimo_em || '').localeCompare(String(x.ultimo_em || '')));
         return resposta({ ok: true, total: listaPed.length, itens: listaPed });
       }
-      if (a === 'pedido-trailer' && request.method === 'DELETE') {
-        const chave = (url.searchParams.get('chave') || '').trim();
-        if (!CHAVE_TR.test(chave)) return resposta({ erro: 'chave_invalida' }, 400);
-        await env.TRAILERS.delete('pedidos/' + chave.replace(/\.mp4$/, '.json'));
-        return resposta({ ok: true, chave });
+      // As marcas do dono em cada filme: feito (concluído à mão), aberto (volta a pendente mesmo com arquivo) e fora (tirado da fila). DELETE desmarca.
+      // Não mexe no catálogo nem no arquivo já enviado. Tirado da fila, quem pediu vê a resposta no botão; desfeito, o pedido volta
+      if ((a === 'fila' && ['DELETE', 'PUT'].includes(request.method)) || (a === 'pedido-trailer' && request.method === 'DELETE')) {
+        const chave = (url.searchParams.get('chave') || '').trim(), m = /^(filme|serie)_(\d{1,9})\.mp4$/.exec(chave), estado = a === 'pedido-trailer' ? 'fora' : request.method === 'PUT' ? url.searchParams.get('estado') : '', como = { httpMetadata: { contentType: 'application/json; charset=utf-8' } }, em = new Date().toISOString();
+        if (!m || !['feito', 'aberto', 'fora', ''].includes(estado)) return resposta({ erro: 'pedido_invalido' }, 400);
+        const nome = m[1] + '_' + m[2], k = `pedidos/${nome}.json`, kM = `pedidos/marca/${nome}.json`, o = await env.TRAILERS.get(k), p = o && await o.json().catch(() => null);
+        if (estado) await env.TRAILERS.put(kM, estado, { customMetadata: { titulo: encodeURIComponent((url.searchParams.get('titulo') || '').trim().slice(0, 140)), estado, em } }); else await env.TRAILERS.delete(kM);
+        const novo = estado === 'fora' ? 'recusado' : 'novo'; if (p && (p.estado || 'novo') !== novo) await env.TRAILERS.put(k, JSON.stringify({ ...p, estado: novo, avaliado_em: em }), como);
+        return resposta({ ok: true, chave, estado });
+      }
+      if (a === 'fila' && request.method === 'GET') {
+        const itens = []; let cursor;
+        do { const r = await env.TRAILERS.list({ prefix: 'pedidos/marca/', limit: 500, cursor, include: ['customMetadata'] });
+          for (const o of r.objects || []) itens.push(o); cursor = r.truncated ? r.cursor : undefined; } while (cursor && itens.length < 3000);
+        return resposta({ ok: true, itens: itens.map(MARCA).filter(Boolean) });
       }
       if (a === 'trailer' && request.method === 'PUT') {
         const tipo = url.searchParams.get('tipo') === 'serie' ? 'serie' : 'filme';
@@ -97,12 +110,12 @@ export default {
         if (len > MAX_TR_BYTES) return resposta({ erro: 'arquivo_grande', max_mb: 100 }, 413);
         const ct = (request.headers.get('content-type') || 'video/mp4').split(';')[0].trim().toLowerCase();
         if (!['video/mp4', 'video/quicktime', 'video/webm', 'application/octet-stream'].includes(ct)) return resposta({ erro: 'formato_invalido' }, 415);
-        if (!request.body) return resposta({ erro: 'corpo_vazio' }, 400);
+        if (!request.body || !len) return resposta({ erro: 'corpo_vazio' }, 400);
         const salvo = await env.TRAILERS.put(chave, request.body, {
           httpMetadata: { contentType: ct === 'application/octet-stream' ? 'video/mp4' : ct },
           customMetadata: { titulo, tipo, id: NUM.test(id) ? id : '', yt: YT_ID.test(yt) ? yt : '' }
         });
-        await env.TRAILERS.delete('pedidos/' + chave.replace(/\.mp4$/, '.json')).catch(() => 0);
+        for (const p of ['pedidos/', 'pedidos/marca/']) await env.TRAILERS.delete(p + chave.replace(/\.mp4$/, '.json')).catch(() => 0);
         return resposta({ ok: true, chave, tamanho: salvo ? salvo.size : len });
       }
       if (a === 'trailer' && request.method === 'DELETE') {
@@ -157,13 +170,13 @@ export default {
     else return resposta({ erro: 'rota' }, 404);
 
     // três memórias: a deste processo, a da Cloudflare e a do navegador (pelo Cache-Control).
-    async function guardada(chave, vale, buscar) { const tem = memoria.get(chave); if (tem && tem.ate > Date.now()) return tem.corpo;
+    async function guardada(chave, vale, buscar, fresco) { const tem = memoria.get(chave); if (!fresco && tem && tem.ate > Date.now()) return tem.corpo;
       const guardado = typeof caches !== 'undefined' && caches.default, ficha = new Request('https://memoria.quasar/lista7/' + chave), guardar = corpo => { memoria.set(chave, { corpo, ate: Date.now() + vale * 1000 }); if (memoria.size > 200) memoria.delete(memoria.keys().next().value); return corpo; };
-      try { const r = guardado && await guardado.match(ficha); if (r) return guardar(await r.text()); } catch (e) {}
+      try { const r = !fresco && guardado && await guardado.match(ficha); if (r) return guardar(await r.text()); } catch (e) {}
       const corpo = guardar(JSON.stringify({ itens: await buscar() })); if (guardado) { const g = guardado.put(ficha, new Response(corpo, { headers: { 'Cache-Control': `public, max-age=${vale}` } })).catch(() => 0); ctx && ctx.waitUntil ? ctx.waitUntil(g) : await g; } return corpo; }
-    const chave = partes.join('/'), antiga = memoria.get(chave), liberado = await ehLiberado(request);
+    const chave = partes.join('/'), antiga = memoria.get(chave), liberado = await ehLiberado(request), fresco = rota === 'categoria' && url.searchParams.get('novo') === '1' && await ehDono(request); // a fila de trailers do dono vê o filme assim que entra na lista
     // quem tem login ativo recebe as capas e nada fica guardado no caminho; os outros recebem a lista sem elas
     const entregar = (corpo, vale) => liberado ? resposta('{"capas":true,' + corpo.slice(1), 200, 0) : resposta(semCapas(corpo), 200, request.headers.has('Authorization') ? 0 : vale);
-    try { return entregar(await guardada(chave, vale, buscar), vale); } catch (e) { return antiga ? entregar(antiga.corpo, 60) : resposta({ erro: 'catalogo', por: [lista.motivo.ultimo, lista.motivo.porta].filter(Boolean).join(', ') }, 502); } // só o motivo, sem endereço
+    try { return entregar(await guardada(chave, vale, buscar, fresco), vale); } catch (e) { return antiga ? entregar(antiga.corpo, 60) : resposta({ erro: 'catalogo', por: [lista.motivo.ultimo, lista.motivo.porta].filter(Boolean).join(', ') }, 502); } // só o motivo, sem endereço
   }
 };

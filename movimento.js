@@ -64,33 +64,19 @@ const Movimento=(()=>{
   // ---------- aviso curto de cota com botão grande para Pix (10 créditos por R$ 9,90) + botão Pedir trailer ----------
   let caixaPix=null;
   const cotaPill=el('button',{type:'button',id:'cotaSimples',hidden:true,onclick:()=>abrirAvisoPix()});
-  const pedirBtn=el('button',{type:'button',id:'pedirTrailerBtn',hidden:true,textContent:'🎟️ Pedir trailer',onclick:()=>est.item&&pedirTrailer(est.item,pedirBtn)});
+  const pedirBtn=el('button',{type:'button',id:'pedirTrailerBtn',hidden:true,onclick:()=>est.item&&pedirTrailer(est.item)});
   if($('acoes')) $('acoes').prepend(cotaPill,pedirBtn);
-  function atualizarPedirBtn(){
-    if(!pedirBtn) return;
-    const it=est.item, semTr=!!(it&&ehFilme(it)&&emMov(it)&&it._semTrailerAuto&&!(it.trailer&&it.trailer.url));
-    pedirBtn.hidden=!semTr;
-    if(!semTr) return;
-    pedirBtn.disabled=!!it._trailerPedido;
-    pedirBtn.textContent=it._trailerPedido?'✅ Trailer pedido! Vamos avaliar':'🎟️ Pedir trailer';
-  }
-  async function pedirTrailer(it,btn){
-    if(!it||!it.f||it._trailerPedido) return;
-    const f=it.f, baseUrl=(typeof SITES!=='undefined'&&SITES.filmes)?SITES.filmes.replace(/\/?$/,''):'https://quasar-filmes.pedrinhoolindio.workers.dev';
-    if(btn){ btn.disabled=true; btn.textContent='Enviando pedido...'; }
-    try{
-      const p=window.QuasarAcesso?await QuasarAcesso.passe().catch(()=>''):'';
-      const r=await fetch(baseUrl+'/pedido-trailer',{method:'POST',headers:{'Content-Type':'application/json',...(p?{Authorization:'Bearer '+p}:{})},body:JSON.stringify({tipo:f.tipo==='Série'?'serie':'filme',id:String(f.id||''),titulo:f.titulo||it.nome||''})});
-      if(!r.ok) throw new Error('erro');
-      it._trailerPedido=true;
-      atualizarPedirBtn();
-      if(btn){ btn.disabled=true; btn.textContent='✅ Pedido enviado! Vamos avaliar'; }
-      avisar('Pedido enviado! Vamos avaliar e avisar quando entrar.');
-    }catch(e){
-      if(btn){ btn.disabled=false; btn.textContent='🎟️ Pedir trailer'; }
-      avisar('Não enviou agora. Toque de novo.');
-    }
-  }
+  // o que o botão diz em cada situação do pedido. O servidor lembra: fechar e abrir de novo não perde
+  const PEDIDO={novo:'Trailer pedido',recusado:'Este filme fica sem trailer',indo:'Pedindo...'}, textoPedido=it=>PEDIDO[it._pedido]||'Pedir trailer';
+  function vestirPedir(b,it){ b.disabled=!!it._pedido; b.textContent=textoPedido(it); }
+  async function falarPedido(it,pedir){ const f=it.f, tipo=f.tipo==='Série'?'serie':'filme', base=SITES.filmes.replace(/\/?$/,'')+'/pedido-trailer', p=await QuasarAcesso.passe();
+    const r=await fetch(pedir?base:base+`?tipo=${tipo}&id=${f.id}`,{method:pedir?'POST':'GET',headers:{Authorization:'Bearer '+p,...(pedir?{'Content-Type':'application/json'}:{})},body:pedir?JSON.stringify({tipo,id:String(f.id||''),titulo:f.titulo||it.nome||''}):undefined}); if(!r.ok) throw new Error('pedido'); return (await r.json()).estado||(pedir?'novo':''); }
+  function mostrarPedido(it){ if(est.item!==it) return; atualizarPedirBtn(); const b=document.querySelector('.tr-pedir'); if(b) vestirPedir(b,it); }
+  function atualizarPedirBtn(){ const it=est.item, sem=!!(it&&ehFilme(it)&&emMov(it)&&it._semTrailerAuto&&!(it.trailer&&it.trailer.url)); pedirBtn.hidden=!sem; if(sem){ vestirPedir(pedirBtn,it); if(!it._pedidoVisto){ it._pedidoVisto=true; falarPedido(it,false).then(e=>{ if(PEDIDO[e]&&!it._pedido){ it._pedido=e; mostrarPedido(it); } }).catch(()=>0); } } acertarAcoes(); }
+  async function pedirTrailer(it){ if(!it||!it.f||it._pedido) return; it._pedido='indo'; mostrarPedido(it); let e='';
+    try{ e=await falarPedido(it,true); }catch(x){ it._pedido=''; mostrarPedido(it); return avisar('Não deu agora. Toque de novo.'); }
+    if(e==='pronto'){ it._pedido=''; it._semTrailerAuto=false; if(est.item!==it) return; if(est.tela==='painel') voltarPara('detalhe'); sair(); return preparar(); } // o trailer já existe: abre na hora
+    it._pedido=PEDIDO[e]?e:'novo'; mostrarPedido(it); if(it._pedido==='novo') avisar('Pedido enviado.'); }
   function atualizarCotaPill(){
     if(!cotaPill) return;
     if(dono()||!cota||cota.limite==null||!emMov(est.item)){ cotaPill.hidden=true; atualizarPedirBtn(); return; }
@@ -132,4 +118,4 @@ const Movimento=(()=>{
     const b=m?atual&&arquivoDe(atual):it.png; try{ if(b&&navigator.canShare&&navigator.canShare({files:[new File([b],'a.mp4',{type:'video/mp4'})]})) l.push(x('Compartilhar',async()=>{ if(m&&!await vaga(it,comVoz(it,true))) return; navigator.share({files:[new File([b],m?nome(it,est.formato):it.arquivo,{type:'video/mp4'})]}).catch(()=>0); })); }catch(e){}
     if(!l.length) return true; $('menu').replaceChildren(...l); $('menu').hidden=false; $('mais').setAttribute('aria-expanded','true'); return true; }
   function salvo(it){ if(!ehVideo(it)) return; vez++; tocar({url:it.url,som:false,blob:it.png}); }
-  marcar(); return {lugar,escolher,usarSom,usarNarracao,gastar,emTeste,podeVoz:k=>pode(k)||usado.has(k),sair,marcar,preparar,salvo,baixar,verCota,abrirAvisoPix,atualizarCotaPill,pedirTrailer,menu,prontos,existe}; })();
+  marcar(); return {lugar,escolher,usarSom,usarNarracao,gastar,emTeste,podeVoz:k=>pode(k)||usado.has(k),sair,marcar,preparar,salvo,baixar,verCota,abrirAvisoPix,atualizarCotaPill,pedirTrailer,vestirPedir,menu,prontos,existe}; })();
