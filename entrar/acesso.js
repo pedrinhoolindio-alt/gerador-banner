@@ -2,7 +2,7 @@
 window.QuasarAcesso=(()=>{
   const BASE='https://hwstdgykminhggfrkwhn.supabase.co', CHAVE='sb_publishable_uS_gYshRI2hjRAgMetdw3A_5vjgBnvi', LUGAR='quasar-acesso', QUEM='quasar-quem';
   // No GitHub os arquivos são abertos e quem barra é o porteiro.js. Nos outros endereços o servidor só entrega o gerador com o cookie de acesso (servidor-site)
-  const FECHADO=location.port==='8787'||!/(^|\.)(github\.io|githack\.com|localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const FECHADO=location.port==='8787'||!/(^|\.)(github\.io|githack\.com|quasaria\.com\.br|localhost|127\.0\.0\.1)$/.test(location.hostname);
   const falha=(tipo,texto)=>Object.assign(new Error(texto||tipo),{tipo});
   const ler=()=>{ for(const l of ['localStorage','sessionStorage']) try{ const v=JSON.parse(window[l].getItem(LUGAR)); if(v?.renova) return {...v,manter:l==='localStorage'}; }catch{ /* sem espaço guardado */ } return memoria; };
   let memoria=null;
