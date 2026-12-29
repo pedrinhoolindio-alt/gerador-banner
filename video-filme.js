@@ -273,7 +273,7 @@ const VideoFilme = (() => {
       z.fillStyle = g; z.fillRect(0, 0, W, H * .16);
     }, sombra = () => guardada(L, 'sombra', sombrear);
 
-    // o quadro inteiro, em qualquer medida de vídeo: deitado, bem largo, 4:3, quadrado ou em pé. Só o modo Tela cheia, escolhido à mão, corta as beiradas
+    // o quadro inteiro, em qualquer medida de vídeo: deitado, bem largo, 4:3, quadrado ou em pé — sem zoom nem corte lateral em Cinema ou Tela cheia
     const cw = vEl ? vEl.videoWidth || vEl.displayWidth || 0 : 0, ch = vEl ? vEl.videoHeight || vEl.displayHeight || 0 : 0, vx = corte ? cw * corte.x : 0, vy = corte ? ch * corte.y : 0, vw = corte ? cw * corte.w : cw, vh = corte ? ch * corte.h : ch;
     const ehCinema = vw > 0 && vh > 0 && modo !== 'cheia';
     if (ehCinema) {
@@ -298,11 +298,31 @@ const VideoFilme = (() => {
       if (parou && !L.antigo && L._antes && L._antes.c === c) { soOQueMuda(c, L, t, { base, filme, pontos, dx, dy, dw, dh }); L._antes.pontos = pontos; c.restore(); return; }
       c.drawImage(base, 0, 0, W, H); filme();
       L._antes = parou ? { c, pontos } : null;
+    } else if (vw > 0 && vh > 0) {
+      // Tela cheia sem corte lateral: ocupa 100% da largura (ou altura útil acima da sinopse) com a arte do filme completando o resto da tela
+      const topo = H * .03, maxH = Math.max(H * .24, yT - topo - H * .01);
+      const esc = Math.min(W / vw, maxH / vh), dw = vw * esc, dh = vh * esc;
+      const dx = (W - dw) / 2, dy = topo + (maxH - dh) * .48;
+      const base = guardada(L, 'baseCheia', z => {
+        z.drawImage(L.camFundo, 0, 0, W, H);
+        sombrear(z);
+      });
+      const fusao = guardada(L, 'fusaoCheia', z => {
+        const fz = Math.min(dh * .12, H * .04);
+        let gt = z.createLinearGradient(0, dy, 0, dy + fz);
+        gt.addColorStop(0, 'rgba(5,7,12,.72)'); gt.addColorStop(1, 'rgba(5,7,12,0)');
+        z.fillStyle = gt; z.fillRect(dx, dy, dw, fz);
+        let gb = z.createLinearGradient(0, dy + dh - fz, 0, dy + dh);
+        gb.addColorStop(0, 'rgba(5,7,12,0)'); gb.addColorStop(1, 'rgba(5,7,12,.78)');
+        z.fillStyle = gb; z.fillRect(dx, dy + dh - fz, dw, fz);
+        sombrear(z);
+      });
+      const filme = () => { c.imageSmoothingQuality = esc * (L.escala || 1) < .6 ? 'high' : 'medium'; c.drawImage(vEl, vx, vy, vw, vh, dx, dy, dw, dh); pedaco(c, L, fusao, dx, dy, dw, dh); };
+      if (parou && !L.antigo && L._antes && L._antes.c === c) { soOQueMuda(c, L, t, { base, filme, pontos, dx, dy, dw, dh }); L._antes.pontos = pontos; c.restore(); return; }
+      c.drawImage(base, 0, 0, W, H); filme();
+      L._antes = parou ? { c, pontos } : null;
     } else {
-      // Tela cheia (cover centralizado)
-      const esc = Math.max(W / vw, H / vh), dw = vw * esc, dh = vh * esc;
-      c.fillRect(0, 0, W, H); c.imageSmoothingQuality = 'medium';
-      c.drawImage(vEl, vx, vy, vw, vh, (W - dw) / 2, (H - dh) * .35, dw, dh);
+      c.drawImage(L.camFundo, 0, 0, W, H);
       pedaco(c, L, sombra(), 0, 0, W, H * .16); pedaco(c, L, sombra(), 0, Math.max(y1, H * .16), W, H);
     }
 
