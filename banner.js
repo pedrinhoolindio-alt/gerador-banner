@@ -314,7 +314,7 @@ const Banner = (() => {
     jogador(ctx,F,d.casa,'E'); jogador(ctx,F,d.fora,'D'); frente(ctx,F,d); Banner.aplicarEfeito(ctx,F,d); acabamento(ctx,F,d);
     if(d.compLogo) caber(ctx,d.compLogo,W/2,F.comp.y+F.comp.h/2,W*.24,F.comp.h);
     else X.campeonato(ctx,d.comp,W/2,F.comp.y+F.comp.h*.48,W*.44,F.comp.h*.66,{q});
-    const outro=d.nomes>0, h0=Math.min(F.escudo.h*.52,W*.15), yN=F.escudo.y-F.escudo.h/2+F.escudo.h*.87, tamN=Math.max((d.casa.nome||'').length,(d.fora.nome||'').length), alto=[3,4,6].includes(q)&&tamN>(q===6?7:11), y0=(outro?yN+F.escudo.h*(alto?.0:.27):F.escudo.y+F.escudo.h*.52)-h0, xs=W/2-W*.032-h0*.5; // escudos nas pontas, ao lado da data: o peito e o patrocínio da camisa ficam à mostra
+    const outro=d.nomes>0, h0=Math.min(F.escudo.h*.72,W*.215), yN=F.escudo.y-F.escudo.h/2+F.escudo.h*.87, tamN=Math.max((d.casa.nome||'').length,(d.fora.nome||'').length), alto=[3,4,6].includes(q)&&tamN>(q===6?7:11), y0=(outro?yN+F.escudo.h*(alto?.0:.27):F.escudo.y+F.escudo.h*.54)-h0, xs=W/2-W*.036-h0*.5; // escudos maiores e bem encaixados nas pontas, sem cobrir jogadores, data ou nomes
     [['casa',-1],['fora',1]].forEach(([k,s])=>{ if(d[k].escudo) brasao(ctx,d,d[k].escudo,W/2+s*xs,y0+h0/2,h0*1.04,h0); });
     if(outro) Banner.nomes(ctx,F,d,yN,F.cliente.y-F.cliente.h*.80);
     else {     { const p=X.partes(d.quando); X.fila(ctx,[{ic:'data',t:p.dia},{ic:'hora',t:p.hora}],W/2,F.data.y-F.data.s*.1,W*.8,F.data.s*1.45,{q}); }
