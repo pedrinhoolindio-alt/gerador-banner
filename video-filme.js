@@ -299,28 +299,35 @@ const VideoFilme = (() => {
       c.drawImage(base, 0, 0, W, H); filme();
       L._antes = parou ? { c, pontos } : null;
     } else if (vw > 0 && vh > 0) {
-      // Tela cheia sem corte lateral: ocupa 100% da largura (ou altura útil acima da sinopse) com a arte do filme completando o resto da tela
-      const topo = H * .03, maxH = Math.max(H * .24, yT - topo - H * .01);
+      // Tela cheia imersiva: fundo vivo em movimento (Ambilight suave do próprio trailer + arte do filme, sem faixa preta morta nem contornos duplicados)
+      // e cena principal 100% inteira de ponta a ponta sem zoom cortando laterais, com título e sinopse legíveis
+      const ambW = 18, ambH = Math.max(18, Math.round(ambW * H / W));
+      if (!L.amb) { L.amb = novaTela(ambW, ambH); L.ambC = L.amb.getContext('2d'); L.ambC.imageSmoothingQuality = 'high'; }
+      const escBg = Math.max(ambW / vw, ambH / vh), bgW = vw * escBg, bgH = vh * escBg;
+      L.ambC.drawImage(vEl, vx, vy, vw, vh, (ambW - bgW) / 2, (ambH - bgH) * .4, bgW, bgH);
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(L.amb, 0, 0, W, H);
+      c.save(); c.globalAlpha = .34; c.drawImage(L.camFundo, 0, 0, W, H); c.restore();
+      c.fillStyle = 'rgba(5,7,12,.26)'; c.fillRect(0, 0, W, H);
+
+      const topo = H * .045, maxH = Math.max(H * .24, yT - topo - H * .01);
       const esc = Math.min(W / vw, maxH / vh), dw = vw * esc, dh = vh * esc;
-      const dx = (W - dw) / 2, dy = topo + (maxH - dh) * .48;
-      const base = guardada(L, 'baseCheia', z => {
-        z.drawImage(L.camFundo, 0, 0, W, H);
-        sombrear(z);
-      });
+      const dx = (W - dw) / 2, dy = topo + (maxH - dh) * .42;
+      c.imageSmoothingQuality = esc * (L.escala || 1) < .6 ? 'high' : 'medium';
+      c.drawImage(vEl, vx, vy, vw, vh, dx, dy, dw, dh);
+
       const fusao = guardada(L, 'fusaoCheia', z => {
-        const fz = Math.min(dh * .12, H * .04);
+        const fz = Math.min(dh * .16, H * .055);
         let gt = z.createLinearGradient(0, dy, 0, dy + fz);
-        gt.addColorStop(0, 'rgba(5,7,12,.72)'); gt.addColorStop(1, 'rgba(5,7,12,0)');
+        gt.addColorStop(0, 'rgba(5,7,12,.68)'); gt.addColorStop(1, 'rgba(5,7,12,0)');
         z.fillStyle = gt; z.fillRect(dx, dy, dw, fz);
         let gb = z.createLinearGradient(0, dy + dh - fz, 0, dy + dh);
-        gb.addColorStop(0, 'rgba(5,7,12,0)'); gb.addColorStop(1, 'rgba(5,7,12,.78)');
+        gb.addColorStop(0, 'rgba(5,7,12,0)'); gb.addColorStop(1, 'rgba(5,7,12,.76)');
         z.fillStyle = gb; z.fillRect(dx, dy + dh - fz, dw, fz);
-        sombrear(z);
       });
-      const filme = () => { c.imageSmoothingQuality = esc * (L.escala || 1) < .6 ? 'high' : 'medium'; c.drawImage(vEl, vx, vy, vw, vh, dx, dy, dw, dh); pedaco(c, L, fusao, dx, dy, dw, dh); };
-      if (parou && !L.antigo && L._antes && L._antes.c === c) { soOQueMuda(c, L, t, { base, filme, pontos, dx, dy, dw, dh }); L._antes.pontos = pontos; c.restore(); return; }
-      c.drawImage(base, 0, 0, W, H); filme();
-      L._antes = parou ? { c, pontos } : null;
+      pedaco(c, L, fusao, dx, dy, dw, dh);
+      pedaco(c, L, sombra(), 0, 0, W, H * .16);
+      pedaco(c, L, sombra(), 0, Math.max(y1, H * .16), W, H);
     } else {
       c.drawImage(L.camFundo, 0, 0, W, H);
       pedaco(c, L, sombra(), 0, 0, W, H * .16); pedaco(c, L, sombra(), 0, Math.max(y1, H * .16), W, H);
