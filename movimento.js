@@ -17,7 +17,7 @@ const Movimento=(()=>{
   async function escolher(k){ if(k==='movimento'&&!pode('torcida')){ abrirAvisoPix({titulo:'Libere vídeos com trailer',texto:'Ative o Plano Vídeo (30/mês) ou compre 10 créditos por R$ 9,90 no Pix.',motivo:'videos'}); return; } if(k==='movimento'&&existe&&est.item&&est.item.tipo==='lista'){ est.modo=k; voltarPara('fila'); const i=linha().findIndex(temMov); if(i>=0) focar(i); avisar('O vídeo é de um jogo de cada vez. Toque no jogo que você quer.',false); return; } if(k==='movimento'&&est.item) est.item._quer=true; if(k==='movimento'&&!fala&&!temVoz(est.item)) fala='torcida'; // sem o botão da voz, quem tinha deixado sem som volta a ter a torcida
     if(k==='movimento'&&ehFilme(est.item)&&!(est.item.trailer&&est.item.trailer.url)) est.item._semTrailerAuto=false; // cada toque em Trailer pergunta de novo se ele já chegou
     if((k==='movimento')===(est.modo==='movimento')){ if(k==='movimento'&&ehFilme(est.item)&&!atual&&barra.hidden){ if(est.tela==='painel') voltarPara('detalhe'); return preparar(); } return bFaz.hidden?undefined:bFaz.click(); } if(k==='movimento'&&!existe){ avisar('Este navegador só faz imagem. Abra no Chrome atualizado.'); return; }
-    est.modo=k; sair(); marcar(); atualizarCotaPill(); if(k==='movimento'&&!cota) verCota(); if(est.tela==='painel') montarPainel(); await redesenhar(); }
+    est.modo=k; sair(); marcar(); atualizarCotaPill(); if(k==='movimento'&&!cota) verCota(); if(est.tela==='painel'){ if(k==='movimento'&&ehFilme(est.item)) est.aba='Trailer'; montarPainel(); } await redesenhar(); }
 
   // ---------- som e narração ----------
   // cada som é uma trilha pronta, misturada no vídeo na hora de fazer. O servidor só entrega a quem entrou
@@ -122,4 +122,4 @@ const Movimento=(()=>{
     if(!l.length) return true; $('menu').replaceChildren(...l); $('menu').hidden=false; $('mais').setAttribute('aria-expanded','true'); return true; }
   function salvo(it){ if(!ehVideo(it)) return; vez++; tocar({url:it.url,som:false,blob:it.png}); }
   if(plano()==='imagem') verCota().then(()=>{ if(pode('torcida')) marcar(); }); // plano Imagem que comprou vídeos extras também usa o vídeo
-  marcar(); return {lugar,escolher,usarSom,usarNarracao,gastar,emTeste,podeVoz:k=>pode(k)||usado.has(k),sair,marcar,preparar,salvo,baixar,verCota,abrirAvisoPix,atualizarCotaPill,pedirTrailer,vestirPedir,menu,prontos,existe}; })();
+  marcar(); return {lugar,escolher,usarSom,usarNarracao,gastar,emTeste,podeVoz:k=>pode(k)||usado.has(k),temModos,sair,marcar,preparar,salvo,baixar,verCota,abrirAvisoPix,atualizarCotaPill,pedirTrailer,vestirPedir,menu,prontos,existe}; })();
