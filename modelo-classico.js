@@ -2,9 +2,9 @@
 (() => {
   const U=Banner.util, {tela,ctxDe,cor,corDeLuz}=U;
   const FS={
-    story:{ w:1080,h:1920, comp:{y:104,h:200}, cabeca:{topo:318,alt:352}, xE:300,xD:792, some:[1080,1290], placa:{y:1290,h:150,x:40,esc:236}, data:{y:1446,s:70}, canais:{y:1552,s:36}, cliente:{y:1728,h:132,s:52}, teto:.42, arq:[1000,560] },
-    feed:{ w:1080,h:1350, comp:{y:36,h:130}, cabeca:{topo:150,alt:272}, xE:300,xD:790, some:[760,935], placa:{y:926,h:122,x:40,esc:186}, data:{y:1054,s:56}, canais:{y:1134,s:29}, cliente:{y:1250,h:92,s:42}, teto:.42, arq:[700,440] },
-    quadrado:{ w:1080,h:1080, comp:{y:24,h:104}, cabeca:{topo:98,alt:228}, xE:288,xD:802, some:[590,745], placa:{y:738,h:100,x:40,esc:152}, data:{y:842,s:46}, canais:{y:908,s:24}, cliente:{y:1000,h:74,s:35}, teto:.42, arq:[540,360] } };
+    story:{ w:1080,h:1920, comp:{y:104,h:200}, cabeca:{topo:318,alt:352}, xE:300,xD:792, some:[1080,1290], placa:{y:1290,h:150,x:40,esc:272}, data:{y:1446,s:70}, canais:{y:1552,s:36}, cliente:{y:1728,h:132,s:52}, teto:.42, arq:[1000,560] },
+    feed:{ w:1080,h:1350, comp:{y:36,h:130}, cabeca:{topo:150,alt:272}, xE:300,xD:790, some:[760,935], placa:{y:926,h:122,x:40,esc:220}, data:{y:1054,s:56}, canais:{y:1134,s:29}, cliente:{y:1250,h:92,s:42}, teto:.42, arq:[700,440] },
+    quadrado:{ w:1080,h:1080, comp:{y:24,h:104}, cabeca:{topo:98,alt:228}, xE:288,xD:802, some:[590,745], placa:{y:738,h:100,x:40,esc:182}, data:{y:842,s:46}, canais:{y:908,s:24}, cliente:{y:1000,h:74,s:35}, teto:.42, arq:[540,360] } };
 
   const {fumaca,faiscas}=Banner.pecas;
 
@@ -35,7 +35,7 @@
     ctx.globalCompositeOperation='screen'; ctx.globalAlpha=.62; ctx.drawImage(fumaca(W,H,E,D,true),0,0); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over';
     faiscas(ctx,W,H,E,D,F.cabeca.topo+F.cabeca.alt*1.5,F.data.y);
     U.acabamento(ctx,F,d); if(d.compLogo) U.caber(ctx,d.compLogo,W/2,F.comp.y+F.comp.h/2,W*.24,F.comp.h); else X.campeonato(ctx,d.comp,W/2,F.comp.y+F.comp.h*.48,W*.44,F.comp.h*.66,{q});
-    if(d.nomes>0){ const {y,h,x,esc}=F.placa, y0=y-h*.66; [['casa',-1],['fora',1]].forEach(([k,s])=>{ if(d[k].escudo) U.brasao(ctx,d,d[k].escudo,W/2+s*(W/2-x*.8-esc*.42),y0-esc*.36,esc*.84,esc*.84); }); Banner.nomes(ctx,F,d,y0,F.cliente.y-F.cliente.h*.80); }
+    if(d.nomes>0){ const {y,h,x,esc}=F.placa, y0=y-h*.66; [['casa',-1],['fora',1]].forEach(([k,s])=>{ if(d[k].escudo) U.brasao(ctx,d,d[k].escudo,W/2+s*(W/2-x*.8-esc*.46),y0-esc*.38,esc*.96,esc*.96); }); Banner.nomes(ctx,F,d,y0,F.cliente.y-F.cliente.h*.80); }
     else { placa(ctx,F,d); const p=X.partes(d.quando); X.fila(ctx,[{ic:'data',t:p.dia},{ic:'hora',t:p.hora}],W/2,F.data.y,W*.86,F.data.s*1.25,{q}); X.apoio(ctx,X.locais(d),W/2,F.canais.y,W*.84,F.canais.s*.80,{q}); }
     const pl=F.placa, yb=d.nomes>0?pl.y-pl.h*.66-pl.esc*.36:pl.y-pl.h/2-pl.esc*.40; [-1,1].forEach(s=>U.zona(W/2+s*(W/2-pl.x-pl.esc*.47)-pl.esc*.52,yb-pl.esc*.52,pl.esc*1.04,pl.esc*1.04)); const yt=d.nomes>0?pl.y-pl.h*.66:pl.y-pl.h*.55; U.zona(W*.03,yt,W*.94,F.cliente.y-F.cliente.h*.75-yt);
     U.patrocinadores(ctx,W,H,d.cliente,'#f4c33d'); U.fechar(ctx,x=>U.espacoCliente(x,F,{...(d.cliente||{}),q})); return cv;
