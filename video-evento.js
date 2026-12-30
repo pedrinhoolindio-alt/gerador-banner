@@ -10,13 +10,19 @@ const VideoEvento = (() => {
   const suave = x => { x = lim(x); return 1 - Math.pow(1 - x, 3); };
   const medidas = (formato, l) => { const B = Banner.FORMATOS[formato] || Banner.FORMATOS.feed; return [l, Math.floor(B.h * l / B.w / 2) * 2]; };
 
-  async function aceita(w, h, s, fps = FPS) {
-    if (!self.VideoEncoder || !self.VideoFrame) return null;
-    for (const onde of ['prefer-hardware', 'no-preference']) for (const codec of TIPOS(w)) {
-      const c = { codec, width: w, height: h, bitrate: TAXA(w, h, s), framerate: fps, hardwareAcceleration: onde, avc: { format: 'avc' } };
-      try { if ((await VideoEncoder.isConfigSupported(c)).supported) return c; } catch (e) {}
+  async function candidatas(formato, largura) {
+    if (!self.VideoEncoder || !self.VideoFrame) return [];
+    const lista = [], largs = largura > 540 ? [Math.min(largura, 720), 540] : [540];
+    for (const l of largs) {
+      const [w, h] = medidas(formato, l);
+      for (const onde of ['no-preference', 'prefer-software']) {
+        for (const codec of TIPOS(w)) {
+          const c = { codec, width: w, height: h, bitrate: TAXA(w, h, 8), framerate: FPS, avc: { format: 'avc' }, ...(onde === 'prefer-software' ? { hardwareAcceleration: onde } : {}) };
+          try { if ((await VideoEncoder.isConfigSupported(c)).supported) { lista.push(c); break; } } catch (e) {}
+        }
+      }
     }
-    return null;
+    return lista;
   }
 
   function abrirVideo(url) {
@@ -81,19 +87,17 @@ const VideoEvento = (() => {
 
   // Mixa música oficial por baixo (com ducking suave) + locutor ElevenLabs por cima em 48 kHz estéreo
   async function mixarAudio({ musicaUrl, locucaoUrl, videoUrl, ini, dur, bombastico }) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC || !window.OfflineAudioContext) return null;
-    const ctx = new AC();
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OAC) return null;
     try {
-      let [bufMus, bufVoz] = await Promise.all([
-        decodificar(ctx, musicaUrl || videoUrl),
-        decodificar(ctx, locucaoUrl),
-      ]);
-      if (!bufMus) bufMus = criarTrilhaPalco(ctx, dur, !!bombastico);
-      if (!bufMus && !bufVoz) return null;
-
       const nAmostras = Math.max(1, Math.round(dur * SR));
-      const off = new OfflineAudioContext(2, nAmostras, SR);
+      const off = new OAC(2, nAmostras, SR);
+      let [bufMus, bufVoz] = await Promise.all([
+        decodificar(off, musicaUrl || videoUrl),
+        decodificar(off, locucaoUrl),
+      ]);
+      if (!bufMus) bufMus = criarTrilhaPalco(off, dur, !!bombastico);
+      if (!bufMus && !bufVoz) return null;
 
       const vozInicio = 0.45;
       const vozDur = bufVoz ? Math.min(bufVoz.duration, Math.max(0.5, dur - vozInicio)) : 0;
@@ -145,8 +149,6 @@ const VideoEvento = (() => {
     } catch (e) {
       console.warn('mixarAudio', e && e.message);
       return null;
-    } finally {
-      ctx.close().catch(() => 0);
     }
   }
 
@@ -261,19 +263,29 @@ const VideoEvento = (() => {
     const vozEsc = cfgEv.voz !== undefined ? cfgEv.voz : (ev.voz || 'empolgada');
     const querVoz = querSom && vozEsc && vozEsc !== 'torcida';
 
-    // Locução ElevenLabs automática (só chama quando há sessão ativa, com timeout curto para nunca travar no celular)
-    if (querVoz && !locucaoUrl && window.QuasarAcesso && typeof QuasarAcesso.narrar === 'function' && (!QuasarAcesso.temSessao || QuasarAcesso.temSessao())) {
+    // Locução ElevenLabs automática via self.NARRAR (mesmo endpoint já ativo em produção para Futebol)
+    if (querVoz && !locucaoUrl && self.NARRAR && window.QuasarAcesso && typeof QuasarAcesso.passe === 'function') {
       const kVoz = `${ev.id || d.titulo || 'ev'}|${vozEsc}`;
       if (cacheVoz.has(kVoz)) {
         locucaoUrl = cacheVoz.get(kVoz);
       } else {
+        const passe = await QuasarAcesso.passe().catch(() => '');
         const texto = (ev.textoVoz || `${d.chamada || 'Vai começar'}! ${d.titulo || 'Grande reality'}! ${d.subtitulo || ''}`).trim().slice(0, 220);
-        if (texto) {
+        if (passe && texto) {
           status('Gerando locução ElevenLabs...');
           try {
-            const rv = await Promise.race([QuasarAcesso.narrar('evento', { texto, voz: vozEsc }), espera(4500).then(() => null)]);
-            if (rv && rv.audio_b64) {
-              const bin = atob(rv.audio_b64), bytes = new Uint8Array(bin.length);
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 9000);
+            const r = await fetch(self.NARRAR, {
+              method: 'POST',
+              headers: { Authorization: 'Bearer ' + passe, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ acao: 'gravar', voz: vozEsc, texto, sozinha: true }),
+              signal: ctrl.signal,
+            }).finally(() => clearTimeout(timer));
+            const rv = r.ok ? await r.json().catch(() => null) : null;
+            const b64 = rv && (rv.audio || rv.audio_b64);
+            if (b64) {
+              const bin = atob(b64), bytes = new Uint8Array(bin.length);
               for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
               locucaoUrl = URL.createObjectURL(new Blob([bytes], { type: rv.mime || 'audio/mpeg' }));
               cacheVoz.set(kVoz, locucaoUrl);
@@ -300,68 +312,81 @@ const VideoEvento = (() => {
     if (querSom) {
       status(locucaoUrl ? 'Mixando música + locutor ElevenLabs...' : 'Preparando áudio e cortes de impacto...');
       somProm = mixarAudio({ musicaUrl, locucaoUrl, videoUrl, ini, dur, bombastico: d.bombastico })
-        .then(pcm => pcm ? comprimirSom(pcm) : null)
+        .then(pcm => pcm ? Promise.race([comprimirSom(pcm), espera(20000).then(() => null)]) : null)
         .catch(() => null);
     }
 
     const F0 = Banner.FORMATOS[formato] || Banner.FORMATOS.feed;
     const W = F0.w, H = F0.h;
-    const [cw, ch] = medidas(formato, Math.min(largura, 720));
-    const cfg = await aceita(cw, ch, dur, FPS);
-    if (!cfg) { if (vEl) { vEl.pause(); vEl.removeAttribute('src'); } return { semSuporte: true }; }
+    const cfgs = await candidatas(formato, largura);
+    if (!cfgs.length) { if (vEl) { vEl.pause(); vEl.removeAttribute('src'); } return { semSuporte: true }; }
 
-    const cv = novaTela(cw, ch), ctx = cv.getContext('2d', { alpha: false });
-    const esc = cw / W;
     const total = Math.round(dur * FPS);
-    const quadros = [];
-    let avcC = null, corSp = null, erro = null;
-
-    const enc = new VideoEncoder({
-      error: e => { erro = e; },
-      output: (k, meta) => {
-        const dados = new Uint8Array(k.byteLength); k.copyTo(dados);
-        quadros.push({ dados, chave: k.type === 'key', tempo: k.timestamp });
-        const dec = meta && meta.decoderConfig;
-        if (dec && dec.description && !avcC) {
-          const x = dec.description;
-          avcC = new Uint8Array(x.buffer ? x.buffer.slice(x.byteOffset, x.byteOffset + x.byteLength) : x);
-          corSp = dec.colorSpace && (dec.colorSpace.toJSON ? dec.colorSpace.toJSON() : dec.colorSpace);
-        }
-      }
-    });
+    const passoChave = FPS * 2;
+    let falha = null;
 
     try {
-      enc.configure(cfg);
-      const passoChave = FPS * 2;
-      status('Montando vídeo do evento...');
-      for (let i = 0; i < total; i++) {
-        if (erro) throw erro;
+      for (const cfg of cfgs) {
         if (parou()) return null;
-        const t = i === total - 1 ? dur : i / FPS;
-        let vImg = null;
-        if (vEl) {
-          const tv = Math.min(Math.max(0, durVideo - 0.04), (ini + t) % Math.max(0.5, durVideo));
-          await irPara(vEl, tv);
-          vImg = parado(vEl);
-        }
-        ctx.save();
-        ctx.setTransform(esc, 0, 0, esc, 0, 0);
-        desenharQuadro(ctx, d, formato, W, H, t, dur, vImg, modo);
-        ctx.restore();
+        const cw = cfg.width, ch = cfg.height, esc = cw / W;
+        const cv = novaTela(cw, ch), ctx = cv.getContext('2d', { alpha: false });
+        const quadros = [];
+        let avcC = null, corSp = null, erro = null;
 
-        const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
-        enc.encode(f, { keyFrame: i % passoChave === 0 });
-        f.close();
-        if (i % 4 === 0) { aviso(0.08 + 0.88 * (i / total)); await espera(0); }
+        const enc = new VideoEncoder({
+          error: e => { erro = e; },
+          output: (k, meta) => {
+            const dados = new Uint8Array(k.byteLength); k.copyTo(dados);
+            quadros.push({ dados, chave: k.type === 'key', tempo: k.timestamp });
+            const dec = meta && meta.decoderConfig;
+            if (dec && dec.description && !avcC) {
+              const x = dec.description;
+              avcC = new Uint8Array(x.buffer ? x.buffer.slice(x.byteOffset, x.byteOffset + x.byteLength) : x);
+              corSp = dec.colorSpace && (dec.colorSpace.toJSON ? dec.colorSpace.toJSON() : dec.colorSpace);
+            }
+          }
+        });
+
+        try {
+          enc.configure(cfg);
+          status('Montando vídeo do evento...');
+          for (let i = 0; i < total; i++) {
+            if (erro) throw erro;
+            if (parou()) return null;
+            const t = i === total - 1 ? dur : i / FPS;
+            let vImg = null;
+            if (vEl) {
+              const tv = Math.min(Math.max(0, durVideo - 0.04), (ini + t) % Math.max(0.5, durVideo));
+              await irPara(vEl, tv);
+              vImg = parado(vEl);
+            }
+            ctx.save();
+            ctx.setTransform(esc, 0, 0, esc, 0, 0);
+            desenharQuadro(ctx, d, formato, W, H, t, dur, vImg, modo);
+            ctx.restore();
+
+            const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+            enc.encode(f, { keyFrame: i % passoChave === 0 });
+            f.close();
+            while (enc.encodeQueueSize > 2 && !erro) await espera(1);
+            if (i % 4 === 0) { aviso(0.08 + 0.88 * (i / total)); await espera(0); }
+          }
+          await Promise.race([enc.flush(), espera(25000).then(() => { throw new Error('compressor parado'); })]);
+          if (erro) throw erro;
+          if (!avcC || !quadros.length) throw new Error('sem dados');
+          const som = somProm ? await somProm : null;
+          const base = { w: cw, h: ch, fps: FPS, quadros, avcC, cor: corSp };
+          return { blob: Mp4.montar({ ...base, som }), mudo: som ? Mp4.montar(base) : null, som: !!som, w: cw, h: ch };
+        } catch (e) {
+          falha = e;
+          console.warn('video evento codec', cfg.codec, cfg.width, e && e.message);
+        } finally {
+          if (enc.state !== 'closed') { try { enc.close(); } catch (e) {} }
+        }
       }
-      await Promise.race([enc.flush(), espera(25000).then(() => { throw new Error('compressor parado'); })]);
-      if (erro) throw erro;
-      if (!avcC || !quadros.length) throw new Error('sem dados');
-      const som = somProm ? await somProm : null;
-      const base = { w: cw, h: ch, fps: FPS, quadros, avcC, cor: corSp };
-      return { blob: Mp4.montar({ ...base, som }), mudo: som ? Mp4.montar(base) : null, som: !!som, w: cw, h: ch };
+      if (falha) throw falha;
+      return { semSuporte: true };
     } finally {
-      if (enc.state !== 'closed') enc.close();
       if (vEl) { try { vEl.pause(); vEl.removeAttribute('src'); vEl.load(); } catch (e) {} }
     }
   }
