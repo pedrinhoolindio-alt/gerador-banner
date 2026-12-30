@@ -198,6 +198,16 @@ export async function coletarRealities(proxyBase = '') {
     const k = `${n.programa}:${n.variacao}`;
     if (chavesEv.has(k) && eventos.length >= 8) continue;
     chavesEv.add(k);
+    const SUBS_TV = {
+      estreia: n.programa === 'A Fazenda' ? 'Peões confirmados e grandes surpresas na sede!' : 'A casa mais vigiada do Brasil está chegando!',
+      paredao: 'Quem você quer eliminar? A disputa começou!',
+      votacao: 'Seu voto decide quem continua no jogo!',
+      eliminacao: 'Hoje mais um participante se despede do prêmio!',
+      lider: 'Quem vai conquistar a coroa e o poder hoje?',
+      festa: 'Música ao vivo, luzes e muita emoção na casa!',
+      episodio: n.tituloNoticia.length <= 58 ? n.tituloNoticia : 'Tudo ao vivo com emoção do começo ao fim!',
+    };
+    const subCurto = SUBS_TV[n.variacao] || 'Acompanhe tudo ao vivo!';
     eventos.push({
       id: `auto-${slug(n.titulo)}-${n.variacao}-${eventos.length + 1}`,
       auto: true,
@@ -205,7 +215,7 @@ export async function coletarRealities(proxyBase = '') {
       titulo: n.titulo,
       variacao: n.variacao,
       chamada: n.chamada,
-      subtitulo: n.tituloNoticia.slice(0, 105),
+      subtitulo: subCurto,
       data: n.data,
       hora: n.hora,
       local: n.local,
@@ -217,7 +227,7 @@ export async function coletarRealities(proxyBase = '') {
       fonte: n.fonte,
       linkOficial: n.link,
       atualizado_em: n.iso,
-      textoVoz: `${n.chamada} ${n.titulo}! ${n.tituloNoticia.slice(0, 120)}`,
+      textoVoz: `${n.chamada} ${n.titulo}! ${subCurto}`,
       arquivos: {},
     });
     if (eventos.length >= 14) break;

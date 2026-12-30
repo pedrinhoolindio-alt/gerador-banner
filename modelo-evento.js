@@ -31,37 +31,39 @@
     return `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})`;
   }
 
-  // Palco cinematográfico com holofotes volumétricos e brilho de estreia
+  // Palco cinematográfico com holofotes volumétricos e contraste de estúdio de TV
   function palco(c, W, H, cor, cor2, img, t = 0) {
     const bg = c.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#070914');
-    bg.addColorStop(0.45, '#101225');
-    bg.addColorStop(1, '#05060c');
+    bg.addColorStop(0, '#050712');
+    bg.addColorStop(0.45, '#0c0f22');
+    bg.addColorStop(1, '#04050b');
     c.fillStyle = bg;
     c.fillRect(0, 0, W, H);
 
     if (img && (img.naturalWidth || img.width)) {
-      const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-      const k = Math.max(W / iw, H / ih), w = iw * k, h = ih * k;
-      c.save();
-      c.globalAlpha = 0.72;
-      c.drawImage(img, (W - w) / 2, (H - h) * 0.25, w, h);
-      c.restore();
+      try {
+        const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+        const k = Math.max(W / iw, H / ih), w = iw * k, h = ih * k;
+        c.save();
+        c.globalAlpha = 0.44;
+        c.drawImage(img, (W - w) / 2, (H - h) * 0.25, w, h);
+        c.restore();
+      } catch (e) {}
     }
 
-    // Feixes de holofotes vindos do topo (clima de palco/estúdio de TV)
+    // Grade de luz e feixes de holofotes vindos do topo (estúdio de TV)
     c.save();
     c.globalCompositeOperation = 'screen';
     const sway = Math.sin(t * 1.4) * W * 0.04;
     const beams = [
-      [W * 0.14, 0, W * 0.42 + sway, H * 0.85, W * 0.28, cor, 0.34],
-      [W * 0.86, 0, W * 0.58 - sway, H * 0.85, W * 0.28, cor2, 0.30],
-      [W * 0.50, -H * 0.05, W * 0.50, H * 0.65, W * 0.36, cor, 0.22],
+      [W * 0.12, 0, W * 0.40 + sway, H * 0.85, W * 0.26, cor, 0.38],
+      [W * 0.88, 0, W * 0.60 - sway, H * 0.85, W * 0.26, cor2, 0.32],
+      [W * 0.50, -H * 0.05, W * 0.50, H * 0.62, W * 0.38, cor, 0.24],
     ];
     for (const [x0, y0, x1, y1, larg, col, alp] of beams) {
       const g = c.createLinearGradient(x0, y0, x1, y1);
       g.addColorStop(0, hexRgba(col, alp));
-      g.addColorStop(0.65, hexRgba(col, alp * 0.28));
+      g.addColorStop(0.65, hexRgba(col, alp * 0.24));
       g.addColorStop(1, 'rgba(0,0,0,0)');
       c.fillStyle = g;
       c.beginPath();
@@ -72,23 +74,23 @@
       c.closePath();
       c.fill();
     }
-    // Halo atrás da logo
-    const rg = c.createRadialGradient(W * 0.5, H * 0.30, W * 0.02, W * 0.5, H * 0.30, W * 0.52);
-    rg.addColorStop(0, hexRgba(cor, 0.42));
-    rg.addColorStop(0.55, hexRgba(cor2, 0.14));
-    rg.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = rg;
-    c.fillRect(0, 0, W, H * 0.72);
     c.restore();
 
-    // Vinheta superior e base escura para leitura nítida
+    // Vinheta cinematográfica profunda para logo e textos saltarem com nitidez máxima
     const vg = c.createLinearGradient(0, 0, 0, H);
-    vg.addColorStop(0, 'rgba(4,6,14,0.62)');
-    vg.addColorStop(0.24, 'rgba(4,6,14,0.16)');
-    vg.addColorStop(0.52, 'rgba(4,6,14,0.42)');
-    vg.addColorStop(0.76, 'rgba(4,6,14,0.84)');
-    vg.addColorStop(1, 'rgba(4,6,14,0.95)');
+    vg.addColorStop(0, 'rgba(4,6,14,0.82)');
+    vg.addColorStop(0.26, 'rgba(4,6,14,0.48)');
+    vg.addColorStop(0.54, 'rgba(4,6,14,0.62)');
+    vg.addColorStop(0.78, 'rgba(4,6,14,0.88)');
+    vg.addColorStop(1, 'rgba(4,6,14,0.97)');
     c.fillStyle = vg;
+    c.fillRect(0, 0, W, H);
+
+    // Vinheta lateral suave
+    const rad = c.createRadialGradient(W * 0.5, H * 0.42, W * 0.18, W * 0.5, H * 0.45, Math.max(W, H) * 0.72);
+    rad.addColorStop(0, 'rgba(0,0,0,0)');
+    rad.addColorStop(1, 'rgba(3,5,12,0.72)');
+    c.fillStyle = rad;
     c.fillRect(0, 0, W, H);
   }
 
@@ -156,9 +158,17 @@
       const k = Math.min(maxLogoW / lw, maxLogoH / lh);
       const dw = lw * k, dh = lh * k;
       const lx = (W - dw) / 2, ly = topoLogo + (maxLogoH - dh) / 2;
+      // Halo escuro suave atrás da logo para destaque limpo sobre qualquer foto
       c.save();
-      c.shadowColor = hexRgba(cor, 0.45);
-      c.shadowBlur = 28;
+      const hl = c.createRadialGradient(W / 2, ly + dh / 2, dw * 0.08, W / 2, ly + dh / 2, Math.max(dw, dh) * 0.72);
+      hl.addColorStop(0, 'rgba(4,6,14,0.78)');
+      hl.addColorStop(0.65, 'rgba(4,6,14,0.35)');
+      hl.addColorStop(1, 'rgba(4,6,14,0)');
+      c.fillStyle = hl;
+      c.fillRect(lx - dw * 0.25, ly - dh * 0.35, dw * 1.5, dh * 1.7);
+      c.shadowColor = 'rgba(0,0,0,0.9)';
+      c.shadowBlur = 24;
+      c.shadowOffsetY = 6;
       c.drawImage(d.logoImg, lx, ly, dw, dh);
       c.restore();
       yDepoisLogo = ly + dh + H * 0.022;

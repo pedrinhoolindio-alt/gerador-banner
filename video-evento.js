@@ -3,7 +3,7 @@
 // - Mixagem real de áudio: música oficial do acervo por baixo (com ducking suave) + locutor ElevenLabs por cima
 const VideoEvento = (() => {
   const FPS = 30, SR = 48000, cacheVoz = new Map();
-  const TIPOS = l => l > 800 ? ['avc1.640028', 'avc1.4d0028', 'avc1.42e028'] : ['avc1.64001f', 'avc1.4d001f', 'avc1.42e01f'];
+  const TIPOS = l => l > 800 ? ['avc1.640028', 'avc1.4d0028', 'avc1.42e028', 'avc1.420028', 'avc1.42001f'] : ['avc1.64001f', 'avc1.4d001f', 'avc1.42e01f', 'avc1.42001f', 'avc1.42001e'];
   const TAXA = (w, h, s = 0) => Math.round(Math.min(w * h * FPS * (w > 800 ? 0.075 : 0.105), s ? (14e6 * 8) / s : 1 / 0));
   const espera = ms => new Promise(r => setTimeout(r, ms));
   const lim = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
@@ -258,18 +258,20 @@ const VideoEvento = (() => {
     const videoUrl = ev.videoUrl || '';
     const musicaUrl = ev.musicaUrl || '';
     let locucaoUrl = ev.locucaoUrl || '';
+    const vozEsc = cfgEv.voz !== undefined ? cfgEv.voz : (ev.voz || 'empolgada');
+    const querVoz = querSom && vozEsc && vozEsc !== 'torcida';
 
-    // Locução ElevenLabs automática (sem o Pedro precisar gerar manualmente no Admin)
-    if (querSom && !locucaoUrl && window.QuasarAcesso && typeof QuasarAcesso.narrar === 'function') {
-      const kVoz = ev.id || d.titulo || 'ev';
+    // Locução ElevenLabs automática (só chama quando há sessão ativa, com timeout curto para nunca travar no celular)
+    if (querVoz && !locucaoUrl && window.QuasarAcesso && typeof QuasarAcesso.narrar === 'function' && (!QuasarAcesso.temSessao || QuasarAcesso.temSessao())) {
+      const kVoz = `${ev.id || d.titulo || 'ev'}|${vozEsc}`;
       if (cacheVoz.has(kVoz)) {
         locucaoUrl = cacheVoz.get(kVoz);
       } else {
         const texto = (ev.textoVoz || `${d.chamada || 'Vai começar'}! ${d.titulo || 'Grande reality'}! ${d.subtitulo || ''}`).trim().slice(0, 220);
         if (texto) {
-          status('Gerando locução ElevenLabs automática...');
+          status('Gerando locução ElevenLabs...');
           try {
-            const rv = await QuasarAcesso.narrar('evento', { texto, voz: ev.voz || 'empolgada' });
+            const rv = await Promise.race([QuasarAcesso.narrar('evento', { texto, voz: vozEsc }), espera(4500).then(() => null)]);
             if (rv && rv.audio_b64) {
               const bin = atob(rv.audio_b64), bytes = new Uint8Array(bin.length);
               for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
