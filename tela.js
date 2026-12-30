@@ -12,6 +12,7 @@ const SECOES=[
   {id:'futebol',nome:'Futebol',titulo:'Futebol',sub:'',lado:'esq',fx:'76%',fy:'18%'},
   {id:'filmes',nome:'Filmes e séries',titulo:'Filmes e séries',sub:'Exemplos com títulos inventados, para mostrar como fica.',lado:'esq',fx:'66%',fy:'22%'},
   {id:'eventos',nome:'Eventos e Reality',titulo:'Eventos e Reality',sub:'Chamadas de estreia, paredão, votação, eliminação, prova do líder e festa com vídeo e áudio.',lado:'esq',fx:'50%',fy:'24%'},
+  {id:'noticias',nome:'Notícias',titulo:'Notícias',sub:'Esportes, BBB, A Fazenda e Realities — somente fontes oficiais.',lado:'esq',fx:'50%',fy:'24%'},
   {id:'nba',nome:'NBA',titulo:'NBA',sub:'',lado:'dir',fx:'32%',fy:'12%'},
   {id:'lutas',nome:'Lutas',titulo:'Lutas',sub:'',lado:'dir',fx:'36%',fy:'12%'},
   {id:'marca',nome:'Minha marca',lado:'centro',fx:'50%',fy:'30%'},
@@ -45,7 +46,7 @@ const extrasDoDia=()=>extras.filter(i=>i.jogo.data.slice(0,10)===dia.iso);
 const filaDe={ inicio:()=>[...extrasDoDia(),...(dia.lista?[dia.itens[0],dia.lista,...dia.itens.slice(1,9)]:[])], futebol:()=>[...extrasDoDia(),...(dia.lista?[dia.itens[0],dia.lista,...dia.itens.slice(1)]:[])], filmes:()=>Catalogo.ligado()?Catalogo.cat.itens:filmes, eventos:()=>{ const f=(Eventos.FILTROS.find(x=>x[1]===est.filtro.eventos)||['todos'])[0]; return Eventos.itens(f); }, nba:()=>nba.lista?[nba.itens[0],nba.lista,...nba.itens.slice(1)]:[], lutas:()=>luta.itens };
 const AGENDA={futebol:dia,inicio:dia,nba,lutas:luta}, aberta=()=>AGENDA[est.sec];
 const campeonatos=()=>[...new Set([...extrasDoDia(),...dia.itens].map(i=>i.comp))];
-const filtrosDe={ futebol:()=>{ const c=campeonatos(); return [...(c.length>1?['Todos',...c]:['Jogos']),'Notícias']; }, filmes:()=>Catalogo.ligado()?Catalogo.filtros():['Em alta',...new Set(filmes.map(i=>i.f.genero))], eventos:()=>Eventos.FILTROS.map(x=>x[1]) };
+const filtrosDe={ futebol:()=>{ const c=campeonatos(); return [...(c.length>1?['Todos',...c]:['Jogos']),'Notícias']; }, filmes:()=>Catalogo.ligado()?Catalogo.filtros():['Em alta',...new Set(filmes.map(i=>i.f.genero))], eventos:()=>Eventos.FILTROS.map(x=>x[1]), noticias:()=>['Todas','Esportes','BBB','A Fazenda','Realities'] };
 
 // ---------- imagens prontas (guardadas) ----------
 const pronto={}, ordem=[], versao=it=>`${it.id}|${it.v}|${it.pagina||0}|${cliente.v||0}`;
@@ -104,7 +105,7 @@ async function irPara(id,sentido){ if(id===est.sec&&est.tela==='fila') return; i
 const DIAS=()=>[['Hoje',Fontes.hoje()],['Amanhã',somarDias(Fontes.hoje(),1)]];
 function subtitulo(){ const hj=AGENDA.inicio; if(est.sec==='inicio'&&hj.estado!=='buscando'&&!hj.itens.length) return hj.estado==='erro'?'Não consegui buscar os jogos agora. Confira a internet e abra de novo.':'Nenhum jogo hoje nos campeonatos acompanhados. Em Futebol dá para ver outro dia ou montar um confronto.'; if(est.sec==='filmes'&&Catalogo.ligado()) return Catalogo.texto(); if(est.sec==='eventos'&&typeof Eventos!=='undefined') return Eventos.textoSub(); if(est.sec==='lutas') return luta.estado==='erro'?'Não consegui buscar as lutas agora. Toque no evento de novo.':luta.estado==='vazio'?'As lutas deste evento ainda não saíram.':luta.itens.length?`${luta.evento.nome}${luta.evento.luta?', '+luta.evento.luta:''}. ${luta.itens.length} lutas, da principal para a primeira.`:'Buscando os próximos eventos do UFC'; if(!['futebol','nba'].includes(est.sec)) return sec().sub||''; const dia=AGENDA[est.sec], n=dia.itens.length, q=comoDia(dia.iso||Fontes.hoje()); return dia.estado==='buscando'?`Buscando os jogos de ${q}`:dia.estado==='erro'?'Não consegui buscar os jogos agora. Confira a internet e toque no dia de novo.':n?`${n} ${n===1?'jogo':'jogos'} ${/^(hoje|amanhã)$/.test(q)?q:'em '+q}`:`Nenhum jogo ${/^(hoje|amanhã)$/.test(q)?q:'em '+q}${est.sec==='nba'?'':' nos campeonatos acompanhados'}.`; }
 const ficha=(texto,marcada,f,extra={})=>el('button',{className:'ficha',textContent:texto,'aria-pressed':String(!!marcada),onclick:f,...extra});
-function montarFiltros(){ const s=est.sec, fs=filtrosDe[s]?filtrosDe[s]():[]; if(!fs.includes(est.filtro[s])) est.filtro[s]=fs[0]; const lendo=(s==='futebol'&&est.filtro.futebol==='Notícias')||(s==='eventos'&&est.filtro.eventos==='Notícias'); B.classList.toggle('lendo',lendo); if(lendo) pintarNoticias(s); $('filtros').hidden=!fs.length;
+function montarFiltros(){ const s=est.sec, fs=filtrosDe[s]?filtrosDe[s]():[]; if(!fs.includes(est.filtro[s])) est.filtro[s]=fs[0]; const lendo=s==='noticias'||(s==='futebol'&&est.filtro.futebol==='Notícias')||(s==='eventos'&&est.filtro.eventos==='Notícias'); B.classList.toggle('lendo',lendo); if(lendo) pintarNoticias(s); $('filtros').hidden=!fs.length;
   if(s==='filmes'&&Catalogo.ligado()) return filtrosDoCatalogo(fs);
   const trocar=f=>{ est.filtro[s]=f; est.foco=0; montarFiltros(); montarTrilho(true); };
   if(s==='lutas'){ $('filtros').hidden=!luta.eventos.length; $('filtros').replaceChildren(...luta.eventos.map(e=>ficha(`${e.nome.replace('UFC Fight Night','Fight Night')}, ${new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'numeric',month:'short'}).format(new Date(e.data)).replace('.','').replace(' de ',' ')}`,e===luta.evento,()=>abrirLutas(e)))); return; }
@@ -124,7 +125,7 @@ $('filtros').addEventListener('scroll',pontasDosFiltros,{passive:true}); new Res
 function filtrosDoCatalogo(fs){ const x=$('filtros'); if(x.firstChild!==caixaBusca||x.children.length!==fs.length+1) x.replaceChildren(caixaBusca,...fs.map(f=>ficha(f,false,()=>{ caixaBusca.value=''; abrirFilmes(f); }))); [...x.children].slice(1).forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===Catalogo.cat.filtro))); }
 function abrirFilmes(f,busca){ if(est.sec==='filmes'){ est.foco=0; est.tocou=false; } return Catalogo.buscar(f,busca,()=>{ if(est.sec!=='filmes'||est.tela!=='fila') return; porSubtitulo(); montarFiltros(); montarTrilho(true); if(linha().length) adiantar(); else cenaDaSecao(); }); }
 function porSubtitulo(){ $('subSec').replaceChildren(subtitulo(),...(est.sec==='filmes'&&Catalogo.cat.capas?[' ',el('button',{id:'credito',textContent:'Capas: TMDB',onclick:()=>abrirFolha('Créditos',el('p',{textContent:'As capas e as imagens de filmes e séries vêm do TMDB (The Movie Database). Este produto não é endossado nem certificado pelo TMDB.'}),el('a',{href:'https://www.themoviedb.org',target:'_blank',rel:'noopener',textContent:'Abrir o TMDB'}))})]:[])); }
-function montarSecao(){ const s=sec(); B.dataset.sec=s.id; B.dataset.lado=s.lado; $('nomeSec').textContent=s.titulo||s.nome; porSubtitulo(); $('breveNome').textContent=s.titulo||''; $('breveTexto').textContent=s.sub||''; montarFiltros(); montarTrilho(); telasDaSecao(); if(s.id==='filmes'&&Catalogo.ligado()&&(!Catalogo.cat.estado||Catalogo.cat.estado==='erro')) abrirFilmes('Novidades'); if(s.id==='eventos'&&(!Eventos.estado.status||Eventos.estado.status==='erro')) Eventos.carregar(aoChegar('eventos')); if(s.id==='nba'&&(!nba.estado||nba.estado==='erro')) abrirNBA(nba.iso||Fontes.hoje()); if(s.id==='lutas'&&(!luta.estado||luta.estado==='erro')) abrirLutas(); }
+function montarSecao(){ const s=sec(); B.dataset.sec=s.id; B.dataset.lado=s.lado; $('nomeSec').textContent=s.titulo||s.nome; porSubtitulo(); $('breveNome').textContent=s.titulo||''; $('breveTexto').textContent=s.sub||''; montarFiltros(); montarTrilho(); telasDaSecao(); if(s.id==='filmes'&&Catalogo.ligado()&&(!Catalogo.cat.estado||Catalogo.cat.estado==='erro')) abrirFilmes('Novidades'); if((s.id==='eventos'||s.id==='noticias')&&(!Eventos.estado.status||Eventos.estado.status==='erro')) Eventos.carregar(()=>{ if(est.sec==='noticias') pintarNoticias('noticias'); else aoChegar('eventos')(); }); if(s.id==='nba'&&(!nba.estado||nba.estado==='erro')) abrirNBA(nba.iso||Fontes.hoje()); if(s.id==='lutas'&&(!luta.estado||luta.estado==='erro')) abrirLutas(); }
 const aoChegar=id=>()=>{ if(est.sec!==id||est.tela!=='fila') return; porSubtitulo(); montarFiltros(); montarTrilho(true); if(linha().length) adiantar(); else cenaDaSecao(); };
 function abrirNBA(iso){ est.foco=0; est.tocou=false; buscarDia(iso,aoChegar('nba'),nba); }
 function abrirLutas(e){ est.foco=0; est.tocou=false; buscarLutas(e,aoChegar('lutas')); }
@@ -203,16 +204,22 @@ const aposCapas=async()=>{ const t=performance.now(); for(;;){ await dorme(400);
 let noticiasFut=[];
 const fmtHoraNot=q=>{ try{ return new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(q)); }catch{ return ''; } };
 function pintarNoticias(secId=est.sec){
-  if(secId==='eventos'){
-    const ns=typeof Eventos!=='undefined'?Eventos.noticias():[];
-    $('noticias').replaceChildren(...(ns.length?ns.slice(0,16).map(n=>el('a',{href:n.link,target:'_blank',rel:'noopener'},n.titulo,el('small',{textContent:`${n.programa?n.programa+' · ':''}${n.fonte||'Fonte oficial'}, ${fmtHoraNot(n.quando)}`})))
-      :[el('p',{textContent:'Atualizando notícias oficiais (gshow, Record e PlayPlus)...'})]));
-    return;
+  const evs=(typeof Eventos!=='undefined'?Eventos.noticias():[]).map(n=>({...n,cat:n.programa||'Realities'}));
+  const futs=(noticiasFut||[]).map(n=>({...n,cat:'Esportes',fonte:n.fonte||'ESPN Brasil'}));
+  let lista=[];
+  if(secId==='eventos') lista=evs;
+  else if(secId==='futebol') lista=futs;
+  else {
+    const f=est.filtro.noticias||'Todas';
+    if(f==='Esportes') lista=futs;
+    else if(f==='BBB'||f==='A Fazenda') lista=evs.filter(n=>n.programa===f);
+    else if(f==='Realities') lista=evs;
+    else lista=[...evs,...futs].sort((a,b)=>String(b.quando||'').localeCompare(String(a.quando||'')));
   }
-  $('noticias').replaceChildren(...(noticiasFut.length?noticiasFut.slice(0,12).map(n=>el('a',{href:n.link,target:'_blank',rel:'noopener'},n.titulo,el('small',{textContent:`${n.fonte||'ESPN Brasil'}, ${fmtHoraNot(n.quando)}`})))
-    :[el('p',{textContent:'Carregando notícias...'})]));
+  $('noticias').replaceChildren(...(lista.length?lista.slice(0,20).map(n=>el('a',{href:n.link,target:'_blank',rel:'noopener'},n.titulo,el('small',{textContent:`${n.cat?n.cat+' · ':''}${n.fonte||'Fonte oficial'}, ${fmtHoraNot(n.quando)}`})))
+    :[el('p',{textContent:'Atualizando notícias oficiais (ESPN, gshow, Record e PlayPlus)...'})]));
 }
-aposCapas().then(()=>Fontes.noticias()).then(ns=>{ noticiasFut=ns||[]; if(est.sec==='futebol'&&est.filtro.futebol==='Notícias') pintarNoticias('futebol'); }).catch(()=>{ if(est.sec==='futebol'&&est.filtro.futebol==='Notícias') $('noticias').replaceChildren(el('p',{textContent:'Não consegui abrir as notícias agora.'})); });
+aposCapas().then(()=>Fontes.noticias()).then(ns=>{ noticiasFut=ns||[]; if(est.sec==='noticias'||(est.sec==='futebol'&&est.filtro.futebol==='Notícias')) pintarNoticias(est.sec); }).catch(()=>{ if(est.sec==='futebol'&&est.filtro.futebol==='Notícias') $('noticias').replaceChildren(el('p',{textContent:'Não consegui abrir as notícias agora.'})); });
 
 const parar=()=>0;
 

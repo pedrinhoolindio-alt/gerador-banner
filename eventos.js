@@ -131,11 +131,22 @@ const Eventos = (() => {
         const r = await fetch(base() + '/eventos' + (forcar ? '?atualizar=1' : ''));
         if (r.ok) {
           const j = await r.json();
-          if (j && Array.isArray(j.itens)) reais = j.itens;
-          if (j && Array.isArray(j.noticias)) noticias = j.noticias;
+          if (j && Array.isArray(j.itens) && j.itens.length) reais = j.itens;
+          if (j && Array.isArray(j.noticias) && j.noticias.length) noticias = j.noticias;
           if (j && j.atualizado_em) atualizado = j.atualizado_em;
         }
-      } catch (e) { console.warn('eventos', e && e.message); }
+      } catch (e) { console.warn('eventos api', e && e.message); }
+    }
+    if (!reais.length) {
+      try {
+        const r2 = await fetch('eventos-live.json' + (typeof SELO !== 'undefined' ? SELO : ''));
+        if (r2.ok) {
+          const j2 = await r2.json();
+          if (j2 && Array.isArray(j2.eventos)) reais = j2.eventos;
+          if (j2 && Array.isArray(j2.noticias)) noticias = j2.noticias;
+          if (j2 && j2.atualizado_em) atualizado = j2.atualizado_em;
+        }
+      } catch (e) { console.warn('eventos live', e && e.message); }
     }
     estado.reais = reais.length;
     estado.noticias = noticias;
