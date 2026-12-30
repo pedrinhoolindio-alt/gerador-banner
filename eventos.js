@@ -1,81 +1,95 @@
-// Catálogo da categoria Eventos e Reality (acervo R2 do dono + modelos de exemplo prontos para 1 clique)
+// Catálogo automático da categoria Eventos e Reality (igual Jogos: API + rotina puxam BBB, A Fazenda,
+// imagens em tempo real ligadas ao momento certo e notícias SOMENTE oficiais gshow, Record e PlayPlus).
 const Eventos = (() => {
   const FILTROS = [
     ['todos', 'Todos'],
-    ['estreia', 'Estreia'],
-    ['episodio', 'Episódio'],
+    ['BBB', 'BBB'],
+    ['A Fazenda', 'A Fazenda'],
+    ['estreia', 'Quem será?'],
     ['paredao', 'Paredão'],
     ['votacao', 'Votação'],
     ['eliminacao', 'Eliminação'],
     ['lider', 'Prova do Líder'],
     ['festa', 'Festa'],
+    ['noticias', 'Notícias'],
   ];
 
-  // Exemplos prontos (usados quando o acervo R2 ainda está vazio, para nunca deixar a tela sem conteúdo)
+  // Fallback imediato (caso a rede ainda não tenha respondido) já separado por BBB e A Fazenda
   const EXEMPLOS = [
     {
-      id: 'exemplo-bbb-estreia', titulo: 'BBB 26', variacao: 'estreia',
-      chamada: 'VAI COMEÇAR!', subtitulo: 'Venha conhecer os participantes da nova temporada',
-      data: 'SEG 12 JAN', hora: '22H25', local: 'TV GLOBO · GLOBOPLAY',
-      participantes: ['Ana Clara', 'Lucas Silva', 'Marina Costa', 'Rafael Dias', 'Camila Luz', 'Bruno Reis'],
-      cor: '#ff2d78', cor2: '#ffbe2e', exemplo: true, arquivos: {}
+      id: 'auto-bbb-quem-sera', programa: 'BBB', titulo: 'BBB 27', variacao: 'estreia',
+      chamada: 'QUEM SERÁ?', subtitulo: 'Venha conhecer os novos participantes da casa mais vigiada do Brasil',
+      data: 'HOJE', hora: '22H25', local: 'TV GLOBO · GLOBOPLAY', fonte: 'gshow · Globoplay',
+      participantes: ['Pipoca', 'Camarote', 'Casa de Vidro'],
+      cor: '#ff2d78', cor2: '#ffbe2e', bombastico: true, exemplo: true, arquivos: {}
     },
     {
-      id: 'exemplo-bbb-paredao', titulo: 'BBB 26', variacao: 'paredao',
+      id: 'auto-fazenda-quem-sera', programa: 'A Fazenda', titulo: 'A Fazenda', variacao: 'estreia',
+      chamada: 'QUEM SERÁ?', subtitulo: 'Peões confirmados e grandes surpresas na sede ao vivo',
+      data: 'HOJE', hora: '22H30', local: 'RECORD · PLAYPLUS', fonte: 'Record · PlayPlus',
+      participantes: ['Peões Oficiais', 'Paiol', 'Sede'],
+      cor: '#ff7a00', cor2: '#ffd000', bombastico: true, exemplo: true, arquivos: {}
+    },
+    {
+      id: 'auto-bbb-paredao', programa: 'BBB', titulo: 'BBB 27', variacao: 'paredao',
       chamada: 'PAREDÃO FORMADO!', subtitulo: 'Três participantes na berlinda — quem você quer eliminar?',
-      data: 'DOMINGO', hora: '23H10', local: 'AO VIVO · GLOBO',
-      participantes: ['Lucas Silva', 'Marina Costa', 'Bruno Reis'],
-      cor: '#ff3344', cor2: '#ff8a00', exemplo: true, arquivos: {}
+      data: 'DOMINGO', hora: '23H10', local: 'AO VIVO · GLOBO', fonte: 'gshow · Globoplay',
+      participantes: ['Emparedado 1', 'Emparedado 2', 'Emparedado 3'],
+      cor: '#ff3344', cor2: '#ff8a00', bombastico: true, exemplo: true, arquivos: {}
     },
     {
-      id: 'exemplo-bbb-votacao', titulo: 'BBB 26', variacao: 'votacao',
-      chamada: 'VOTAÇÃO ABERTA!', subtitulo: 'Vote agora e decida quem continua na casa',
-      data: 'HOJE', hora: '22H25', local: 'GSHOW · AO VIVO',
-      participantes: ['Ana Clara', 'Rafael Dias', 'Camila Luz'],
-      cor: '#a855f7', cor2: '#00e5ff', exemplo: true, arquivos: {}
+      id: 'auto-fazenda-votacao', programa: 'A Fazenda', titulo: 'A Fazenda', variacao: 'votacao',
+      chamada: 'VOTAÇÃO ABERTA!', subtitulo: 'Roça formada! Vote agora no R7 e decida quem fica na sede',
+      data: 'HOJE', hora: '22H30', local: 'RECORD · PLAYPLUS', fonte: 'Record · PlayPlus',
+      participantes: ['Roceiro 1', 'Roceiro 2', 'Roceiro 3'],
+      cor: '#ff7a00', cor2: '#00e5ff', bombastico: true, exemplo: true, arquivos: {}
     },
     {
-      id: 'exemplo-bbb-eliminacao', titulo: 'BBB 26', variacao: 'eliminacao',
-      chamada: 'NOITE DE ELIMINAÇÃO!', subtitulo: 'Hoje mais um participante se despede do prêmio',
-      data: 'TERÇA-FEIRA', hora: '22H25', local: 'TV GLOBO · GLOBOPLAY',
-      participantes: ['Lucas Silva', 'Marina Costa', 'Bruno Reis'],
-      cor: '#e61938', cor2: '#ffb703', exemplo: true, arquivos: {}
+      id: 'auto-bbb-eliminacao', programa: 'BBB', titulo: 'BBB 27', variacao: 'eliminacao',
+      chamada: 'NOITE DE ELIMINAÇÃO!', subtitulo: 'Hoje mais um participante se despede do prêmio milionário',
+      data: 'TERÇA-FEIRA', hora: '22H25', local: 'TV GLOBO · GLOBOPLAY', fonte: 'gshow · Globoplay',
+      participantes: ['Na Berlinda'],
+      cor: '#e61938', cor2: '#ffb703', bombastico: true, exemplo: true, arquivos: {}
     },
     {
-      id: 'exemplo-bbb-lider', titulo: 'BBB 26', variacao: 'lider',
+      id: 'auto-bbb-lider', programa: 'BBB', titulo: 'BBB 27', variacao: 'lider',
       chamada: 'PROVA DO LÍDER!', subtitulo: 'Quem conquista a coroa e o quarto do líder hoje?',
-      data: 'QUINTA-FEIRA', hora: '22H25', local: 'AO VIVO · GLOBO',
-      participantes: ['Ana Clara', 'Camila Luz', 'Rafael Dias', 'Lucas Silva'],
-      cor: '#ffb703', cor2: '#ff6b00', exemplo: true, arquivos: {}
+      data: 'QUINTA-FEIRA', hora: '22H25', local: 'AO VIVO · GLOBO', fonte: 'gshow · Globoplay',
+      participantes: ['Disputa Ao Vivo'],
+      cor: '#ffb703', cor2: '#ff6b00', bombastico: true, exemplo: true, arquivos: {}
     },
     {
-      id: 'exemplo-bbb-festa', titulo: 'BBB 26', variacao: 'festa',
+      id: 'auto-bbb-festa', programa: 'BBB', titulo: 'BBB 27', variacao: 'festa',
       chamada: 'HOJE TEM FESTA!', subtitulo: 'Música ao vivo, luzes e muita emoção na casa',
-      data: 'SÁBADO', hora: '22H30', local: 'GLOBO · GLOBOPLAY',
+      data: 'SÁBADO', hora: '22H30', local: 'GLOBO · GLOBOPLAY', fonte: 'gshow · Globoplay',
       participantes: [],
-      cor: '#ff2e93', cor2: '#8b5cf6', exemplo: true, arquivos: {}
+      cor: '#ff2e93', cor2: '#8b5cf6', bombastico: false, exemplo: true, arquivos: {}
     },
   ];
 
-  const estado = { status: '', itens: [], reais: 0, filtro: 'todos' };
+  const estado = { status: '', itens: [], noticias: [], reais: 0, atualizado_em: '', filtro: 'todos' };
   const base = () => (typeof SITES !== 'undefined' && SITES.filmes ? SITES.filmes.replace(/\/?$/, '') : '');
   const midiaUrl = k => k ? `${base()}/evento-midia?k=${encodeURIComponent(k)}` : '';
 
   function itemDe(ev) {
-    const V = (Banner.evento && Banner.evento.VARIACOES[ev.variacao]) || { nome: 'Estreia', chamada: 'VAI COMEÇAR!', cor: '#ff2d78', cor2: '#ffbe2e' };
+    const V = (Banner.evento && Banner.evento.VARIACOES[ev.variacao]) || { nome: 'Estreia', chamada: 'QUEM SERÁ?', cor: '#ff2d78', cor2: '#ffbe2e' };
     const arq = ev.arquivos || {};
+    const prog = ev.programa || (/bbb|big brother/i.test(ev.titulo || '') ? 'BBB' : /fazenda/i.test(ev.titulo || '') ? 'A Fazenda' : 'Outros Realities');
     const dadosEv = {
       ...ev,
+      programa: prog,
+      bombastico: ev.bombastico !== false && ['estreia', 'paredao', 'votacao', 'eliminacao', 'lider'].includes(ev.variacao || 'estreia'),
       imagemUrl: ev.imagemUrl || midiaUrl(arq.imagem),
       logoUrl: ev.logoUrl || midiaUrl(arq.logo),
       videoUrl: ev.videoUrl || midiaUrl(arq.video),
       musicaUrl: ev.musicaUrl || midiaUrl(arq.musica),
       locucaoUrl: ev.locucaoUrl || midiaUrl(arq.locucao),
     };
-    const nome = `${ev.titulo} · ${V.nome}`;
+    const nome = `${ev.titulo} · ${ev.chamada || V.nome}`;
     return {
       id: 'ev_' + ev.id,
       tipo: 'evento',
+      programa: prog,
       v: 1,
       nome,
       comp: V.nome.toUpperCase(),
@@ -85,6 +99,7 @@ const Eventos = (() => {
         ev.data && ['Data', ev.data],
         ev.hora && ['Horário', ev.hora],
         ev.local && ['Onde assistir', ev.local],
+        ev.fonte && ['Fonte oficial', ev.fonte],
         ev.participantes && ev.participantes.length && ['Participantes', ev.participantes.slice(0, 3).join(', ')],
       ].filter(Boolean),
       ev: dadosEv,
@@ -107,21 +122,27 @@ const Eventos = (() => {
     };
   }
 
-  async function carregar(cb) {
+  async function carregar(cb, forcar = false) {
     estado.status = 'buscando';
     cb && cb();
-    let reais = [];
+    let reais = [], noticias = [], atualizado = '';
     if (base()) {
       try {
-        const r = await fetch(base() + '/eventos');
+        const r = await fetch(base() + '/eventos' + (forcar ? '?atualizar=1' : ''));
         if (r.ok) {
           const j = await r.json();
           if (j && Array.isArray(j.itens)) reais = j.itens;
+          if (j && Array.isArray(j.noticias)) noticias = j.noticias;
+          if (j && j.atualizado_em) atualizado = j.atualizado_em;
         }
       } catch (e) { console.warn('eventos', e && e.message); }
     }
     estado.reais = reais.length;
-    const lista = reais.length ? reais : EXEMPLOS;
+    estado.noticias = noticias;
+    estado.atualizado_em = atualizado || new Date().toISOString();
+    // Garante sempre BBB e A Fazenda presentes mesmo fora de temporada de um deles
+    const temFazenda = reais.some(x => (x.programa || '').toLowerCase() === 'a fazenda' || /fazenda/i.test(x.titulo || ''));
+    const lista = reais.length ? (temFazenda ? reais : [...reais, ...EXEMPLOS.filter(e => e.programa === 'A Fazenda')]) : EXEMPLOS;
     estado.itens = lista.map(itemDe);
     estado.status = 'pronto';
     cb && cb();
@@ -129,9 +150,17 @@ const Eventos = (() => {
   }
 
   function itens(filtro = estado.filtro) {
-    if (!filtro || filtro === 'todos') return estado.itens;
+    if (!filtro || filtro === 'todos' || filtro === 'noticias') return estado.itens;
+    if (filtro === 'BBB' || filtro === 'A Fazenda') return estado.itens.filter(it => it.programa === filtro);
     return estado.itens.filter(it => (it.d && it.d.variacao) === filtro);
   }
 
-  return { FILTROS, EXEMPLOS, estado, carregar, itens, itemDe };
+  function noticias() { return estado.noticias || []; }
+  function textoSub() {
+    if (estado.status === 'buscando') return 'Atualizando chamadas oficiais (gshow, Record e PlayPlus)...';
+    const hh = estado.atualizado_em ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(estado.atualizado_em)) : '';
+    return hh ? `Atualizado automaticamente às ${hh} · fontes oficiais gshow, Record e PlayPlus.` : 'Chamadas automáticas de BBB, A Fazenda e realities · 1 clique para baixar.';
+  }
+
+  return { FILTROS, EXEMPLOS, estado, carregar, itens, noticias, textoSub, itemDe };
 })();

@@ -1,6 +1,7 @@
 // Intermediário entre o site e o catálogo do Quasar Play. O acesso da lista fica aqui, em segredo, e nunca vai para o navegador.
 // Só leitura, só para o nosso site, e só com o que o banner usa.
 import { abrirLista } from './lista.js';
+import { coletarRealities, urlImgOficialOk } from './realities.js';
 const HORA = 3600, memoria = new Map(), NUM = /^\d{1,9}$/;
 // Entre um pedido e outro só ficam guardados textos prontos. Promessa ou conexão de um pedido não pode ser usada por outro: a Cloudflare derruba os dois.
 
@@ -225,11 +226,61 @@ export default {
       return resposta({ erro: 'metodo' }, 405);
     }
 
+    // API pública de Eventos e Reality (100% automática igual Jogos: rotina gshow/Record/PlayPlus + acervo R2)
+    async function obterAutoRealities(forcar = false) {
+      const K_AUTO = 'eventos/auto.json', TTL_MS = 15 * 60 * 1000;
+      if (!forcar && env.TRAILERS) {
+        try {
+          const cached = await env.TRAILERS.get(K_AUTO);
+          if (cached) {
+            const d = await cached.json();
+            if (d && d.atualizado_em && (Date.now() - Date.parse(d.atualizado_em)) < TTL_MS) return d;
+          }
+        } catch (e) {}
+      }
+      const fresco = await coletarRealities(url.origin);
+      if (env.TRAILERS && fresco.eventos.length) {
+        const p = env.TRAILERS.put(K_AUTO, JSON.stringify(fresco), { httpMetadata: { contentType: 'application/json; charset=utf-8' } }).catch(() => 0);
+        ctx && ctx.waitUntil ? ctx.waitUntil(p) : await p;
+      }
+      return fresco;
+    }
     if (rota === 'eventos' && partes.length === 1 && request.method === 'GET') {
-      if (!env.TRAILERS) return resposta({ ok: true, itens: [] }, 200, 60);
-      const o = await env.TRAILERS.get('eventos/catalogo.json');
-      let itens = []; try { itens = o ? await o.json() : []; } catch (e) {}
-      return resposta({ ok: true, itens: (Array.isArray(itens) ? itens : []).filter(x => !x.concluido) }, 200, 30);
+      const forcar = url.searchParams.get('atualizar') === '1';
+      const [auto, catObj] = await Promise.all([
+        obterAutoRealities(forcar),
+        env.TRAILERS ? env.TRAILERS.get('eventos/catalogo.json').catch(() => null) : Promise.resolve(null),
+      ]);
+      let manuais = []; try { manuais = catObj ? await catObj.json() : []; } catch (e) {}
+      if (!Array.isArray(manuais)) manuais = [];
+      const porProg = new Map();
+      for (const m of manuais) {
+        const p = /bbb|big brother/i.test(m.titulo || '') ? 'BBB' : /fazenda/i.test(m.titulo || '') ? 'A Fazenda' : (m.titulo || '').toLowerCase();
+        if (p && !porProg.has(p) && m.arquivos) porProg.set(p, m.arquivos);
+      }
+      const autoMesclados = (auto.eventos || []).map(ev => {
+        const herda = porProg.get(ev.programa) || {};
+        return { ...ev, arquivos: { ...(herda.logo ? { logo: herda.logo } : {}), ...(herda.musica ? { musica: herda.musica } : {}), ...(ev.arquivos || {}) } };
+      });
+      const itens = [...manuais, ...autoMesclados];
+      return resposta({ ok: true, atualizado_em: auto.atualizado_em, fontes: auto.fontes, itens, noticias: auto.noticias || [] }, 200, forcar ? 0 : 120);
+    }
+    if (rota === 'eventos-noticias' && partes.length === 1 && request.method === 'GET') {
+      const auto = await obterAutoRealities(url.searchParams.get('atualizar') === '1');
+      return resposta({ ok: true, atualizado_em: auto.atualizado_em, fontes: auto.fontes, itens: auto.noticias || [] }, 200, 120);
+    }
+    if (rota === 'evento-img' && partes.length === 1 && request.method === 'GET') {
+      const alvo = (url.searchParams.get('u') || '').trim();
+      if (!urlImgOficialOk(alvo)) return resposta({ erro: 'origem_nao_oficial' }, 400);
+      try {
+        const r = await fetch(alvo, { headers: { 'User-Agent': 'QuasarStudio/1.0' }, signal: AbortSignal.timeout(8000) });
+        if (!r.ok || !r.body) return resposta({ erro: 'imagem_indisponivel' }, 502);
+        const ct = (r.headers.get('content-type') || 'image/jpeg').split(';')[0];
+        if (!/^image\//i.test(ct)) return resposta({ erro: 'nao_imagem' }, 415);
+        return new Response(r.body, { status: 200, headers: { ...cab, 'Content-Type': ct, 'Cache-Control': 'public, max-age=3600' } });
+      } catch {
+        return resposta({ erro: 'falha_imagem' }, 502);
+      }
     }
     if (rota === 'evento-midia' && partes.length === 1 && request.method === 'GET') {
       if (!env.TRAILERS) return resposta({ erro: 'r2_nao_configurado' }, 503);
@@ -300,5 +351,15 @@ export default {
     // quem tem login ativo recebe as capas e nada fica guardado no caminho; os outros recebem a lista sem elas
     const entregar = (corpo, vale) => liberado ? resposta('{"capas":true,' + corpo.slice(1), 200, 0) : resposta(semCapas(corpo), 200, request.headers.has('Authorization') ? 0 : vale);
     try { return entregar(await guardada(chave, vale, buscar, fresco), vale); } catch (e) { return antiga ? entregar(antiga.corpo, 60) : resposta({ erro: 'catalogo', por: [lista.motivo.ultimo, lista.motivo.porta].filter(Boolean).join(', ') }, 502); } // só o motivo, sem endereço
+  },
+  async scheduled(_event, env, ctx) {
+    const tarefa = (async () => {
+      if (!env.TRAILERS) return;
+      const fresco = await coletarRealities('https://quasar-filmes.pedrinhoolindio.workers.dev');
+      if (fresco.eventos.length) {
+        await env.TRAILERS.put('eventos/auto.json', JSON.stringify(fresco), { httpMetadata: { contentType: 'application/json; charset=utf-8' } });
+      }
+    })();
+    ctx && ctx.waitUntil ? ctx.waitUntil(tarefa) : await tarefa;
   }
 };

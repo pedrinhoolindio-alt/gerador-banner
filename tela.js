@@ -92,7 +92,7 @@ function colocar(r){ const p=$('peca'), bw=L.bw||(L.bw=400), f=razao(est.formato
 // ---------- estado ----------
 const est={sec:'inicio',tela:'fila',foco:0,item:null,formato:guarda.ler('formato','feed'),filtro:{},tocou:false,aba:'',modo:'imagem'}, sec=()=>SECOES.find(s=>s.id===est.sec);
 if(!FORMATOS.some(f=>f[0]===est.formato)) est.formato='feed';
-const linha=()=>{ const l=filaDe[est.sec]?filaDe[est.sec]():[], f=est.filtro[est.sec]; if(!f||(est.sec==='filmes'&&Catalogo.ligado())||['Todos','Jogos','Em alta','Notícias'].includes(f)) return l; return l.filter(i=>i.comp===f||(i.f&&i.f.genero===f)); };
+const linha=()=>{ const l=filaDe[est.sec]?filaDe[est.sec]():[], f=est.filtro[est.sec]; if(!f||(est.sec==='filmes'&&Catalogo.ligado())||est.sec==='eventos'||['Todos','Jogos','Em alta','Notícias'].includes(f)) return l; return l.filter(i=>i.comp===f||(i.f&&i.f.genero===f)); };
 
 // ---------- topo ----------
 const barra=el('i'); SECOES.forEach((s,i)=>$('secoes').append(el('button',{textContent:s.nome,id:'s_'+s.id,onclick:e=>{ if(e.detail) e.currentTarget.blur(); irPara(s.id); }}))); $('secoes').append(barra);
@@ -102,9 +102,9 @@ let trocando=0;
 async function irPara(id,sentido){ if(id===est.sec&&est.tela==='fila') return; if(id==='inicio') return Inicio.voltar(); if(est.sec==='inicio') return Inicio.abrir(id); if(est.tela!=='fila') voltarPara('fila',true); parar(); const de=SECOES.findIndex(s=>s.id===est.sec), pa=SECOES.findIndex(s=>s.id===id), v=++trocando; B.style.setProperty('--sentido',(sentido??Math.sign(pa-de))||1); est.sec=id; est.foco=0; est.tocou=false; marcarSecao(); folga(700); cenaDaSecao(true); B.classList.remove('entrando'); B.classList.add('saindo'); await dorme(calmo?0:165); if(v!==trocando) return;
   montarSecao(); B.classList.add('entrando'); B.classList.remove('saindo'); B.offsetWidth; await quadro(); B.classList.remove('entrando'); adiantar(); }
 const DIAS=()=>[['Hoje',Fontes.hoje()],['Amanhã',somarDias(Fontes.hoje(),1)]];
-function subtitulo(){ const hj=AGENDA.inicio; if(est.sec==='inicio'&&hj.estado!=='buscando'&&!hj.itens.length) return hj.estado==='erro'?'Não consegui buscar os jogos agora. Confira a internet e abra de novo.':'Nenhum jogo hoje nos campeonatos acompanhados. Em Futebol dá para ver outro dia ou montar um confronto.'; if(est.sec==='filmes'&&Catalogo.ligado()) return Catalogo.texto(); if(est.sec==='lutas') return luta.estado==='erro'?'Não consegui buscar as lutas agora. Toque no evento de novo.':luta.estado==='vazio'?'As lutas deste evento ainda não saíram.':luta.itens.length?`${luta.evento.nome}${luta.evento.luta?', '+luta.evento.luta:''}. ${luta.itens.length} lutas, da principal para a primeira.`:'Buscando os próximos eventos do UFC'; if(!['futebol','nba'].includes(est.sec)) return sec().sub||''; const dia=AGENDA[est.sec], n=dia.itens.length, q=comoDia(dia.iso||Fontes.hoje()); return dia.estado==='buscando'?`Buscando os jogos de ${q}`:dia.estado==='erro'?'Não consegui buscar os jogos agora. Confira a internet e toque no dia de novo.':n?`${n} ${n===1?'jogo':'jogos'} ${/^(hoje|amanhã)$/.test(q)?q:'em '+q}`:`Nenhum jogo ${/^(hoje|amanhã)$/.test(q)?q:'em '+q}${est.sec==='nba'?'':' nos campeonatos acompanhados'}.`; }
+function subtitulo(){ const hj=AGENDA.inicio; if(est.sec==='inicio'&&hj.estado!=='buscando'&&!hj.itens.length) return hj.estado==='erro'?'Não consegui buscar os jogos agora. Confira a internet e abra de novo.':'Nenhum jogo hoje nos campeonatos acompanhados. Em Futebol dá para ver outro dia ou montar um confronto.'; if(est.sec==='filmes'&&Catalogo.ligado()) return Catalogo.texto(); if(est.sec==='eventos'&&typeof Eventos!=='undefined') return Eventos.textoSub(); if(est.sec==='lutas') return luta.estado==='erro'?'Não consegui buscar as lutas agora. Toque no evento de novo.':luta.estado==='vazio'?'As lutas deste evento ainda não saíram.':luta.itens.length?`${luta.evento.nome}${luta.evento.luta?', '+luta.evento.luta:''}. ${luta.itens.length} lutas, da principal para a primeira.`:'Buscando os próximos eventos do UFC'; if(!['futebol','nba'].includes(est.sec)) return sec().sub||''; const dia=AGENDA[est.sec], n=dia.itens.length, q=comoDia(dia.iso||Fontes.hoje()); return dia.estado==='buscando'?`Buscando os jogos de ${q}`:dia.estado==='erro'?'Não consegui buscar os jogos agora. Confira a internet e toque no dia de novo.':n?`${n} ${n===1?'jogo':'jogos'} ${/^(hoje|amanhã)$/.test(q)?q:'em '+q}`:`Nenhum jogo ${/^(hoje|amanhã)$/.test(q)?q:'em '+q}${est.sec==='nba'?'':' nos campeonatos acompanhados'}.`; }
 const ficha=(texto,marcada,f,extra={})=>el('button',{className:'ficha',textContent:texto,'aria-pressed':String(!!marcada),onclick:f,...extra});
-function montarFiltros(){ const s=est.sec, fs=filtrosDe[s]?filtrosDe[s]():[]; if(!fs.includes(est.filtro[s])) est.filtro[s]=fs[0]; B.classList.toggle('lendo',s==='futebol'&&est.filtro.futebol==='Notícias'); $('filtros').hidden=!fs.length;
+function montarFiltros(){ const s=est.sec, fs=filtrosDe[s]?filtrosDe[s]():[]; if(!fs.includes(est.filtro[s])) est.filtro[s]=fs[0]; const lendo=(s==='futebol'&&est.filtro.futebol==='Notícias')||(s==='eventos'&&est.filtro.eventos==='Notícias'); B.classList.toggle('lendo',lendo); if(lendo) pintarNoticias(s); $('filtros').hidden=!fs.length;
   if(s==='filmes'&&Catalogo.ligado()) return filtrosDoCatalogo(fs);
   const trocar=f=>{ est.filtro[s]=f; est.foco=0; montarFiltros(); montarTrilho(true); };
   if(s==='lutas'){ $('filtros').hidden=!luta.eventos.length; $('filtros').replaceChildren(...luta.eventos.map(e=>ficha(`${e.nome.replace('UFC Fight Night','Fight Night')}, ${new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'numeric',month:'short'}).format(new Date(e.data)).replace('.','').replace(' de ',' ')}`,e===luta.evento,()=>abrirLutas(e)))); return; }
@@ -199,8 +199,20 @@ aoMudar.push(it=>{ vestirCapas(); if(est.item===it&&est.tela!=='fila'){ preenche
 // o que pode esperar (notícias, imagens das outras seções, cenas) só começa depois das capas à vista
 const aposCapas=async()=>{ const t=performance.now(); for(;;){ await dorme(400); const bs=[...$('trilho').children].slice(0,3), l=performance.now()-t; if(l>15000||(l>1500&&aberta()&&aberta().estado!=='buscando'&&bs.every(b=>!b._it||b._img.classList.contains('ok')))) return; } };
 
-// ---------- notícias ----------
-aposCapas().then(()=>Fontes.noticias()).then(ns=>$('noticias').replaceChildren(...ns.slice(0,12).map(n=>el('a',{href:n.link,target:'_blank',rel:'noopener'},n.titulo,el('small',{textContent:`${n.fonte||'ESPN Brasil'}, ${new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(n.quando))}`}))))).catch(()=>$('noticias').replaceChildren(el('p',{textContent:'Não consegui abrir as notícias agora.'})));
+// ---------- notícias (só na seleção lá em cima, sem mosaico de notícia) ----------
+let noticiasFut=[];
+const fmtHoraNot=q=>{ try{ return new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}).format(new Date(q)); }catch{ return ''; } };
+function pintarNoticias(secId=est.sec){
+  if(secId==='eventos'){
+    const ns=typeof Eventos!=='undefined'?Eventos.noticias():[];
+    $('noticias').replaceChildren(...(ns.length?ns.slice(0,16).map(n=>el('a',{href:n.link,target:'_blank',rel:'noopener'},n.titulo,el('small',{textContent:`${n.programa?n.programa+' · ':''}${n.fonte||'Fonte oficial'}, ${fmtHoraNot(n.quando)}`})))
+      :[el('p',{textContent:'Atualizando notícias oficiais (gshow, Record e PlayPlus)...'})]));
+    return;
+  }
+  $('noticias').replaceChildren(...(noticiasFut.length?noticiasFut.slice(0,12).map(n=>el('a',{href:n.link,target:'_blank',rel:'noopener'},n.titulo,el('small',{textContent:`${n.fonte||'ESPN Brasil'}, ${fmtHoraNot(n.quando)}`})))
+    :[el('p',{textContent:'Carregando notícias...'})]));
+}
+aposCapas().then(()=>Fontes.noticias()).then(ns=>{ noticiasFut=ns||[]; if(est.sec==='futebol'&&est.filtro.futebol==='Notícias') pintarNoticias('futebol'); }).catch(()=>{ if(est.sec==='futebol'&&est.filtro.futebol==='Notícias') $('noticias').replaceChildren(el('p',{textContent:'Não consegui abrir as notícias agora.'})); });
 
 const parar=()=>0;
 

@@ -62,16 +62,34 @@ const VideoEvento = (() => {
     }
   }
 
+  // Gera trilha rítmica de impacto de reality (48 kHz estéreo) quando não há música manual no acervo
+  function criarTrilhaPalco(ctx, dur, bombastico) {
+    const n = Math.max(1, Math.round(dur * SR)), buf = ctx.createBuffer(2, n, SR);
+    const L = buf.getChannelData(0), R = buf.getChannelData(1);
+    const bpm = bombastico ? 128 : 112, bat = 60 / bpm;
+    for (let i = 0; i < n; i++) {
+      const t = i / SR, pos = t % bat, kEnv = Math.exp(-pos * 18);
+      const kick = Math.sin(2 * Math.PI * (55 + 95 * Math.exp(-pos * 28)) * pos) * kEnv * 0.42;
+      const pad = (Math.sin(2 * Math.PI * 110 * t) * 0.14 + Math.sin(2 * Math.PI * 164.81 * t) * 0.10 + Math.sin(2 * Math.PI * 220 * t) * 0.08) * (0.75 + 0.25 * Math.sin(2 * Math.PI * 0.5 * t));
+      const pulse = bombastico ? Math.sin(2 * Math.PI * 440 * t) * Math.exp(-((t % (bat / 2)) * 24)) * 0.09 : 0;
+      const fade = Math.min(1, t / 0.25) * Math.min(1, (dur - t) / 0.45);
+      L[i] = (kick + pad + pulse) * fade;
+      R[i] = (kick + pad * 0.96 - pulse * 0.6) * fade;
+    }
+    return buf;
+  }
+
   // Mixa música oficial por baixo (com ducking suave) + locutor ElevenLabs por cima em 48 kHz estéreo
-  async function mixarAudio({ musicaUrl, locucaoUrl, videoUrl, ini, dur }) {
+  async function mixarAudio({ musicaUrl, locucaoUrl, videoUrl, ini, dur, bombastico }) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC || !window.OfflineAudioContext) return null;
     const ctx = new AC();
     try {
-      const [bufMus, bufVoz] = await Promise.all([
+      let [bufMus, bufVoz] = await Promise.all([
         decodificar(ctx, musicaUrl || videoUrl),
         decodificar(ctx, locucaoUrl),
       ]);
+      if (!bufMus) bufMus = criarTrilhaPalco(ctx, dur, !!bombastico);
       if (!bufMus && !bufVoz) return null;
 
       const nAmostras = Math.max(1, Math.round(dur * SR));
@@ -190,9 +208,30 @@ const VideoEvento = (() => {
 
       Banner.evento.desenhar(null, d, formato, { ctx, semFundo: true, compacto: true, t, progresso: suave(t / 1.4) });
     } else {
-      // Palco animado de estreia (sem vídeo no acervo — holofotes + entrada dos participantes)
+      // Palco animado de estreia + cortes dinâmicos quando for momento bombástico (Quem será?, Paredão, Eliminação, Líder)
+      const bomb = !!d.bombastico;
+      const corteIdx = bomb ? Math.floor(t / 1.15) : 0;
+      const posCorte = bomb ? (t % 1.15) : t;
+      ctx.save();
+      if (bomb && d.imagemImg) {
+        const zooms = [1.02, 1.12, 1.06, 1.15];
+        const pans = [[0, 0], [-0.03, -0.02], [0.03, -0.015], [0, -0.03]];
+        const z = zooms[corteIdx % zooms.length] + (posCorte / 1.15) * 0.04;
+        const [px, py] = pans[corteIdx % pans.length];
+        ctx.translate(W * (0.5 + px), H * (0.5 + py));
+        ctx.scale(z, z);
+        ctx.translate(-W * 0.5, -H * 0.5);
+      }
       Banner.evento.palco(ctx, W, H, cor, cor2, d.imagemImg, t);
-      Banner.evento.desenhar(null, d, formato, { ctx, semFundo: true, compacto: false, t, progresso: suave(t / 1.6) });
+      ctx.restore();
+      // Flash rápido no corte bombástico
+      if (bomb && corteIdx > 0 && posCorte < 0.14) {
+        ctx.save();
+        ctx.fillStyle = `rgba(255,255,255,${(1 - posCorte / 0.14) * 0.28})`;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+      Banner.evento.desenhar(null, d, formato, { ctx, semFundo: true, compacto: false, t, progresso: suave(t / 1.4) });
     }
 
     // Marca e contato do cliente sempre limpos no rodapé
@@ -209,6 +248,7 @@ const VideoEvento = (() => {
     const p = pedido(it, { formato });
     const d = await montar(p);
     d.cliente = visao(p);
+    d.bombastico = !!(it.ev && it.ev.bombastico);
     if (parou()) return null;
 
     const ev = it.ev || {};
@@ -226,16 +266,16 @@ const VideoEvento = (() => {
     }
     if (parou()) { if (vEl) { vEl.pause(); vEl.removeAttribute('src'); } return null; }
 
-    const durVideo = vEl && isFinite(vEl.duration) && vEl.duration > 1 ? vEl.duration : 10;
+    const durVideo = vEl && isFinite(vEl.duration) && vEl.duration > 1 ? vEl.duration : 8;
     const durReq = Number(cfgEv.dur) || 0;
     const dur = Math.max(4, Math.min(45, durReq > 0 ? Math.min(durReq, durVideo) : Math.min(durVideo, 15)));
     const ini = durReq > 0 && vEl ? lim(Number(cfgEv.ini) || 0, 0, Math.max(0, durVideo - dur)) : 0;
 
-    // Mixa música oficial + locutor ElevenLabs em paralelo
+    // Mixa música oficial (ou trilha de palco automática) + locutor ElevenLabs em paralelo
     let somProm = null;
-    if (querSom && (musicaUrl || locucaoUrl || videoUrl)) {
-      status(locucaoUrl ? 'Mixando música + locutor ElevenLabs...' : 'Preparando áudio oficial...');
-      somProm = mixarAudio({ musicaUrl, locucaoUrl, videoUrl, ini, dur })
+    if (querSom) {
+      status(locucaoUrl ? 'Mixando música + locutor ElevenLabs...' : 'Preparando áudio e cortes de impacto...');
+      somProm = mixarAudio({ musicaUrl, locucaoUrl, videoUrl, ini, dur, bombastico: d.bombastico })
         .then(pcm => pcm ? comprimirSom(pcm) : null)
         .catch(() => null);
     }
