@@ -2,7 +2,7 @@
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quasar Studio — Banners e Vídeos Cinematográficos</title><meta name="description" content="Crie banners e vídeos cinematográficos de futebol, filmes e séries com trailer em 1 clique."><meta property="og:type" content="website"><meta property="og:site_name" content="Quasar Studio"><meta property="og:title" content="Quasar Studio — Banners e Vídeos Cinematográficos"><meta property="og:description" content="Futebol, NBA, Lutas, Filmes e Séries com trailer completo e narração IA em 1 clique."><meta property="og:url" content="https://studio.quasaria.com.br/entrar/"><meta property="og:image" content="https://studio.quasaria.com.br/logo/compartilhar.jpg?v=1"><meta property="og:image:secure_url" content="https://studio.quasaria.com.br/logo/compartilhar.jpg?v=1"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Quasar Studio — Banners e Vídeos Cinematográficos"><meta name="twitter:description" content="Futebol, NBA, Lutas, Filmes e Séries com trailer completo e narração IA em 1 clique."><meta name="twitter:image" content="https://studio.quasaria.com.br/logo/compartilhar.jpg?v=1"><link rel="icon" href="../logo/favicon.ico" sizes="32x32"><link rel="icon" href="../logo/icone.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="../logo/icone-180.png"><link rel="manifest" href="../site.webmanifest"><meta name="theme-color" content="#04070d">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://hwstdgykminhggfrkwhn.supabase.co https://quasar-filmes.pedrinhoolindio.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://quasar-filmes.pedrinhoolindio.workers.dev; media-src 'self' blob: https://quasar-filmes.pedrinhoolindio.workers.dev; connect-src 'self' https://hwstdgykminhggfrkwhn.supabase.co https://quasar-filmes.pedrinhoolindio.workers.dev; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="color-scheme" content="dark">
 <link rel="preload" href="letras/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="letras/barlow.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -313,9 +313,43 @@ button.kpi:hover{border-color:rgba(255,255,255,.22);transform:translateY(-1px);b
 .z-sched-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:12.5px}
 .z-sched-list li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 9px;border-radius:7px;background:rgba(255,255,255,.04);color:#cfe0f2}
 .z-vazio{padding:40px 20px;text-align:center;color:#93a4b8;font-size:14px;margin:auto}
+/* painel Eventos e Reality */
+#eventosPainel{display:flex;flex-direction:column;gap:16px}
+.ev-status{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 16px;border-radius:12px;background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.28);color:#a7f3d0;font-size:13.5px}
+.ev-status.alerta{background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.34);color:#fde68a}
+.ev-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ev-form .inteiro{grid-column:1/-1}
+.ev-form label{display:grid;gap:5px;font-size:12.5px;color:#b8c7d8}
+.ev-form input,.ev-form select,.ev-form textarea{width:100%;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:rgba(4,8,16,.75);color:#fff;padding:9px 11px;font-size:14px;outline:0}
+.ev-form textarea{min-height:66px;resize:vertical;font-family:inherit}
+.ev-form input:focus,.ev-form select:focus,.ev-form textarea:focus{border-color:var(--claro)}
+.ev-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.ev-card{background:linear-gradient(180deg,rgba(16,25,43,.88),rgba(11,17,30,.96));border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.ev-card.ok{border-color:rgba(52,211,153,.35)}
+.ev-topo{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.ev-id{display:flex;gap:12px;align-items:center;min-width:0;flex:1 1 240px}
+.ev-thumb{width:64px;height:80px;border-radius:9px;object-fit:cover;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);flex:none;display:grid;place-items:center;color:#93a4b8;font-size:11px;overflow:hidden}
+.ev-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ev-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.ev-sec-tit{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#cfe4ff;margin:4px 0 8px}
+.ev-arquivos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ev-slot{background:rgba(5,10,19,.72);border:1px solid rgba(255,255,255,.11);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.ev-slot.destaque{border-color:rgba(79,155,255,.45);background:linear-gradient(180deg,rgba(18,104,240,.13),rgba(5,10,19,.8))}
+.ev-slot.ok{border-color:rgba(52,211,153,.38)}
+.ev-slot-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ev-slot-head b{font-size:14px;color:#fff}
+.ev-slot-head small{font-size:12px;color:#9eb0c4}
+.ev-slot-desc{font-size:12.5px;color:#9eb0c4;line-height:1.35}
+.ev-slot-prev{height:68px;border-radius:9px;background:rgba(0,0,0,.42);border:1px dashed rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:6px;color:#8fa3b8;font-size:12.5px;text-align:center}
+.ev-slot-prev img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.ev-slot-prev.foto{padding:0}.ev-slot-prev.foto img{width:100%;height:100%;object-fit:cover}
+.ev-slot .p-btn{height:44px;font-size:14px;font-weight:700;width:100%;border-radius:9px}
+.ev-voz-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ev-voz-row .p-btn{height:44px;font-size:14px;font-weight:700;flex:1 1 220px}
+.ev-audio{width:100%;height:36px;border-radius:8px;margin-top:2px}
 /* responsivo mobile e telas médias */
-@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.p-grid{grid-template-columns:1fr}#cadastrar{grid-template-columns:repeat(2,minmax(0,1fr))}#zapPainel{grid-template-columns:1fr}}
-@media (max-width:600px){#cadastrar{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr;gap:10px}.kpi{padding:13px 14px}.kpi strong{font-size:23px}.p-marca img{height:20px}.p-marca i,.p-marca h2{display:none}.p-topo-in{padding:10px 14px}.p-topo-dir{width:100%;gap:6px;flex-wrap:wrap;justify-content:flex-end}.p-topo-dir .p-btn{padding:0 9px;font-size:13px}#saldo{margin-right:auto;padding:6px 10px;gap:4px;font-size:12px}.p-corpo{padding:16px 14px 44px}.p-busca{max-width:none;width:100%}.c-row{align-items:stretch}.acoes{width:100%}.acoes .p-btn{flex:1 1 auto;height:36px;padding:0 10px;font-size:13px}#clientes .extrato li{grid-template-columns:46px minmax(0,1fr) auto;gap:8px}.extrato small{grid-column:2/4;text-align:left}}
+@media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.p-grid{grid-template-columns:1fr}#cadastrar,.ev-form{grid-template-columns:repeat(2,minmax(0,1fr))}#zapPainel{grid-template-columns:1fr}}
+@media (max-width:600px){#cadastrar,.ev-form,.ev-arquivos{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr;gap:10px}.kpi{padding:13px 14px}.kpi strong{font-size:23px}.p-marca img{height:20px}.p-marca i,.p-marca h2{display:none}.p-topo-in{padding:10px 14px}.p-topo-dir{width:100%;gap:6px;flex-wrap:wrap;justify-content:flex-end}.p-topo-dir .p-btn{padding:0 9px;font-size:13px}#saldo{margin-right:auto;padding:6px 10px;gap:4px;font-size:12px}.p-corpo{padding:16px 14px 44px}.p-busca{max-width:none;width:100%}.c-row{align-items:stretch}.acoes{width:100%}.acoes .p-btn{flex:1 1 auto;height:36px;padding:0 10px;font-size:13px}#clientes .extrato li{grid-template-columns:46px minmax(0,1fr) auto;gap:8px}.extrato small{grid-column:2/4;text-align:left}}
 button:disabled{opacity:.5;cursor:default}
 #nota{position:relative;margin-top:.8em;color:#c3ced9;font-size:.92em;text-wrap:balance;text-shadow:0 1px 6px #000}.pe #nota{text-align:center}.digitando.pe #nota{display:none}
 #tituloDia{outline:0}[data-tela=voo]:not(.pe) .miolo .logo{visibility:hidden}
@@ -403,6 +437,7 @@ function medir(){const w=innerWidth,h=innerHeight,c=document.documentElement;c.d
     <div id="resumo" hidden></div>
     <div id="zapPainel" hidden></div>
     <div id="trailersPainel" hidden></div>
+    <div id="eventosPainel" hidden></div>
     <div id="pTools" class="p-tools" hidden>
       <div class="p-busca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="buscar" type="search" placeholder="Buscar por nome, e-mail ou telefone" aria-label="Buscar"></div>
       <div id="filtrosRapidos" role="group" aria-label="Filtrar lista"></div>
@@ -414,8 +449,8 @@ function medir(){const w=innerWidth,h=innerHeight,c=document.documentElement;c.d
 </div></section>
 <div id="brilho" aria-hidden="true"></div>
 <button id="pular" class="vazio" hidden>Pular</button>
-<script src="acesso.js?v=studio03"></script>
-<script src="entrada.js?v=studio03"></script>
-<script src="painel.js?v=studio03"></script>
-<script src="porta.js?v=studio03"></script>
+<script src="acesso.js?v=studio06"></script>
+<script src="entrada.js?v=studio06"></script>
+<script src="painel.js?v=studio06"></script>
+<script src="porta.js?v=studio06"></script>
 </body></html>

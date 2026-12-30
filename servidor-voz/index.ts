@@ -101,6 +101,39 @@ const acoes: Record<string, (p: Record<string, unknown>, eu: Eu) => Promise<unkn
   async pegar(p, eu) { if (!eu.ouve) throw new Recusa(403, "plano", "A narração faz parte do plano com narração."); const voz = String(p.voz); if (!Object.hasOwn(VOZES, voz)) throw new Recusa(400, "voz", "Escolha uma das vozes.");
     const j = vale(await adm.from("narracoes_jogos").select("chave,campos").eq("jogo", jogoDe(p.jogo)).eq("voz", voz).maybeSingle()), fala = j && await guardada(j.chave); if (!fala) throw new Recusa(404, "sem_gravacao", "Este jogo ainda não tem narração com os nomes.");
     const e = vale(await adm.from("narracoes_empresas").select("nome,fala").eq("cliente", eu.id).maybeSingle()); return { ...fala, campos: j!.campos, final: e ? await guardada(await chaveDe(voz, finalDe(e))) : null }; },
+  // Eventos e Reality: checa se ElevenLabs e voz de referência estão prontos (aviso claro no Admin, sem nunca pedir chave no chat)
+  async status(_p, eu) {
+    if (!eu.dono) throw new Recusa(403, "dono", "Só o dono pode ver o status da voz.");
+    const chave = !!Deno.env.get("ELEVENLABS_API_KEY")?.trim();
+    const vozRef = !!Deno.env.get("VOZ_EVENTOS_ID")?.trim();
+    return { ok: true, chave, vozRef, vozes: Object.keys(VOZES) };
+  },
+  // Gera chamada animada de locutor no ElevenLabs para Eventos/Reality (usa VOZ_EVENTOS_ID se configurada, senão voz selecionada)
+  async evento(p, eu) {
+    if (!eu.dono) throw new Recusa(403, "dono", "Só o dono gera locução de eventos.");
+    const chave = Deno.env.get("ELEVENLABS_API_KEY")?.trim();
+    if (!chave) throw new Recusa(503, "sem_chave", "Chave do ElevenLabs não configurada no servidor. A chamada ainda pode ser gerada com música.");
+    const voz = Object.hasOwn(VOZES, String(p.voz || "")) ? String(p.voz) : "empolgada";
+    const texto = String(p.texto ?? "").replace(/\s+/g, " ").trim().slice(0, LETRAS);
+    if (!texto) throw new Recusa(400, "texto", "Escreva a chamada do locutor.");
+    const vozRef = Deno.env.get("VOZ_EVENTOS_ID")?.trim();
+    const [idPadrao, ordem] = VOZES[voz];
+    const voiceId = vozRef || idPadrao;
+    const corpo = JSON.stringify({ text: `${ordem} ${texto}`, model_id: "eleven_v4", language_code: "pt" });
+    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
+      method: "POST",
+      headers: { "xi-api-key": chave, "Content-Type": "application/json", Accept: "audio/mpeg" },
+      body: corpo,
+      signal: AbortSignal.timeout(30000),
+    });
+    if (!r.ok) {
+      const m = r.status === 401 ? "Chave do ElevenLabs inválida ou sem permissão." : r.status === 404 ? "Voz de referência não encontrada no ElevenLabs." : "O serviço de voz não respondeu agora.";
+      throw new Recusa(502, "voz_erro", m);
+    }
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    let bin = ""; for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return { ok: true, audio_b64: btoa(bin), mime: "audio/mpeg", tamanho: bytes.length, voz: vozRef ? "referencia" : voz };
+  },
 };
 
 Deno.serve(async (req) => {

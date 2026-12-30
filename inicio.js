@@ -8,9 +8,9 @@ const Inicio=(()=>{ const raiz=$('inicio'); let m=null, a=null, pronto=null, che
   const liberado=async()=>{ if(!window.QuasarAcesso) return; for(let i=0;i<200&&!window.quasarCliente;i++) await dorme(50); };
   // onde o nome do painel para: em cima do título da própria seção
   const titulo=(pe,W,H)=>({x:L.m,y:H-L.bt-L.ch*1.24-L.u*3-(pe?92:78),corpo:pe?Math.min(W*.15,64):Math.max(40,L.u*8)});
-  // o mosaico já nasceu em abertura.js, antes do resto do gerador: aqui ele recebe o que fazer ao abrir, e as amostras entram embaixo
+  // o mosaico já nasceu em abertura.js, antes do resto do gerador: sem Amostras prontas nem mosaico de notícia
   function montar(){ return pronto||(pronto=(async()=>{ const o=QuasarAbertura; m=o.m; Object.assign(o,{titulo,aoComecar(){ folga(1500); parar(); B.classList.add('indo'); },aoAbrir:entrar,aoCheio(){ setTimeout(()=>B.classList.add('dentro'),40); },aoVoltar(){ B.classList.remove('dentro','indo'); }}); if(!m.ocupada) m.medir();
-    a=QuasarAmostras($('amostras'),{itens:AMOSTRAS,rolagem:raiz,aoAbrir:historia,aoFechar:historia}); contar(); raiz.addEventListener('scroll',()=>m.dobrar(.26*raiz.scrollTop/Math.max(1,raiz.scrollHeight-raiz.clientHeight)),{passive:true}); o.pronto(); })()); }
+    if($('amostras')) $('amostras').hidden=true; contar(); o.pronto(); })()); }
   // a seção aparece por cima do painel, que ainda termina de crescer
   function entrar(id){ raiz.scrollTop=0; est.sec=id; est.foco=0; est.tocou=false; marcarSecao(); cenaDaSecao(); montarSecao(); B.style.setProperty('--sentido',1); B.classList.add('entrando'); B.offsetWidth; requestAnimationFrame(()=>B.classList.remove('entrando')); adiantar(); historia(); setTimeout(()=>{ const f=$('s_'+id); f&&!B.classList.contains('pe')&&f.focus({preventScroll:true}); f&&f.blur(); },80); }
   async function chegar(){ await montar(); await QuasarAbertura.chegou; chegou=true; adiantarFilmes(); }

@@ -1,11 +1,11 @@
 // O painel Personalizar: tudo o que muda no banner, com miniaturas. Também o menu de baixar.
-const ABAS={ jogo:['Fundo','Modelo','Foto','Nomes e cores','Textos','Efeito'], lista:['Fundo','Modelo','Cores e letra','Jogos','Efeito'], filme:['Trailer','Modelo','Estilo do título','Cor','Efeito','Textos'] };
+const ABAS={ jogo:['Fundo','Modelo','Foto','Nomes e cores','Textos','Efeito'], lista:['Fundo','Modelo','Cores e letra','Jogos','Efeito'], filme:['Trailer','Modelo','Estilo do título','Cor','Efeito','Textos'], evento:['Vídeo','Clima','Cor','Textos'] };
 const PALETA=[['Azul','#2f8bff'],['Verde','#19e35a'],['Vermelho','#ff3b46'],['Dourado','#ffb21f'],['Roxo','#b56bff'],['Rosa','#ff6ab5'],['Ciano','#29d6e6'],['Branco','#f2f5f8']];
 let ladoFoto='casa', modoFoto='fotos', vezPainel=0;
-function montarPainel(){ const m=emMov(est.item), temTr=typeof Movimento==='undefined'||Movimento.temModos(est.item), l=m&&est.item.tipo==='jogo'?ABAS.jogo.filter(a=>!['Modelo','Efeito'].includes(a)):ABAS[est.item.tipo].filter(a=>a!=='Trailer'||temTr).filter(a=>a!=='Modelo'||est.item.tipo!=='filme'||(est.item.f.cartaz&&(est.item.f.fundo||est.item.f.limpo))); if(!l.includes(est.aba)) est.aba=l[0]; $('abas').replaceChildren(...l.map(a=>el('button',{className:'ficha',role:'tab',textContent:a,'aria-selected':String(a===est.aba),onclick:e=>{ if(a===est.aba) return; est.aba=a; [...$('abas').children].forEach(b=>b.setAttribute('aria-selected',String(b.textContent===a))); e.currentTarget.scrollIntoView({block:'nearest',inline:'center',behavior:calmo?'auto':'smooth'}); montarOpcoes(true); }}))); montarOpcoes(); }
+function montarPainel(){ const m=emMov(est.item), temTr=typeof Movimento==='undefined'||Movimento.temModos(est.item), l=m&&est.item.tipo==='jogo'?ABAS.jogo.filter(a=>!['Modelo','Efeito'].includes(a)):ABAS[est.item.tipo].filter(a=>(a!=='Trailer'&&a!=='Vídeo')||temTr).filter(a=>a!=='Modelo'||est.item.tipo!=='filme'||(est.item.f.cartaz&&(est.item.f.fundo||est.item.f.limpo))); if(!l.includes(est.aba)) est.aba=l[0]; $('abas').replaceChildren(...l.map(a=>el('button',{className:'ficha',role:'tab',textContent:a,'aria-selected':String(a===est.aba),onclick:e=>{ if(a===est.aba) return; est.aba=a; [...$('abas').children].forEach(b=>b.setAttribute('aria-selected',String(b.textContent===a))); e.currentTarget.scrollIntoView({block:'nearest',inline:'center',behavior:calmo?'auto':'smooth'}); montarOpcoes(true); }}))); montarOpcoes(); }
 // muda o item, marca a miniatura certa e redesenha. mexeu: as fotos que chegarem depois não trocam o que a pessoa escolheu
 function aplicar(f,{salvar,recontar}={}){ const it=est.item; mudar(it,f); it.mexeu=true; if(salvar) for(const [k,v] of Object.entries(salvar)) guarda.gravar(k,v); [...$('opcoes').children,...$('reguas').querySelectorAll('.ficha')].forEach(x=>x._m&&x.setAttribute('aria-pressed',String(!!x._m()))); if(recontar) preencher(it); redesenhar(); }
-function montarOpcoes(jaAberto){ const it=est.item, d=it.d, a=est.aba, o=$('opcoes'), l=[], rs=[]; vezPainel++; o.scrollTop=0; o.scrollLeft=0; let n=0; o.className=a==='Textos'||a==='Jogos'||a==='Trailer'||(a==='Foto'&&modoFoto==='encaixe')?'campos':['Nomes e cores','Cores e letra','Estilo do título','Cor'].includes(a)?'cores':'';
+function montarOpcoes(jaAberto){ const it=est.item, d=it.d, a=est.aba, o=$('opcoes'), l=[], rs=[]; vezPainel++; o.scrollTop=0; o.scrollLeft=0; let n=0; o.className=a==='Textos'||a==='Jogos'||a==='Trailer'||a==='Vídeo'||(a==='Foto'&&modoFoto==='encaixe')?'campos':['Nomes e cores','Cores e letra','Estilo do título','Cor'].includes(a)?'cores':'';
   const por=e=>{ e.style.setProperty('--i',Math.min(n++,16)); l.push(e); return e; };
   const op=(nome,{marcado=()=>false,foto,fundo,muda,classe='',icone})=>{ const f=el('div',{className:'foto'}), b=el('button',{className:'opcao '+classe,'aria-pressed':String(!!marcado()),onclick:()=>{ if(!marcado()) muda(b); }},f,el('span',{textContent:nome})); b._m=marcado; if(fundo) f.style.background=fundo; if(icone) f.append(el('b',{className:'mais',textContent:icone})); if(foto){ const im=el('img',{alt:''}); f.append(im); Promise.resolve(foto()).then(async u=>{ if(!u) return; im.src=u; try{ await im.decode(); }catch(e){} im.classList.add('ok'); }); } return por(b); };
   const enviar=(nome,f,classe='')=>{ const i=el('input',{type:'file',accept:'image/*','aria-label':nome}); i.onchange=()=>{ const x=i.files[0]; i.value=''; if(x) f(x); }; const b=el('label',{className:'opcao envio '+classe},el('div',{className:'foto'},el('b',{className:'mais',textContent:'+'})),el('span',{textContent:nome}),i); return por(b); };
@@ -35,15 +35,43 @@ function montarOpcoes(jaAberto){ const it=est.item, d=it.d, a=est.aba, o=$('opco
     const T=it.tipo==='jogo'&&(emMov(it)||d.modelo==='chegada'), qual=()=>T?d.nomesT:d.nomes, qualCor=()=>T?d.destaqueT:d.destaque, porCor=v=>aplicar(d=>{ d.destaque=v; d.destaqueT=v; },{salvar:{cor:v,corT:v}});
     Banner.NOMES.forEach((e,i)=>op(e.nome,{marcado:()=>qual()===i,foto:mini('n'+i,{nomes:i,nomesT:i}),muda:()=>aplicar(d=>{ d.nomes=i; if(it.tipo==='jogo') d.nomesT=i; },it.tipo==='filme'?{}:{salvar:it.tipo==='jogo'?{nomes:i,nomesT:i}:{nomes:i}})}));
     if(it.tipo==='jogo'){ titulo('Cor do X e do VS'); if(T) cor('Do modelo','linear-gradient(120deg,'+d.casa.cor+' 50%,'+d.fora.cor+' 50%)',()=>!d.destaqueT,()=>aplicar(d=>d.destaqueT='',{salvar:{corT:''}})); PALETA.forEach(([n,c])=>cor(n,c,()=>qualCor()===c,()=>porCor(c))); livre('Outra cor',qualCor()||d.destaque,porCor); } }
-  if(a==='Cor'&&it.f.real) op('Do filme',{marcado:()=>!d.cor,foto:()=>it.f.cartazMini,classe:'cor',muda:()=>aplicar(d=>d.cor=null)});
-  if(a==='Cor') [...(it.f.real?[]:[['Do filme',it.f.cor]]),...PALETA].forEach(([n,c])=>cor(n,c,()=>d.cor===c,()=>aplicar(d=>d.cor=c)));
-  if(a==='Textos'&&it.tipo==='filme'){ const f=it.f, troca=(k,v)=>aplicar(d=>{ if(v==null) delete d[k]; else d[k]=v; }), v=k=>d[k]??f[k]??''; campo('Título',v('titulo'),x=>troca('titulo',x.trim()||null),{maxLength:70}); campo('Sinopse',v('sinopse'),x=>troca('sinopse',x),{maxLength:400,placeholder:'Vazio, sai sem sinopse'}); campo('Gênero',v('genero'),x=>troca('genero',x),{maxLength:26}); campo('Ano',v('ano'),x=>troca('ano',x),{maxLength:9}); campo(f.tipo==='Série'?'Temporadas':'Duração',v('dur'),x=>troca('dur',x),{maxLength:16}); if(f.nota) campo('Nota',v('nota'),x=>troca('nota',x),{maxLength:5,placeholder:'Vazio, sai sem nota'}); }
+  if(a==='Cor'&&it.tipo==='evento') [...PALETA,['Rosa choque','#ff2d78']].forEach(([n,c])=>cor(n,c,()=>d.cor===c,()=>aplicar(d=>d.cor=c)));
+  if(a==='Cor'&&it.tipo==='filme'&&it.f.real) op('Do filme',{marcado:()=>!d.cor,foto:()=>it.f.cartazMini,classe:'cor',muda:()=>aplicar(d=>d.cor=null)});
+  if(a==='Cor'&&it.tipo==='filme') [...(it.f.real?[]:[['Do filme',it.f.cor]]),...PALETA].forEach(([n,c])=>cor(n,c,()=>d.cor===c,()=>aplicar(d=>d.cor=c)));
+  if(a==='Clima'&&it.tipo==='evento'){
+    Object.entries(Banner.evento.VARIACOES).forEach(([k,v])=>op(v.nome,{
+      marcado:()=>d.variacao===k,
+      fundo:`linear-gradient(135deg,${v.cor},${v.cor2})`,
+      muda:()=>aplicar(d=>{ d.variacao=k; d.chamada=v.chamada; d.cor=v.cor; d.cor2=v.cor2; })
+    }));
+  }
+  if(a==='Textos'&&it.tipo==='evento'){
+    campo('Nome do programa / evento',d.titulo||'',v=>aplicar(d=>d.titulo=v.trim()||'Evento'),{maxLength:60});
+    campo('Chamada principal',d.chamada||'',v=>aplicar(d=>d.chamada=v),{maxLength:60,placeholder:'Ex.: VAI COMEÇAR!'});
+    campo('Subtítulo',d.subtitulo||'',v=>aplicar(d=>d.subtitulo=v),{maxLength:110});
+    campo('Data',d.data||'',v=>aplicar(d=>d.data=v),{maxLength:26,placeholder:'Ex.: SEG 12 JAN'});
+    campo('Horário',d.hora||'',v=>aplicar(d=>d.hora=v),{maxLength:18,placeholder:'Ex.: 22H25'});
+    campo('Canal / Local',d.local||'',v=>aplicar(d=>d.local=v),{maxLength:50,placeholder:'Ex.: TV GLOBO · GLOBOPLAY'});
+    campo('Participantes (separados por vírgula)',(d.participantes||[]).join(', '),v=>aplicar(d=>d.participantes=v.split(',').map(x=>x.trim()).filter(Boolean).slice(0,6)),{maxLength:180});
+  }
+  else if(a==='Textos'&&it.tipo==='filme'){ const f=it.f, troca=(k,v)=>aplicar(d=>{ if(v==null) delete d[k]; else d[k]=v; }), v=k=>d[k]??f[k]??''; campo('Título',v('titulo'),x=>troca('titulo',x.trim()||null),{maxLength:70}); campo('Sinopse',v('sinopse'),x=>troca('sinopse',x),{maxLength:400,placeholder:'Vazio, sai sem sinopse'}); campo('Gênero',v('genero'),x=>troca('genero',x),{maxLength:26}); campo('Ano',v('ano'),x=>troca('ano',x),{maxLength:9}); campo(f.tipo==='Série'?'Temporadas':'Duração',v('dur'),x=>troca('dur',x),{maxLength:16}); if(f.nota) campo('Nota',v('nota'),x=>troca('nota',x),{maxLength:5,placeholder:'Vazio, sai sem nota'}); }
   else if(a==='Textos'){ campo('Data e horário',d.quando,v=>aplicar(d=>d.quando=v)); if(it.esporte==='luta') campo('Categoria',d.categoria,v=>aplicar(d=>{ const i=d.canais.indexOf(d.categoria); if(i>=0) d.canais.splice(i,1); d.categoria=v.trim(); if(d.categoria) d.canais.unshift(d.categoria); }),{maxLength:40}); campo('Canais, separados por vírgula',d.canaisTexto,v=>aplicar(d=>{ d.canaisTexto=v; const c=v.split(',').map(t=>t.trim()).filter(Boolean); d.canais=[d.categoria,...(c.length?c:[d.local])].filter(Boolean); }),{placeholder:it.esporte?'Vazio, mostra a arena':'Vazio, mostra o estádio',maxLength:80});
     ['casa','fora'].forEach(k=>{ const L=d[k]; campo(it.esporte==='luta'?(k==='casa'?'Lutador 1':'Lutador 2'):k==='casa'?'Mandante':'Visitante',L.nome,v=>aplicar(d=>d[k].nome=v||it.lados[k].time.nome,{recontar:true}),{maxLength:26}); });
     ['casa','fora'].forEach(k=>{ const L=d[k]; livre(`Cor: ${L.nome}`,/^#[0-9a-f]{6}$/i.test(L.cor)?L.cor:'#888888',v=>aplicar(d=>d[k].cor=v)); enviar(`${it.esporte==='luta'?'Bandeira':'Escudo'}: ${L.nome}`,f=>aplicar(d=>d[k].escudo=URL.createObjectURL(f)),'cor'); }); }
   if(a==='Jogos') jogosDaLista(it,por);
   if(a==='Foto') abaFoto(it,{op,por,enviar,regua,linhaDe,chave,l,rs});
   if(a==='Trailer'&&it.tipo==='filme') abaTrailer(it,{por,regua,linhaDe,chave,rs});
+  if(a==='Vídeo'&&it.tipo==='evento'){
+    const ve=it.videoEv||(it.videoEv={modo:'cheia',som:true,dur:0,ini:0}), durAtual=Number(ve.dur)||0;
+    const atu=mud=>{ it.videoEv={...ve,...mud}; it.v++; if(est.modo!=='movimento'){ est.modo='movimento'; Movimento.sair(); Movimento.marcar(); Movimento.atualizarCotaPill(); } else { Movimento.sair(); Movimento.marcar(); } montarOpcoes(); if(est.tela==='detalhe') Movimento.preparar(); };
+    const temV=!!(it.ev&&it.ev.videoUrl), temM=!!(it.ev&&it.ev.musicaUrl), temL=!!(it.ev&&it.ev.locucaoUrl);
+    por(el('div',{className:'tr-status-card ok'},
+      el('b',{textContent:'🎬 Chamada em vídeo pronta'}),
+      el('small',{textContent:[temV?'Vídeo oficial':'Palco animado',temM?'Música oficial':'',temL?'Locutor ElevenLabs':''].filter(Boolean).join(' · ')||'Escolha Tela cheia ou Cinema e toque em Pronto'})));
+    linhaDe(chave('Completo',()=>durAtual===0,()=>atu({dur:0,ini:0})),chave('15s',()=>durAtual===15,()=>atu({dur:15})),chave('30s',()=>durAtual===30,()=>atu({dur:30})));
+    linhaDe(chave('Tela cheia',()=>(ve.modo||'cheia')==='cheia',()=>atu({modo:'cheia'})),chave('Cinema',()=>ve.modo==='cinema',()=>atu({modo:'cinema'})),el('i',{className:'risco'}),chave('Com som',()=>ve.som!==false,()=>atu({som:true})),chave('Sem som',()=>ve.som===false,()=>atu({som:false})));
+    if(temV&&durAtual>0) regua('Começo do vídeo',0,0.45,Math.min(45,ve.ini||0)/100,v=>atu({ini:Math.round(v*100)}),rs,x=>Math.round(x*100)+'s');
+  }
   $('reguas').replaceChildren(...rs); o.replaceChildren(...l); if(jaAberto&&!calmo) l.forEach((b,i)=>b.animate([{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'none'}],{duration:260,delay:Math.min(i,12)*18,easing:'cubic-bezier(.16,.9,.24,1)',fill:'backwards'})); }
 
 // ---------- ajustes do trailer: disponíveis para dono e clientes com vídeo (Cinema, Tela cheia, som, duração e entrada) ----------
