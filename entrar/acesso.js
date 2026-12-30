@@ -45,5 +45,6 @@ window.QuasarAcesso=(()=>{
     // perguntas ao banco no nome da própria pessoa: se pode usar um som, avisar que o vídeo narrado ficou pronto
     async perguntar(nome,dados){ return pedir('/rest/v1/rpc/'+nome,{corpo:dados||{},passe:await passe()}); },
     async clientes(acao,dados){ return pedir('/functions/v1/clientes',{corpo:{acao,...dados},passe:await passe()}); },
+    async narrar(acao,dados){ return pedir('/functions/v1/narrar',{corpo:{acao,...dados},passe:await passe()}); },
   };
 })();

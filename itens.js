@@ -7,7 +7,7 @@ const CENARIO={nba:'Quadra',luta:'Octógono'};
 const EM_CORES=['Noite de decisão','Mosaico','Chuva','Gramado de perto','Torcida em festa','Pôr do sol','Fogos no estádio','Túnel em cores'];
 const dia={iso:'',estado:'buscando',itens:[],lista:null,vez:0}, extras=[], nba={esporte:'nba',iso:'',estado:'',itens:[],lista:null,vez:0}, luta={esporte:'luta',eventos:[],evento:null,estado:'',itens:[],lista:null,vez:0}; // extras: confrontos montados à mão
 const filmes=Filmes.LISTA.map(f=>({id:'f_'+f.id,v:0,tipo:'filme',f,nome:f.titulo,comp:f.tipo,resumo:`${f.genero}, ${f.ano}. Título de exemplo`,sin:f.sinopse,dados:[['Ano',String(f.ano)],['Gênero',f.genero],[f.tipo==='Série'?'Temporadas':'Duração',f.dur.replace(/ temporadas?/,'')]],d:{f,nomes:NOME_PADRAO,cor:f.cor}}));
-const todos=()=>[...extras,...(dia.lista?[dia.lista]:[]),...dia.itens,...(nba.lista?[nba.lista]:[]),...nba.itens,...luta.itens,...Catalogo.cat.itens,...filmes], porId=id=>todos().find(i=>i.id===id);
+const todos=()=>[...extras,...(dia.lista?[dia.lista]:[]),...dia.itens,...(nba.lista?[nba.lista]:[]),...nba.itens,...luta.itens,...Catalogo.cat.itens,...filmes,...(typeof Eventos!=='undefined'?Eventos.itens():[])], porId=id=>todos().find(i=>i.id===id);
 const mudar=(it,f)=>{ f(it.d); it.v++; }; // toda mudança passa por aqui: o número novo faz o banner ser redesenhado
 const dataLonga=iso=>new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'numeric',month:'long'}).format(new Date(iso)), diaDe=iso=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date(iso)), horaDe=iso=>Fontes.quando(iso).split(' ').pop().toLowerCase();
 const somarDias=(iso,n)=>{ const t=new Date(iso+'T12:00:00Z'); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0,10); };

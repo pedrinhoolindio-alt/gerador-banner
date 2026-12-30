@@ -462,17 +462,163 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
       ...(falta>0?[el('button',{type:'button',className:'p-btn tr-mais',textContent:`Mostrar mais (${falta})`,onclick:()=>{ T.ate+=30; pintarTrailers(); }})]:[]),...(T.vindo?[el('p',{className:'tr-aviso',textContent:'Procurando mais filmes novos nas outras categorias...'})]:[]),procura);
   }
 
-  function pintar(){ if(!D) return; const t=D.clientes, rs=sub()?t.filter(c=>c.revendedor):[], cs=sub()?t.filter(c=>!c.revendedor):t, pend=pendentes().length, abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length],['whatsapp','WhatsApp',Z.conversas.reduce((s,c)=>s+(c.unread||0),0)||null],['trailers','Lançamentos',pend||null]]:[['clientes','Clientes',cs.length],['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
+  // ---------- Eventos e Reality (Admin: acervo R2 + ElevenLabs) ----------
+  const EV_VARS=[['estreia','Estreia'],['episodio','Episódio'],['paredao','Paredão'],['votacao','Votação'],['eliminacao','Eliminação'],['lider','Prova do Líder'],['festa','Festa']];
+  const EV_VOZES=[['empolgada','Empolgada (padrão)'],['cearense','Cearense'],['seria','Séria'],['engracada','Engraçada']];
+  const EV_CHAMADA={estreia:'VAI COMEÇAR',episodio:'HOJE TEM EPISÓDIO',paredao:'NOITE DE PAREDÃO',votacao:'VOTAÇÃO ABERTA',eliminacao:'DIA DE ELIMINAÇÃO',lider:'PROVA DO LÍDER',festa:'NOITE DE FESTA'};
+  const EV={itens:[],carregando:false,erro:'',vozStatus:null,enviando:new Map(),gerandoVoz:new Set(),form:{titulo:'',variacao:'estreia',chamada:'VAI COMEÇAR',subtitulo:'',data:'HOJE',hora:'22:25',local:'AO VIVO',participantes:'',textoVoz:'',voz:'empolgada'}};
+  const textoVozPadrao=f=>{ const p=String(f.participantes||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).slice(0,4); const nomes=p.length?` Com ${p.join(', ')}.`:''; return `${f.chamada||'Vai começar'}! ${f.titulo||'O grande reality'}! Venha conhecer tudo ao vivo ${f.data||'hoje'}${f.hora?' às '+f.hora:''}!${nomes}`; };
+  const urlMidiaEv=k=>k?`${FILMES_API}/evento-midia?k=${encodeURIComponent(k)}`:'';
+  async function carregarEventos(){
+    if(!dono()||EV.carregando) return; EV.carregando=true; EV.erro=''; if(aba==='eventos') pintarEventos();
+    try{
+      const [res,vs]=await Promise.all([apiFilmes('/admin/eventos'),A.narrar('status').catch(e=>({erro:dizer(e)}))]);
+      EV.itens=Array.isArray(res.itens)?res.itens:[];
+      EV.vozStatus=vs&&!vs.erro?vs:{chave:false,vozRef:false,aviso:vs?.erro||''};
+    }catch(e){ EV.erro='Não consegui carregar os eventos agora. Toque em Atualizar.'; }
+    finally{ EV.carregando=false; if(aba==='eventos') pintarEventos(); }
+  }
+  async function salvarNovoEvento(btn){
+    const f=EV.form; if(!f.titulo.trim()) return recado('Digite o nome do evento ou reality (ex.: BBB 26).');
+    await fazer(btn,async()=>{
+      const body={...f,titulo:f.titulo.trim(),chamada:f.chamada.trim()||EV_CHAMADA[f.variacao]||'VAI COMEÇAR',textoVoz:f.textoVoz.trim()||textoVozPadrao(f)};
+      const r=await apiFilmes('/admin/evento',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      if(r&&r.item) EV.itens=[r.item,...EV.itens.filter(x=>x.id!==r.item.id)];
+      EV.form={titulo:'',variacao:'estreia',chamada:'VAI COMEÇAR',subtitulo:'',data:'HOJE',hora:'22:25',local:'AO VIVO',participantes:'',textoVoz:'',voz:'empolgada'};
+      recado('Evento criado! Agora suba imagem, logo, vídeo, música e gere a voz ElevenLabs.',true);
+      pintarEventos();
+    });
+  }
+  async function subirMidiaEvento(ev,tipo,file){
+    if(!file) return; const k=`${ev.id}:${tipo}`; if(EV.enviando.has(k)) return; recado('');
+    if(tipo==='video'&&file.size>100*1024*1024) return recado('Esse vídeo passa de 100 MB. Escolha um menor.');
+    if(tipo!=='video'&&file.size>25*1024*1024) return recado('Arquivo muito grande (máx. 25 MB).');
+    EV.enviando.set(k,0); pintarEventos();
+    try{
+      if(tipo==='video'){ const nao=await recusa(file); if(nao) throw Object.assign(new Error('formato'),{diz:nao}); }
+      const p=await A.passe(), qs=new URLSearchParams({id:ev.id,tipo});
+      const r=await new Promise((ok,nao)=>{ const x=new XMLHttpRequest; x.open('PUT',`${FILMES_API}/admin/evento-arquivo?${qs}`); x.setRequestHeader('Authorization','Bearer '+p); x.setRequestHeader('Content-Type',file.type||'application/octet-stream');
+        x.upload.onprogress=e=>{ if(!e.lengthComputable) return; const n=Math.min(99,Math.round(e.loaded/e.total*100)); EV.enviando.set(k,n); const b=document.querySelector(`[data-evup="${k}"]`); if(b) b.textContent=`Enviando ${n}%`; };
+        x.onload=()=>{ let j={}; try{ j=JSON.parse(x.responseText); }catch{} x.status===200&&j.ok?ok(j):nao(new Error(j.erro||'envio')); }; x.onerror=()=>nao(new Error('envio')); x.send(file); });
+      if(r&&r.item){ const i=EV.itens.findIndex(x=>x.id===ev.id); if(i>=0) EV.itens[i]=r.item; }
+      recado(`${ev.titulo}: ${tipo} salvo no acervo com nome automático.`,true);
+    }catch(e){ recado(e.diz?`${ev.titulo}: ${e.diz}`:`${ev.titulo}: não enviou (${tipo}). Toque de novo.`); }
+    finally{ EV.enviando.delete(k); pintarEventos(); }
+  }
+  async function gerarVozEvento(ev,btn){
+    if(EV.gerandoVoz.has(ev.id)) return; EV.gerandoVoz.add(ev.id); if(btn) btn.disabled=true; recado(''); pintarEventos();
+    try{
+      const texto=(ev.textoVoz||'').trim()||textoVozPadrao(ev);
+      const r=await A.narrar('evento',{texto,voz:ev.voz||'empolgada'});
+      if(!r||!r.audio_b64) throw new Error('sem_audio');
+      const bin=atob(r.audio_b64), bytes=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+      const blob=new Blob([bytes],{type:r.mime||'audio/mpeg'});
+      const p=await A.passe(), qs=new URLSearchParams({id:ev.id,tipo:'locucao'});
+      const up=await fetch(`${FILMES_API}/admin/evento-arquivo?${qs}`,{method:'PUT',headers:{Authorization:'Bearer '+p,'Content-Type':'audio/mpeg'},body:blob});
+      const j=await up.json().catch(()=>({}));
+      if(!up.ok||!j.ok) throw new Error(j.erro||'upload');
+      if(j.item){ const i=EV.itens.findIndex(x=>x.id===ev.id); if(i>=0) EV.itens[i]=j.item; }
+      recado(`${ev.titulo}: voz ElevenLabs gerada e salva no acervo!`,true);
+    }catch(e){ recado(dizer(e)||'Não consegui gerar a voz ElevenLabs agora. A chamada continua funcionando com música.'); }
+    finally{ EV.gerandoVoz.delete(ev.id); pintarEventos(); }
+  }
+  async function alternarConcluidoEv(ev,btn){
+    await fazer(btn,async()=>{
+      const r=await apiFilmes('/admin/evento',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:ev.id,concluido:!ev.concluido})});
+      if(r&&r.item){ const i=EV.itens.findIndex(x=>x.id===ev.id); if(i>=0) EV.itens[i]=r.item; }
+      recado(ev.concluido?`${ev.titulo} voltou para pendente.`:`${ev.titulo} marcado como concluído e pronto para os clientes!`,true);
+      pintarEventos();
+    });
+  }
+  let certoApagarEv='';
+  async function excluirEvento(ev,btn){
+    if(certoApagarEv!==ev.id){ certoApagarEv=ev.id; btn.textContent='Confirmar exclusão?'; setTimeout(()=>{ if(certoApagarEv===ev.id){ certoApagarEv=''; if(btn.isConnected) btn.textContent='Excluir'; } },4000); return; }
+    certoApagarEv='';
+    await fazer(btn,async()=>{
+      await apiFilmes('/admin/evento?id='+encodeURIComponent(ev.id),{method:'DELETE'});
+      EV.itens=EV.itens.filter(x=>x.id!==ev.id);
+      recado(`${ev.titulo} excluído do acervo.`,true);
+      pintarEventos();
+    });
+  }
+  function pintarEventos(){
+    const box=$('eventosPainel'); if(!box) return;
+    const vs=EV.vozStatus;
+    const statusBar=el('div',{className:'ev-status'+(vs&&vs.chave?'':' alerta')},
+      el('span',{textContent:!vs?'Verificando ElevenLabs...':vs.chave?(vs.vozRef?'🎙️ ElevenLabs ativo com voz de referência configurada.':'🎙️ ElevenLabs ativo (usando voz animada padrão; opcional definir VOZ_EVENTOS_ID no servidor).'):'⚠️ ElevenLabs não configurado no servidor. Você pode montar e publicar eventos normalmente com música; quando a chave estiver ativa, o botão Gerar voz funciona na hora.'}),
+      el('button',{type:'button',className:'p-btn',textContent:EV.carregando?'Atualizando...':'Atualizar',disabled:EV.carregando,onclick:()=>carregarEventos()}));
+    const f=EV.form;
+    const inp=(rot,k,ph='')=>{ const i=el('input',{value:f[k]||'',placeholder:ph}); i.addEventListener('input',e=>{ f[k]=e.target.value; }); return el('label',{},rot,i); };
+    const selVar=el('select',{},...EV_VARS.map(([v,n])=>el('option',{value:v,textContent:n,selected:f.variacao===v})));
+    selVar.addEventListener('change',e=>{ f.variacao=e.target.value; f.chamada=EV_CHAMADA[f.variacao]||'VAI COMEÇAR'; pintarEventos(); });
+    const selVoz=el('select',{},...EV_VOZES.map(([v,n])=>el('option',{value:v,textContent:n,selected:f.voz===v})));
+    selVoz.addEventListener('change',e=>{ f.voz=e.target.value; });
+    const txVoz=el('textarea',{value:f.textoVoz||'',placeholder:'Deixe em branco para montar automático: "Vai começar! BBB 26! Venha conhecer..."'}); txVoz.addEventListener('input',e=>{ f.textoVoz=e.target.value; });
+    const criarBtn=el('button',{type:'button',className:'p-btn prim',textContent:'+ Criar evento / reality',onclick:e=>salvarNovoEvento(e.currentTarget)});
+    const formCard=card('Novo evento ou reality','Crie aqui e suba os arquivos oficiais uma vez só para todos os clientes','',
+      el('div',{className:'ev-form'},
+        inp('Nome do programa','titulo','Ex.: BBB 26, A Fazenda, UFC Rio'),
+        el('label',{},'Variação',selVar),
+        inp('Chamada principal','chamada','Ex.: VAI COMEÇAR'),
+        inp('Subtítulo','subtitulo','Ex.: Venha conhecer os novos participantes'),
+        inp('Data','data','Ex.: HOJE · 19/01'),
+        inp('Horário','hora','Ex.: 22:25'),
+        inp('Canal / Local','local','Ex.: GLOBO · GLOBOPLAY'),
+        inp('Participantes (separados por vírgula)','participantes','Ex.: Ana, Carlos, Bia, Diego'),
+        el('label',{},'Voz do locutor (ElevenLabs)',selVoz),
+        el('label',{className:'inteiro'},'Texto da locução (opcional — preenchido automático)',txVoz),
+        el('div',{className:'inteiro',style:'display:flex;justify-content:flex-end'},criarBtn)));
+    const upBtn=(ev,tipo,rot,accept,tem)=>{
+      const k=`${ev.id}:${tipo}`, env=EV.enviando.has(k);
+      const arq=el('input',{type:'file',accept,hidden:true});
+      arq.addEventListener('change',()=>{ const file=arq.files&&arq.files[0]; arq.value=''; if(file) subirMidiaEvento(ev,tipo,file); });
+      const b=el('button',{type:'button',className:'p-btn'+(tem?' zap':' prim'),textContent:env?`Enviando ${EV.enviando.get(k)}%`:(tem?`✓ Trocar ${rot}`:`Subir ${rot}`),disabled:env,onclick:()=>arq.click()});
+      b.dataset.evup=k; return el('div',{},arq,b);
+    };
+    const cards=EV.itens.map(ev=>{
+      const arqs=ev.arquivos||{}, varNome=(EV_VARS.find(v=>v[0]===ev.variacao)||['','Estreia'])[1], gerando=EV.gerandoVoz.has(ev.id);
+      const thumb=el('div',{className:'ev-thumb'},arqs.imagem?el('img',{src:urlMidiaEv(arqs.imagem),alt:ev.titulo}):'Sem foto');
+      const badges=el('div',{className:'ev-badges'},
+        el('span',{className:'c-tag plano',textContent:varNome}),
+        el('span',{className:'c-tag '+(ev.concluido?'sim':'meio')},el('i'),ev.concluido?'Concluído':'Em preparo'),
+        arqs.video&&el('span',{className:'c-tag sim',textContent:'Vídeo OK'}),
+        arqs.musica&&el('span',{className:'c-tag sim',textContent:'Música OK'}),
+        arqs.locucao&&el('span',{className:'c-tag sim',textContent:'Voz OK'}));
+      const bVoz=el('button',{type:'button',className:'p-btn'+(arqs.locucao?' zap':' prim'),textContent:gerando?'Gerando voz...':arqs.locucao?'🎙️ Regerar voz ElevenLabs':'🎙️ Gerar voz ElevenLabs',disabled:gerando,onclick:e=>gerarVozEvento(ev,e.currentTarget)});
+      const bConc=el('button',{type:'button',className:'p-btn'+(ev.concluido?'':' zap'),textContent:ev.concluido?'Reabrir':'Marcar concluído',onclick:e=>alternarConcluidoEv(ev,e.currentTarget)});
+      const bDel=el('button',{type:'button',className:'p-btn perigo',textContent:'Excluir',onclick:e=>excluirEvento(ev,e.currentTarget)});
+      return el('li',{className:'ev-card'+(ev.concluido?' ok':'')},
+        el('div',{className:'ev-topo'},
+          el('div',{className:'ev-id'},thumb,el('div',{className:'quem'},
+            el('b',{textContent:`${ev.titulo} · ${ev.chamada||varNome}`}),
+            el('span',{className:'c-meta',textContent:[ev.data,ev.hora,ev.local].filter(Boolean).join(' · ')||'Sem horário'}),
+            ev.participantes&&ev.participantes.length?el('span',{className:'c-meta mais',textContent:'Participantes: '+ev.participantes.join(', ')}):null,
+            badges)),
+          el('div',{className:'acoes'},bConc,bDel)),
+        el('div',{className:'ev-uploads'},
+          upBtn(ev,'imagem','imagem','image/*',!!arqs.imagem),
+          upBtn(ev,'logo','logo PNG','image/png,image/webp,image/*',!!arqs.logo),
+          upBtn(ev,'video','vídeo MP4','video/mp4,video/quicktime,.mp4,.mov',!!arqs.video),
+          upBtn(ev,'musica','música MP3','audio/*,.mp3,.m4a,.wav',!!arqs.musica),
+          bVoz),
+        arqs.locucao&&el('audio',{className:'ev-audio',controls:true,preload:'none',src:urlMidiaEv(arqs.locucao)}));
+    });
+    box.replaceChildren(statusBar,EV.erro&&el('p',{className:'tr-aviso erro',textContent:EV.erro}),formCard,
+      el('ul',{className:'ev-lista'},...(cards.length?cards:[el('li',{className:'ev-card'},el('p',{textContent:EV.carregando?'Carregando eventos...':'Nenhum evento cadastrado no acervo ainda. Crie o primeiro acima (ex.: BBB 26).'}))])));
+  }
+
+  function pintar(){ if(!D) return; const t=D.clientes, rs=sub()?t.filter(c=>c.revendedor):[], cs=sub()?t.filter(c=>!c.revendedor):t, pend=pendentes().length, abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length],['whatsapp','WhatsApp',Z.conversas.reduce((s,c)=>s+(c.unread||0),0)||null],['trailers','Lançamentos',pend||null],['eventos','Eventos',EV.itens.length||null]]:[['clientes','Clientes',cs.length],['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
     $('tClientes').textContent=dono()?'Painel Administrativo':'Painel de Revenda';
     $('saldo').hidden=dono(); $('saldo').replaceChildren(el('b',{textContent:D.eu.creditos_por_plano?resumoSaldos(D.eu):D.eu.creditos}),D.eu.creditos_por_plano?'':(D.eu.creditos===1?' crédito':' créditos'));
-    $('abas').replaceChildren(...abas.map(([k,n,q])=>{ const b=el('button',{type:'button',role:'tab'},n,q!=null&&el('em',{textContent:q})); b.setAttribute('aria-selected',k===aba); b.addEventListener('click',()=>{ aba=k; filtro=''; aberto=''; recado(''); if(k==='whatsapp'){ iniciarTimerZap(); carregarZap(); } else { pararTimerZap(); } if(k==='trailers'){ carregarAcervoTrailers(false); } pintar(); }); return b; }));
+    $('abas').replaceChildren(...abas.map(([k,n,q])=>{ const b=el('button',{type:'button',role:'tab'},n,q!=null&&el('em',{textContent:q})); b.setAttribute('aria-selected',k===aba); b.addEventListener('click',()=>{ aba=k; filtro=''; aberto=''; recado(''); if(k==='whatsapp'){ iniciarTimerZap(); carregarZap(); } else { pararTimerZap(); } if(k==='trailers'){ carregarAcervoTrailers(false); } if(k==='eventos'){ carregarEventos(); } pintar(); }); return b; }));
     { const a=$('abas'), b=a.querySelector('[aria-selected=true]'); if(b&&(b.offsetLeft<a.scrollLeft||b.offsetLeft+b.offsetWidth>a.scrollLeft+a.clientWidth)) a.scrollLeft=b.offsetLeft-a.clientWidth/2+b.offsetWidth/2; }
-    const ul=$('listaClientes'), ext=aba==='extrato', res=aba==='resumo', zap=aba==='whatsapp', tr=aba==='trailers';
-    $('resumo').hidden=!res; $('zapPainel').hidden=!zap; if($('trailersPainel')) $('trailersPainel').hidden=!tr; $('pTools').hidden=res||ext||zap||tr; $('meuExtrato').hidden=!ext; ul.hidden=res||ext||zap||tr;
+    const ul=$('listaClientes'), ext=aba==='extrato', res=aba==='resumo', zap=aba==='whatsapp', tr=aba==='trailers', evAba=aba==='eventos';
+    $('resumo').hidden=!res; $('zapPainel').hidden=!zap; if($('trailersPainel')) $('trailersPainel').hidden=!tr; if($('eventosPainel')) $('eventosPainel').hidden=!evAba; $('pTools').hidden=res||ext||zap||tr||evAba; $('meuExtrato').hidden=!ext; ul.hidden=res||ext||zap||tr||evAba;
     pintarAlertaLancamentos();
     if(res){ $('vazioClientes').hidden=true; pintarResumo(); if(!R) buscarResumo(); if(!V) buscarVoz(); return; }
     if(zap){ $('vazioClientes').hidden=true; pintarZap(); return; }
     if(tr){ $('vazioClientes').hidden=true; pintarTrailers(); return; }
+    if(evAba){ $('vazioClientes').hidden=true; pintarEventos(); return; }
     if(ext){ extrato('',$('meuExtrato')); $('vazioClientes').hidden=true; return; }
 
     const base=aba==='revendedores'?rs:cs;
