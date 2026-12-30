@@ -67,20 +67,25 @@ const Eventos = (() => {
     },
   ];
 
+  const LOGOS_OFICIAIS = {
+    'BBB': 'secoes/logo-bbb.png',
+    'A Fazenda': 'secoes/logo-fazenda.png',
+  };
   const estado = { status: '', itens: [], noticias: [], reais: 0, atualizado_em: '', filtro: 'todos' };
   const base = () => (typeof SITES !== 'undefined' && SITES.filmes ? SITES.filmes.replace(/\/?$/, '') : '');
   const midiaUrl = k => k ? `${base()}/evento-midia?k=${encodeURIComponent(k)}` : '';
 
-  function itemDe(ev) {
+  function itemDe(ev, fotoFallback = '') {
     const V = (Banner.evento && Banner.evento.VARIACOES[ev.variacao]) || { nome: 'Estreia', chamada: 'QUEM SERÁ?', cor: '#ff2d78', cor2: '#ffbe2e' };
     const arq = ev.arquivos || {};
     const prog = ev.programa || (/bbb|big brother/i.test(ev.titulo || '') ? 'BBB' : /fazenda/i.test(ev.titulo || '') ? 'A Fazenda' : 'Outros Realities');
+    const logoAuto = LOGOS_OFICIAIS[prog] || '';
     const dadosEv = {
       ...ev,
       programa: prog,
       bombastico: ev.bombastico !== false && ['estreia', 'paredao', 'votacao', 'eliminacao', 'lider'].includes(ev.variacao || 'estreia'),
-      imagemUrl: ev.imagemUrl || midiaUrl(arq.imagem),
-      logoUrl: ev.logoUrl || midiaUrl(arq.logo),
+      imagemUrl: ev.imagemUrl || midiaUrl(arq.imagem) || fotoFallback,
+      logoUrl: ev.logoUrl || midiaUrl(arq.logo) || logoAuto,
       videoUrl: ev.videoUrl || midiaUrl(arq.video),
       musicaUrl: ev.musicaUrl || midiaUrl(arq.musica),
       locucaoUrl: ev.locucaoUrl || midiaUrl(arq.locucao),
@@ -151,10 +156,13 @@ const Eventos = (() => {
     estado.reais = reais.length;
     estado.noticias = noticias;
     estado.atualizado_em = atualizado || new Date().toISOString();
-    // Garante sempre BBB e A Fazenda presentes mesmo fora de temporada de um deles
+    // Garante sempre BBB e A Fazenda presentes e 100% dos cards com foto oficial real
     const temFazenda = reais.some(x => (x.programa || '').toLowerCase() === 'a fazenda' || /fazenda/i.test(x.titulo || ''));
     const lista = reais.length ? (temFazenda ? reais : [...reais, ...EXEMPLOS.filter(e => e.programa === 'A Fazenda')]) : EXEMPLOS;
-    estado.itens = lista.map(itemDe);
+    const fotoGeral = (lista.find(x => x.imagemUrl) || {}).imagemUrl || '';
+    const fotoPorProg = {};
+    for (const x of lista) if (x.imagemUrl && x.programa && !fotoPorProg[x.programa]) fotoPorProg[x.programa] = x.imagemUrl;
+    estado.itens = lista.map(ev => itemDe(ev, fotoPorProg[ev.programa] || fotoGeral));
     estado.status = 'pronto';
     cb && cb();
     return estado.itens;
