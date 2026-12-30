@@ -466,9 +466,27 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
   const EV_VARS=[['estreia','Estreia'],['episodio','Episódio'],['paredao','Paredão'],['votacao','Votação'],['eliminacao','Eliminação'],['lider','Prova do Líder'],['festa','Festa']];
   const EV_VOZES=[['empolgada','Empolgada (padrão)'],['cearense','Cearense'],['seria','Séria'],['engracada','Engraçada']];
   const EV_CHAMADA={estreia:'VAI COMEÇAR',episodio:'HOJE TEM EPISÓDIO',paredao:'NOITE DE PAREDÃO',votacao:'VOTAÇÃO ABERTA',eliminacao:'DIA DE ELIMINAÇÃO',lider:'PROVA DO LÍDER',festa:'NOITE DE FESTA'};
-  const EV={itens:[],carregando:false,erro:'',vozStatus:null,enviando:new Map(),gerandoVoz:new Set(),form:{titulo:'',variacao:'estreia',chamada:'VAI COMEÇAR',subtitulo:'',data:'HOJE',hora:'22:25',local:'AO VIVO',participantes:'',textoVoz:'',voz:'empolgada'}};
+  const EV_SLOTS=[
+    {tipo:'logo',tit:'Logo do programa',desc:'PNG ou WebP oficial (ex.: logo do BBB). Entra grande e proporcional no topo.',btn:'Subir logo',accept:'image/png,image/webp,image/*',destaque:true},
+    {tipo:'imagem',tit:'Imagem de fundo',desc:'Foto oficial do programa ou cenário.',btn:'Subir imagem',accept:'image/*'},
+    {tipo:'video',tit:'Vídeo oficial (MP4)',desc:'Chamada ou trecho oficial para o vídeo do banner.',btn:'Subir vídeo',accept:'video/mp4,video/quicktime,.mp4,.mov'},
+    {tipo:'musica',tit:'Música oficial (MP3)',desc:'Trilha oficial que toca por baixo do locutor.',btn:'Subir música',accept:'audio/*,.mp3,.m4a,.wav'}
+  ];
+  const EV={itens:[],carregando:false,erro:'',vozStatus:null,enviando:new Map(),gerandoVoz:new Set(),
+    form:{titulo:'',variacao:'estreia',chamada:'QUEM SERÁ?',subtitulo:'',data:'HOJE',hora:'22:25',local:'AO VIVO',participantes:'',textoVoz:'',voz:'empolgada'},
+    formArq:{logo:null,imagem:null,video:null,musica:null},formPrev:{logo:'',imagem:''}};
   const textoVozPadrao=f=>{ const p=String(f.participantes||'').split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean).slice(0,4); const nomes=p.length?` Com ${p.join(', ')}.`:''; return `${f.chamada||'Vai começar'}! ${f.titulo||'O grande reality'}! Venha conhecer tudo ao vivo ${f.data||'hoje'}${f.hora?' às '+f.hora:''}!${nomes}`; };
   const urlMidiaEv=k=>k?`${FILMES_API}/evento-midia?k=${encodeURIComponent(k)}`:'';
+  function limparFormArq(){ for(const k of ['logo','imagem']) if(EV.formPrev[k]){ try{ URL.revokeObjectURL(EV.formPrev[k]); }catch{} EV.formPrev[k]=''; } EV.formArq={logo:null,imagem:null,video:null,musica:null}; }
+  function escolherArqForm(tipo,file){
+    if(!file) return;
+    EV.formArq[tipo]=file;
+    if(tipo==='logo'||tipo==='imagem'){
+      if(EV.formPrev[tipo]) try{ URL.revokeObjectURL(EV.formPrev[tipo]); }catch{}
+      EV.formPrev[tipo]=URL.createObjectURL(file);
+    }
+    pintarEventos();
+  }
   async function carregarEventos(){
     if(!dono()||EV.carregando) return; EV.carregando=true; EV.erro=''; if(aba==='eventos') pintarEventos();
     try{
@@ -483,9 +501,18 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     await fazer(btn,async()=>{
       const body={...f,titulo:f.titulo.trim(),chamada:f.chamada.trim()||EV_CHAMADA[f.variacao]||'VAI COMEÇAR',textoVoz:f.textoVoz.trim()||textoVozPadrao(f)};
       const r=await apiFilmes('/admin/evento',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      if(r&&r.item) EV.itens=[r.item,...EV.itens.filter(x=>x.id!==r.item.id)];
-      EV.form={titulo:'',variacao:'estreia',chamada:'VAI COMEÇAR',subtitulo:'',data:'HOJE',hora:'22:25',local:'AO VIVO',participantes:'',textoVoz:'',voz:'empolgada'};
-      recado('Evento criado! Agora suba imagem, logo, vídeo, música e gere a voz ElevenLabs.',true);
+      let item=r&&r.item;
+      if(item) EV.itens=[item,...EV.itens.filter(x=>x.id!==item.id)];
+      const pend=EV_SLOTS.map(s=>[s.tipo,EV.formArq[s.tipo]]).filter(([,fl])=>!!fl);
+      limparFormArq();
+      EV.form={titulo:'',variacao:'estreia',chamada:'QUEM SERÁ?',subtitulo:'',data:'HOJE',hora:'22:25',local:'AO VIVO',participantes:'',textoVoz:'',voz:'empolgada'};
+      pintarEventos();
+      if(item&&pend.length){
+        for(const [tipo,file] of pend) await subirMidiaEvento(item,tipo,file);
+        recado(`${item.titulo}: salvo com todos os arquivos no acervo! Agora você já pode gerar a voz ElevenLabs ou marcar concluído.`,true);
+      } else {
+        recado('Evento criado! Suba logo, imagem, vídeo e música nos botões abaixo.',true);
+      }
       pintarEventos();
     });
   }
@@ -501,7 +528,8 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
         x.upload.onprogress=e=>{ if(!e.lengthComputable) return; const n=Math.min(99,Math.round(e.loaded/e.total*100)); EV.enviando.set(k,n); const b=document.querySelector(`[data-evup="${k}"]`); if(b) b.textContent=`Enviando ${n}%`; };
         x.onload=()=>{ let j={}; try{ j=JSON.parse(x.responseText); }catch{} x.status===200&&j.ok?ok(j):nao(new Error(j.erro||'envio')); }; x.onerror=()=>nao(new Error('envio')); x.send(file); });
       if(r&&r.item){ const i=EV.itens.findIndex(x=>x.id===ev.id); if(i>=0) EV.itens[i]=r.item; }
-      recado(`${ev.titulo}: ${tipo} salvo no acervo com nome automático.`,true);
+      const nomeTipo=tipo==='logo'?'Logo':tipo==='imagem'?'Imagem':tipo==='video'?'Vídeo':'Música';
+      recado(`${ev.titulo}: ${nomeTipo} salva no acervo com nome automático.`,true);
     }catch(e){ recado(e.diz?`${ev.titulo}: ${e.diz}`:`${ev.titulo}: não enviou (${tipo}). Toque de novo.`); }
     finally{ EV.enviando.delete(k); pintarEventos(); }
   }
@@ -541,6 +569,32 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
       pintarEventos();
     });
   }
+  function slotArquivoForm(s){
+    const file=EV.formArq[s.tipo], prevUrl=EV.formPrev[s.tipo];
+    const arq=el('input',{type:'file',accept:s.accept,hidden:true,'aria-label':s.tit});
+    arq.addEventListener('change',()=>{ const fl=arq.files&&arq.files[0]; arq.value=''; if(fl) escolherArqForm(s.tipo,fl); });
+    const prev=s.tipo==='logo'||s.tipo==='imagem'
+      ?el('div',{className:'ev-slot-prev'+(s.tipo==='imagem'?' foto':'')},prevUrl?el('img',{src:prevUrl,alt:s.tit}):(s.tipo==='logo'?'A logo oficial aparece aqui':'A foto de fundo aparece aqui'))
+      :el('div',{className:'ev-slot-prev'},file?`${file.name} (${fmtMB(file.size)})`:(s.tipo==='video'?'Nenhum vídeo MP4 escolhido':'Nenhuma música MP3 escolhida'));
+    const b=el('button',{type:'button',className:'p-btn '+(file?'zap':'prim'),textContent:file?`✓ Trocar ${s.tipo}`:s.btn,onclick:()=>arq.click()});
+    return el('div',{className:'ev-slot'+(s.destaque?' destaque':'')+(file?' ok':'')},
+      el('div',{className:'ev-slot-head'},el('b',{textContent:s.tit}),el('small',{textContent:file?'Pronto para enviar':'Opcional'})),
+      el('span',{className:'ev-slot-desc',textContent:s.desc}),
+      prev,arq,b);
+  }
+  function slotArquivoCard(ev,s){
+    const arqs=ev.arquivos||{}, tem=!!arqs[s.tipo], k=`${ev.id}:${s.tipo}`, env=EV.enviando.has(k);
+    const arq=el('input',{type:'file',accept:s.accept,hidden:true,'aria-label':`${s.tit} de ${ev.titulo}`});
+    arq.addEventListener('change',()=>{ const fl=arq.files&&arq.files[0]; arq.value=''; if(fl) subirMidiaEvento(ev,s.tipo,fl); });
+    const prev=s.tipo==='logo'||s.tipo==='imagem'
+      ?el('div',{className:'ev-slot-prev'+(s.tipo==='imagem'?' foto':'')},tem?el('img',{src:urlMidiaEv(arqs[s.tipo]),alt:`${s.tit} de ${ev.titulo}`}):(s.tipo==='logo'?'Sem logo ainda':'Sem imagem ainda'))
+      :el('div',{className:'ev-slot-prev'},tem?(s.tipo==='video'?'✓ Vídeo oficial salvo no acervo':'✓ Música oficial salva no acervo'):(s.tipo==='video'?'Sem vídeo ainda':'Sem música ainda'));
+    const b=el('button',{type:'button',className:'p-btn '+(tem?'zap':'prim'),textContent:env?`Enviando ${EV.enviando.get(k)}%`:(tem?`✓ Trocar ${s.tipo}`:s.btn),disabled:env,onclick:()=>arq.click()});
+    b.dataset.evup=k;
+    return el('div',{className:'ev-slot'+(s.destaque?' destaque':'')+(tem?' ok':'')},
+      el('div',{className:'ev-slot-head'},el('b',{textContent:s.tit}),el('small',{textContent:tem?'Salvo no acervo':'Pendente'})),
+      prev,arq,b);
+  }
   function pintarEventos(){
     const box=$('eventosPainel'); if(!box) return;
     const vs=EV.vozStatus;
@@ -553,13 +607,13 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     selVar.addEventListener('change',e=>{ f.variacao=e.target.value; f.chamada=EV_CHAMADA[f.variacao]||'VAI COMEÇAR'; pintarEventos(); });
     const selVoz=el('select',{},...EV_VOZES.map(([v,n])=>el('option',{value:v,textContent:n,selected:f.voz===v})));
     selVoz.addEventListener('change',e=>{ f.voz=e.target.value; });
-    const txVoz=el('textarea',{value:f.textoVoz||'',placeholder:'Deixe em branco para montar automático: "Vai começar! BBB 26! Venha conhecer..."'}); txVoz.addEventListener('input',e=>{ f.textoVoz=e.target.value; });
-    const criarBtn=el('button',{type:'button',className:'p-btn prim',textContent:'+ Criar evento / reality',onclick:e=>salvarNovoEvento(e.currentTarget)});
-    const formCard=card('Novo evento ou reality','Crie aqui e suba os arquivos oficiais uma vez só para todos os clientes','',
+    const txVoz=el('textarea',{value:f.textoVoz||'',placeholder:'Deixe em branco para montar automático: "Quem será?! BBB 26! Venha conhecer..."'}); txVoz.addEventListener('input',e=>{ f.textoVoz=e.target.value; });
+    const criarBtn=el('button',{type:'button',className:'p-btn prim',style:'height:46px;padding:0 22px;font-size:15px;font-weight:700',textContent:'+ Salvar evento no acervo',onclick:e=>salvarNovoEvento(e.currentTarget)});
+    const formCard=card('Novo evento ou reality','Preencha e suba logo, imagem, vídeo e música oficiais aqui mesmo — salvos com nome automático no acervo','',
       el('div',{className:'ev-form'},
         inp('Nome do programa','titulo','Ex.: BBB 26, A Fazenda, UFC Rio'),
         el('label',{},'Variação',selVar),
-        inp('Chamada principal','chamada','Ex.: VAI COMEÇAR'),
+        inp('Chamada principal','chamada','Ex.: QUEM SERÁ? / VAI COMEÇAR'),
         inp('Subtítulo','subtitulo','Ex.: Venha conhecer os novos participantes'),
         inp('Data','data','Ex.: HOJE · 19/01'),
         inp('Horário','hora','Ex.: 22:25'),
@@ -567,20 +621,18 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
         inp('Participantes (separados por vírgula)','participantes','Ex.: Ana, Carlos, Bia, Diego'),
         el('label',{},'Voz do locutor (ElevenLabs)',selVoz),
         el('label',{className:'inteiro'},'Texto da locução (opcional — preenchido automático)',txVoz),
-        el('div',{className:'inteiro',style:'display:flex;justify-content:flex-end'},criarBtn)));
-    const upBtn=(ev,tipo,rot,accept,tem)=>{
-      const k=`${ev.id}:${tipo}`, env=EV.enviando.has(k);
-      const arq=el('input',{type:'file',accept,hidden:true});
-      arq.addEventListener('change',()=>{ const file=arq.files&&arq.files[0]; arq.value=''; if(file) subirMidiaEvento(ev,tipo,file); });
-      const b=el('button',{type:'button',className:'p-btn'+(tem?' zap':' prim'),textContent:env?`Enviando ${EV.enviando.get(k)}%`:(tem?`✓ Trocar ${rot}`:`Subir ${rot}`),disabled:env,onclick:()=>arq.click()});
-      b.dataset.evup=k; return el('div',{},arq,b);
-    };
+        el('div',{className:'inteiro'},
+          el('p',{className:'ev-sec-tit',textContent:'Arquivos oficiais do programa (Logo, Imagem, Vídeo e Música)'}),
+          el('div',{className:'ev-arquivos'},...EV_SLOTS.map(slotArquivoForm))),
+        el('div',{className:'inteiro',style:'display:flex;justify-content:flex-end;margin-top:4px'},criarBtn)));
     const cards=EV.itens.map(ev=>{
       const arqs=ev.arquivos||{}, varNome=(EV_VARS.find(v=>v[0]===ev.variacao)||['','Estreia'])[1], gerando=EV.gerandoVoz.has(ev.id);
-      const thumb=el('div',{className:'ev-thumb'},arqs.imagem?el('img',{src:urlMidiaEv(arqs.imagem),alt:ev.titulo}):'Sem foto');
+      const thumb=el('div',{className:'ev-thumb'},arqs.logo?el('img',{src:urlMidiaEv(arqs.logo),alt:ev.titulo,style:'object-fit:contain;padding:4px'}):arqs.imagem?el('img',{src:urlMidiaEv(arqs.imagem),alt:ev.titulo}):'Sem logo');
       const badges=el('div',{className:'ev-badges'},
         el('span',{className:'c-tag plano',textContent:varNome}),
         el('span',{className:'c-tag '+(ev.concluido?'sim':'meio')},el('i'),ev.concluido?'Concluído':'Em preparo'),
+        arqs.logo&&el('span',{className:'c-tag sim',textContent:'Logo OK'}),
+        arqs.imagem&&el('span',{className:'c-tag sim',textContent:'Imagem OK'}),
         arqs.video&&el('span',{className:'c-tag sim',textContent:'Vídeo OK'}),
         arqs.musica&&el('span',{className:'c-tag sim',textContent:'Música OK'}),
         arqs.locucao&&el('span',{className:'c-tag sim',textContent:'Voz OK'}));
@@ -595,12 +647,8 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
             ev.participantes&&ev.participantes.length?el('span',{className:'c-meta mais',textContent:'Participantes: '+ev.participantes.join(', ')}):null,
             badges)),
           el('div',{className:'acoes'},bConc,bDel)),
-        el('div',{className:'ev-uploads'},
-          upBtn(ev,'imagem','imagem','image/*',!!arqs.imagem),
-          upBtn(ev,'logo','logo PNG','image/png,image/webp,image/*',!!arqs.logo),
-          upBtn(ev,'video','vídeo MP4','video/mp4,video/quicktime,.mp4,.mov',!!arqs.video),
-          upBtn(ev,'musica','música MP3','audio/*,.mp3,.m4a,.wav',!!arqs.musica),
-          bVoz),
+        el('div',{className:'ev-arquivos'},...EV_SLOTS.map(s=>slotArquivoCard(ev,s))),
+        el('div',{className:'ev-voz-row'},bVoz),
         arqs.locucao&&el('audio',{className:'ev-audio',controls:true,preload:'none',src:urlMidiaEv(arqs.locucao)}));
     });
     box.replaceChildren(statusBar,EV.erro&&el('p',{className:'tr-aviso erro',textContent:EV.erro}),formCard,

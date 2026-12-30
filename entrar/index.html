@@ -331,12 +331,25 @@ button.kpi:hover{border-color:rgba(255,255,255,.22);transform:translateY(-1px);b
 .ev-thumb{width:64px;height:80px;border-radius:9px;object-fit:cover;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);flex:none;display:grid;place-items:center;color:#93a4b8;font-size:11px;overflow:hidden}
 .ev-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .ev-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.ev-uploads{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
-.ev-uploads .p-btn{height:40px;font-size:13px;width:100%}
-.ev-audio{width:100%;height:34px;border-radius:8px;margin-top:4px}
+.ev-sec-tit{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#cfe4ff;margin:4px 0 8px}
+.ev-arquivos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ev-slot{background:rgba(5,10,19,.72);border:1px solid rgba(255,255,255,.11);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.ev-slot.destaque{border-color:rgba(79,155,255,.45);background:linear-gradient(180deg,rgba(18,104,240,.13),rgba(5,10,19,.8))}
+.ev-slot.ok{border-color:rgba(52,211,153,.38)}
+.ev-slot-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ev-slot-head b{font-size:14px;color:#fff}
+.ev-slot-head small{font-size:12px;color:#9eb0c4}
+.ev-slot-desc{font-size:12.5px;color:#9eb0c4;line-height:1.35}
+.ev-slot-prev{height:68px;border-radius:9px;background:rgba(0,0,0,.42);border:1px dashed rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:6px;color:#8fa3b8;font-size:12.5px;text-align:center}
+.ev-slot-prev img{max-width:100%;max-height:100%;object-fit:contain;display:block}
+.ev-slot-prev.foto{padding:0}.ev-slot-prev.foto img{width:100%;height:100%;object-fit:cover}
+.ev-slot .p-btn{height:44px;font-size:14px;font-weight:700;width:100%;border-radius:9px}
+.ev-voz-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ev-voz-row .p-btn{height:44px;font-size:14px;font-weight:700;flex:1 1 220px}
+.ev-audio{width:100%;height:36px;border-radius:8px;margin-top:2px}
 /* responsivo mobile e telas médias */
 @media (max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.p-grid{grid-template-columns:1fr}#cadastrar,.ev-form{grid-template-columns:repeat(2,minmax(0,1fr))}#zapPainel{grid-template-columns:1fr}}
-@media (max-width:600px){#cadastrar,.ev-form{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr;gap:10px}.kpi{padding:13px 14px}.kpi strong{font-size:23px}.p-marca img{height:20px}.p-marca i,.p-marca h2{display:none}.p-topo-in{padding:10px 14px}.p-topo-dir{width:100%;gap:6px;flex-wrap:wrap;justify-content:flex-end}.p-topo-dir .p-btn{padding:0 9px;font-size:13px}#saldo{margin-right:auto;padding:6px 10px;gap:4px;font-size:12px}.p-corpo{padding:16px 14px 44px}.p-busca{max-width:none;width:100%}.c-row{align-items:stretch}.acoes{width:100%}.acoes .p-btn{flex:1 1 auto;height:36px;padding:0 10px;font-size:13px}#clientes .extrato li{grid-template-columns:46px minmax(0,1fr) auto;gap:8px}.extrato small{grid-column:2/4;text-align:left}}
+@media (max-width:600px){#cadastrar,.ev-form,.ev-arquivos{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr;gap:10px}.kpi{padding:13px 14px}.kpi strong{font-size:23px}.p-marca img{height:20px}.p-marca i,.p-marca h2{display:none}.p-topo-in{padding:10px 14px}.p-topo-dir{width:100%;gap:6px;flex-wrap:wrap;justify-content:flex-end}.p-topo-dir .p-btn{padding:0 9px;font-size:13px}#saldo{margin-right:auto;padding:6px 10px;gap:4px;font-size:12px}.p-corpo{padding:16px 14px 44px}.p-busca{max-width:none;width:100%}.c-row{align-items:stretch}.acoes{width:100%}.acoes .p-btn{flex:1 1 auto;height:36px;padding:0 10px;font-size:13px}#clientes .extrato li{grid-template-columns:46px minmax(0,1fr) auto;gap:8px}.extrato small{grid-column:2/4;text-align:left}}
 button:disabled{opacity:.5;cursor:default}
 #nota{position:relative;margin-top:.8em;color:#c3ced9;font-size:.92em;text-wrap:balance;text-shadow:0 1px 6px #000}.pe #nota{text-align:center}.digitando.pe #nota{display:none}
 #tituloDia{outline:0}[data-tela=voo]:not(.pe) .miolo .logo{visibility:hidden}

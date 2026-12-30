@@ -144,10 +144,10 @@
     c.fillText(seloTxt, W / 2, seloY + seloH * 0.53);
     c.restore();
 
-    // 2. Logo do programa GRANDE e proporcional (ou título gigante de impacto)
-    const topoLogo = seloY + seloH + H * (ehStory ? 0.036 : 0.028);
-    const maxLogoH = H * (opts.compacto ? 0.14 : ehStory ? 0.24 : ehQuad ? 0.23 : 0.24);
-    const maxLogoW = W * 0.78;
+    // 2. Logo do programa GRANDE e proporcional (literal, sem deformar nem reinterpretar)
+    const topoLogo = seloY + seloH + H * (ehStory ? 0.032 : 0.024);
+    const maxLogoH = H * (opts.compacto ? 0.16 : ehStory ? 0.27 : ehQuad ? 0.25 : 0.26);
+    const maxLogoW = W * 0.84;
     let yDepoisLogo = topoLogo;
 
     if (d.logoImg && (d.logoImg.naturalWidth || d.logoImg.width)) {
@@ -157,11 +157,11 @@
       const dw = lw * k, dh = lh * k;
       const lx = (W - dw) / 2, ly = topoLogo + (maxLogoH - dh) / 2;
       c.save();
-      c.shadowColor = hexRgba(cor, 0.55);
-      c.shadowBlur = 34;
+      c.shadowColor = hexRgba(cor, 0.45);
+      c.shadowBlur = 28;
       c.drawImage(d.logoImg, lx, ly, dw, dh);
       c.restore();
-      yDepoisLogo = ly + dh + H * 0.024;
+      yDepoisLogo = ly + dh + H * 0.022;
     } else {
       const titulo = (d.titulo || 'EVENTO ESPECIAL').toUpperCase();
       const fTit = X.TEMA[d.nomes ?? 0].t;
