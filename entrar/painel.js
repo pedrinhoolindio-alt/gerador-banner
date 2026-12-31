@@ -515,7 +515,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     recado(''); DL.enviandoLote=true; pintarTrailers();
     try{
       const ok=await checarDownloader(true);
-      if(!ok) throw new Error(DL.modo==='local'?'Downloader do Windows offline. Abra o iniciar-downloader-windows.bat no computador e clique em Verificar.':'Downloader Online indisponível ou acordando. Aguarde alguns segundos e clique em Verificar.');
+      if(!ok) throw new Error(DL.modo==='local'?'Serviço local do PC offline. Abra o iniciar-downloader-windows.bat no computador e clique em Verificar.':'Serviço de trailers acordando. Aguarde alguns segundos e clique em Verificar.');
       const itens=[], fila=[...escolhidos];
       const worker=async()=>{ while(fila.length){ const it=fila.shift(); itens.push(await montarItemDownloader(it)); } };
       await Promise.all([worker(),worker(),worker(),worker()]);
@@ -525,15 +525,14 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
         body:JSON.stringify({items:itens,uploadBaseUrl:FILMES_API,height:720})
       });
       const j=await r.json().catch(()=>({}));
-      if(!r.ok||!j.ok) throw new Error(j.error||'Não foi possível enviar a fila para o Downloader.');
+      if(!r.ok||!j.ok) throw new Error(j.error||'Não foi possível iniciar o download dos trailers.');
       for(const a of j.added||[]) DL.sel.delete(a.chave);
       aplicarFilaDownloader(j);
       iniciarTimerDownloader();
       const nAdd=(j.added||[]).length, nSkip=(j.skipped||[]).length;
-      const onde=DL.modo==='local'?'Downloader Windows':'Downloader Online';
-      recado(nAdd?`${plural(nAdd,'trailer enviado','trailers enviados')} para a fila do ${onde}.`+(nSkip?` (${nSkip} ignorado${nSkip>1?'s':''})`:''):'Os filmes selecionados já estavam na fila ou concluídos.',true);
+      recado(nAdd?`${plural(nAdd,'trailer adicionado','trailers adicionados')} à fila automática.`+(nSkip?` (${nSkip} ignorado${nSkip>1?'s':''})`:''):'Os filmes selecionados já estão na fila ou concluídos.',true);
     }catch(e){
-      DL.ultimoErro=e.message||'Não foi possível enviar para o Downloader.';
+      DL.ultimoErro=e.message||'Não foi possível iniciar o download agora.';
       recado(DL.ultimoErro);
     }finally{
       DL.enviandoLote=false; if(aba==='trailers') pintarTrailers();
@@ -548,7 +547,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
       const j=await r.json().catch(()=>({}));
       if(!r.ok||!j.ok) throw new Error(j.error||'Não foi possível repetir o download.');
       aplicarFilaDownloader(j); iniciarTimerDownloader();
-      recado('Trailer recolocado na fila do Downloader.',true);
+      recado('Trailer recolocado na fila automática.',true);
     }catch(e){ recado(e.message||'Não foi possível repetir agora.'); if(btn) btn.disabled=false; }
     finally{ if(aba==='trailers') pintarTrailers(); }
   }
@@ -596,21 +595,20 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     const certo=T.modo==='busca'?null:new Set(de(T.modo).map(chaveTr)), itens=T.modo==='busca'?T.resultados:todos.filter(x=>certo.has(chaveTr(x))||T.mexidos.has(chaveTr(x))), mostra=itens.slice(0,T.ate), falta=itens.length-mostra.length;
     const selecionaveis=mostra.filter(x=>{ const j=DL.jobs.get(chaveTr(x)); return !(j&&['aguardando','baixando','enviando'].includes(j.status))&&!T.enviando.has(chaveTr(x)); });
     const nSel=DL.sel.size;
-    const badgeTxt=DL.checando?(DL.modo==='online'?'Conectando ao servidor online...':'Verificando Downloader...'):DL.online?(DL.modo==='local'?(DL.edgeAuth?'Windows Local · Edge':'Windows Local conectado'):'Downloader Online conectado'):(DL.modo==='local'?'Windows Local offline':'Downloader Online offline');
+    const badgeTxt=DL.checando?(DL.modo==='online'?'Acordando serviço de trailers...':'Verificando PC local...'):DL.online?(DL.modo==='local'?(DL.edgeAuth?'PC Windows conectado · Edge':'PC Windows conectado'):'Serviço de trailers ativo'):(DL.modo==='local'?'PC Windows offline':'Serviço de trailers offline');
     const dlBar=el('div',{className:'tr-dl-bar'},
       el('div',{className:'tr-dl-acoes'},
-        el('button',{type:'button',className:'f-chip','aria-pressed':String(DL.modo==='online'),textContent:'Online',onclick:()=>trocarModoDownloader('online')}),
-        el('button',{type:'button',className:'f-chip','aria-pressed':String(DL.modo==='local'),textContent:'Windows Local',onclick:()=>trocarModoDownloader('local')}),
         el('span',{className:'c-tag '+(DL.online?'sim':'meio'),id:'dlStatusBadge'},el('i'),badgeTxt),
-        el('button',{type:'button',className:'p-btn',textContent:'Verificar',disabled:DL.checando,onclick:()=>checarDownloader(false)}),
         el('button',{type:'button',className:'p-btn',textContent:'Selecionar visíveis',disabled:!selecionaveis.length,onclick:()=>{ for(const x of selecionaveis) DL.sel.add(chaveTr(x)); pintarTrailers(); }}),
-        nSel>0&&el('button',{type:'button',className:'p-btn',textContent:`Limpar (${nSel})`,onclick:()=>{ DL.sel.clear(); pintarTrailers(); }})),
-      el('button',{type:'button',className:'p-btn prim tr-dl-btn',id:'btnBaixarTrailers',disabled:DL.enviandoLote||!nSel,textContent:DL.enviandoLote?'ENVIANDO FILA...':nSel?`BAIXAR TRAILERS (${nSel})`:'BAIXAR TRAILERS',onclick:()=>baixarTrailersLote(todos)}));
+        nSel>0&&el('button',{type:'button',className:'p-btn',textContent:`Limpar (${nSel})`,onclick:()=>{ DL.sel.clear(); pintarTrailers(); }}),
+        !DL.online&&el('button',{type:'button',className:'p-btn tr-leve',textContent:'Verificar',disabled:DL.checando,onclick:()=>checarDownloader(false)}),
+        el('button',{type:'button',className:'p-btn tr-leve',title:'Alternar entre servidor online do Quasar Studio e modo Windows Local (Edge)',textContent:DL.modo==='online'?'Usar PC Windows':'Voltar ao Online',onclick:()=>trocarModoDownloader(DL.modo==='online'?'local':'online')})),
+      el('button',{type:'button',className:'p-btn prim tr-dl-btn',id:'btnBaixarTrailers',disabled:DL.enviandoLote||!nSel,textContent:DL.enviandoLote?'INICIANDO...':nSel?`BAIXAR TRAILERS (${nSel})`:'BAIXAR TRAILERS',onclick:()=>baixarTrailersLote(todos)}));
     const dlFila=DL.fila.total>0?el('div',{className:'tr-dl-fila',id:'dlFilaResumo'},
-      el('span',{textContent:`Fila (${DL.modo==='local'?'Windows Local':'Online'}): ${DL.fila.aguardando} aguardando · ${DL.fila.baixando} baixando · ${DL.fila.enviando} enviando · ${DL.fila.concluido} concluído${DL.fila.concluido===1?'':'s'}`+(DL.fila.erro?` · ${DL.fila.erro} erro${DL.fila.erro===1?'':'s'}`:'')}),
+      el('span',{textContent:`Fila automática: ${DL.fila.aguardando} aguardando · ${DL.fila.baixando} baixando · ${DL.fila.enviando} enviando · ${DL.fila.concluido} concluído${DL.fila.concluido===1?'':'s'}`+(DL.fila.erro?` · ${DL.fila.erro} erro${DL.fila.erro===1?'':'s'}`:'')}),
       (DL.fila.concluido>0||DL.fila.erro>0)&&el('button',{type:'button',className:'p-btn tr-leve',textContent:'Limpar finalizados',onclick:limparFilaDownloader})):null;
     const topo=el('section',{className:'p-card'},el('div',{className:'tr-bar'},
-      el('div',{},el('h3',{textContent:'Últimos lançamentos'}),el('small',{textContent:'Selecione um ou vários filmes e clique em BAIXAR TRAILERS para baixar, converter e vincular automaticamente ao acervo.'})),
+      el('div',{},el('h3',{textContent:'Últimos lançamentos'}),el('small',{textContent:'Selecione um ou vários filmes e clique em BAIXAR TRAILERS. O Quasar Studio baixa, converte e vincula automaticamente.'})),
       el('button',{type:'button',className:'p-btn',textContent:T.carregando?'Atualizando...':'Atualizar',disabled:T.carregando,onclick:()=>{ carregarAcervoTrailers(); checarDownloader(true); }})),
       el('div',{className:'tr-chips',style:'margin-top:12px'},chip('pend',`Pendentes (${de('pend').length})`),chip('feito',`Concluídos (${de('feito').length})`),chip('todos',`Todos (${de('todos').length})`),(nCine>0||T.modo==='cine')&&chip('cine',`Cinema (${nCine})`),nFora>0&&chip('fora',`Fora da fila (${nFora})`),T.resultados.length>0&&chip('busca',`Busca (${T.resultados.length})`)),
       dlBar,dlFila,
