@@ -21,3 +21,5 @@ Gerador de banners de jogos. Abre com os jogos do dia e o banner de cada um já 
 | `secoes/`, `fundos/` e `efeitos/` | Imagens |
 
 A pasta `worker` é da versão antiga, que gerava o banner por IA. A página nova não usa.
+
+| `lyric-studio.js` e `lyric-studio.css` | Lyric Studio: importação de áudio, transcrição local com Whisper, sincronização por frase/palavra, preview e exportação de projeto/legenda. |
