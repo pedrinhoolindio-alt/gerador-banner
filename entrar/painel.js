@@ -304,7 +304,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     box.hidden=false;
     box.replaceChildren(el('div',{className:'tr-alerta'},
       el('div',{},el('b',{textContent:plural(pend.length,'lançamento sem trailer','lançamentos sem trailer')+(nPed?`, ${plural(nPed,'pedido por cliente','pedidos por clientes')}`:'')}),el('small',{textContent:pend.slice(0,3).map(x=>x.titulo).join(', ')+(pend.length>3?'…':'')})),
-      el('button',{type:'button',className:'p-btn prim',textContent:'Ver lançamentos',onclick:()=>{ aba='trailers'; T.modo='pend'; T.ate=30; recado(''); pintar(); carregarAcervoTrailers(); }})));
+      el('button',{type:'button',className:'p-btn prim',textContent:'Ver lançamentos',onclick:()=>{ aba='trailers'; T.modo='pend'; T.ate=30; recado(''); pintar(); carregarAcervoTrailers(); checarDownloader(true); }})));
   }
   const ehCine=t=>/[\[(]\s*(?:cinema|cam|ts)\b/i.test(t), itemTr=(x,c)=>({tipo:c.tipo,id:String(x[0]),titulo:String(x[1]||'').trim(),entrou:Number(x[3]||0),linha:x,cine:/cinema/i.test(c.nome||'')||ehCine(String(x[1]||''))});
   async function carregarAcervoTrailers(silencioso=false){
@@ -427,16 +427,149 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     try{ await apiFilmes('/admin/trailer?chave='+encodeURIComponent(k),{method:'DELETE'}); T.acervo.delete(k); recado(`${it.titulo}: arquivo apagado. O filme voltou a ficar sem trailer.`,true); pintarAlertaLancamentos(); pintar(); }
     catch(e){ recado('Não deu certo agora. Toque de novo.'); btn.disabled=false; }
   }
+  // ---------- Integração com Downloader Windows (API local 127.0.0.1:3000) ----------
+  const DOWNLOADER_API=(window.QUASAR_DOWNLOADER_API||'http://127.0.0.1:3000').replace(/\/+$/,'');
+  const DL={online:false,edgeAuth:false,checando:false,enviandoLote:false,sel:new Set(),jobs:new Map(),fila:{total:0,aguardando:0,baixando:0,enviando:0,concluido:0,erro:0},timer:null,ultimoErro:''};
+  const DL_LABEL={aguardando:'Aguardando',baixando:'Baixando',enviando:'Enviando',concluido:'Concluído',erro:'Erro'};
+  const dlAtivos=()=>Number(DL.fila.aguardando||0)+Number(DL.fila.baixando||0)+Number(DL.fila.enviando||0);
+  function pararTimerDownloader(){ if(DL.timer){ clearInterval(DL.timer); DL.timer=null; } }
+  function iniciarTimerDownloader(){ if(DL.timer||aba!=='trailers') return; DL.timer=setInterval(()=>{ if(aba!=='trailers') return pararTimerDownloader(); sincronizarFilaDownloader(true); },2000); }
+  function aplicarFilaDownloader(data){
+    if(data&&data.queue) DL.fila=data.queue;
+    if(Array.isArray(data&&data.jobs)){
+      let mudouAcervo=false;
+      const mapa=new Map();
+      for(const j of data.jobs){
+        if(j&&j.chave) mapa.set(j.chave,j);
+        if(j&&j.status==='concluido'&&j.chave&&!T.acervo.has(j.chave)){
+          T.acervo.set(j.chave,{chave:j.chave,tamanho:j.uploadedSize||0,titulo:j.titulo||j.chave,enviado_em:new Date().toISOString()});
+          T.mexidos.add(j.chave); T.marcas.delete(j.chave); DL.sel.delete(j.chave);
+          mudouAcervo=true;
+        }
+      }
+      DL.jobs=mapa;
+      if(mudouAcervo) pintarAlertaLancamentos();
+    }
+    if(dlAtivos()>0&&aba==='trailers') iniciarTimerDownloader();
+    else if(dlAtivos()===0) pararTimerDownloader();
+  }
+  async function checarDownloader(silencioso=false){
+    if(DL.checando) return DL.online;
+    DL.checando=true; if(!silencioso&&aba==='trailers') pintarTrailers();
+    try{
+      const ctrl=new AbortController(), tm=setTimeout(()=>ctrl.abort(),2500);
+      const r=await fetch(`${DOWNLOADER_API}/api/quasar/status`,{signal:ctrl.signal}).finally(()=>clearTimeout(tm));
+      const j=await r.json().catch(()=>({}));
+      DL.online=!!(r.ok&&j.ok); DL.edgeAuth=!!j.edgeAuth; DL.ultimoErro='';
+      if(j.queue) DL.fila=j.queue;
+      if(DL.online&&DL.fila.total>0) await sincronizarFilaDownloader(true);
+    }catch{
+      DL.online=false; DL.edgeAuth=false; pararTimerDownloader();
+    }finally{
+      DL.checando=false; if(aba==='trailers') pintarTrailers();
+    }
+    return DL.online;
+  }
+  async function sincronizarFilaDownloader(silencioso=false){
+    try{
+      const ctrl=new AbortController(), tm=setTimeout(()=>ctrl.abort(),4000);
+      const r=await fetch(`${DOWNLOADER_API}/api/quasar/jobs`,{signal:ctrl.signal}).finally(()=>clearTimeout(tm));
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok||!j.ok) throw new Error(j.error||'erro');
+      DL.online=true; DL.ultimoErro='';
+      aplicarFilaDownloader(j);
+      if(aba==='trailers') pintarTrailers();
+    }catch{
+      DL.online=false; pararTimerDownloader();
+      if(!silencioso&&aba==='trailers') pintarTrailers();
+    }
+  }
+  async function montarItemDownloader(it){
+    const t=await Promise.race([fichaTr(it),new Promise(ok=>setTimeout(ok,5000))])||{};
+    const {nomeLimpo}=await limpador(), n=nomeLimpo(it.titulo);
+    const yt=/^[\w-]{11}$/.test(t.youtube||'')?t.youtube:'';
+    const url=yt?`https://www.youtube.com/watch?v=${yt}`:'';
+    const searchQuery=!url?[n.titulo||it.titulo,n.ano||t.ano,'trailer oficial'].filter(Boolean).join(' '):'';
+    return {tipo:it.tipo==='serie'?'serie':'filme',id:String(it.id),chave:chaveTr(it),titulo:it.titulo,yt,url,searchQuery};
+  }
+  async function baixarTrailersLote(todosItens){
+    if(DL.enviandoLote) return;
+    const escolhidos=todosItens.filter(it=>DL.sel.has(chaveTr(it)));
+    if(!escolhidos.length) return recado('Selecione pelo menos um filme para baixar os trailers.');
+    recado(''); DL.enviandoLote=true; pintarTrailers();
+    try{
+      const ok=await checarDownloader(true);
+      if(!ok) throw new Error('Downloader do Windows offline. Abra o iniciar-downloader-windows.bat no computador e clique em Verificar.');
+      // Resolve os links do catálogo em lotes controlados de 4 por vez
+      const itens=[], fila=[...escolhidos];
+      const worker=async()=>{ while(fila.length){ const it=fila.shift(); itens.push(await montarItemDownloader(it)); } };
+      await Promise.all([worker(),worker(),worker(),worker()]);
+      const passe=await A.passe();
+      const r=await fetch(`${DOWNLOADER_API}/api/quasar/jobs`,{
+        method:'POST',
+        headers:{Authorization:'Bearer '+passe,'Content-Type':'application/json'},
+        body:JSON.stringify({items:itens,uploadBaseUrl:FILMES_API,height:720})
+      });
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok||!j.ok) throw new Error(j.error||'Não foi possível enviar a fila para o Downloader.');
+      for(const a of j.added||[]) DL.sel.delete(a.chave);
+      aplicarFilaDownloader(j);
+      iniciarTimerDownloader();
+      const nAdd=(j.added||[]).length, nSkip=(j.skipped||[]).length;
+      recado(nAdd?`${plural(nAdd,'trailer enviado','trailers enviados')} para a fila do Downloader Windows.`+(nSkip?` (${nSkip} ignorado${nSkip>1?'s':''})`:''):'Os filmes selecionados já estavam na fila ou concluídos.',true);
+    }catch(e){
+      DL.ultimoErro=e.message||'Não foi possível enviar para o Downloader Windows.';
+      recado(DL.ultimoErro);
+    }finally{
+      DL.enviandoLote=false; if(aba==='trailers') pintarTrailers();
+    }
+  }
+  async function repetirTrailerDownloader(jobId,btn){
+    if(btn) btn.disabled=true; recado('');
+    try{
+      const passe=await A.passe();
+      const r=await fetch(`${DOWNLOADER_API}/api/quasar/jobs/${encodeURIComponent(jobId)}/retry`,{
+        method:'POST',headers:{Authorization:'Bearer '+passe}
+      });
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok||!j.ok) throw new Error(j.error||'Não foi possível repetir o download.');
+      aplicarFilaDownloader(j); iniciarTimerDownloader();
+      recado('Trailer recolocado na fila do Downloader.',true);
+    }catch(e){ recado(e.message||'Não foi possível repetir agora.'); if(btn) btn.disabled=false; }
+    finally{ if(aba==='trailers') pintarTrailers(); }
+  }
+  async function limparFilaDownloader(){
+    try{
+      const r=await fetch(`${DOWNLOADER_API}/api/quasar/jobs/completed`,{method:'DELETE'});
+      const j=await r.json().catch(()=>({}));
+      if(r.ok&&j.ok) aplicarFilaDownloader(j);
+    }catch{}
+    if(aba==='trailers') pintarTrailers();
+  }
+
   function linhaTrailer(it){
-    const k=chaveTr(it), s=situTr(it), tem=T.acervo.get(k), feito=s==='feito', fora=s==='fora', envio=T.enviando.has(k), b=(t,c,f,o={})=>el('button',{type:'button',className:'p-btn '+c,textContent:t,onclick:f,...o}), marca=(t,c,e)=>b(t,c,ev=>marcarTr(it,e,ev.currentTarget),{disabled:envio});
+    const k=chaveTr(it), s=situTr(it), tem=T.acervo.get(k), feito=s==='feito', fora=s==='fora', envio=T.enviando.has(k), dlJob=DL.jobs.get(k), dlAtivo=dlJob&&['aguardando','baixando','enviando'].includes(dlJob.status), marcado=DL.sel.has(k);
+    const b=(t,c,f,o={})=>el('button',{type:'button',className:'p-btn '+c,textContent:t,onclick:f,...o}), marca=(t,c,e)=>b(t,c,ev=>marcarTr(it,e,ev.currentTarget),{disabled:envio||dlAtivo});
+    const chk=el('input',{type:'checkbox',className:'tr-check',checked:marcado,disabled:dlAtivo||envio,'aria-label':`Selecionar ${it.titulo} para baixar trailer`});
+    chk.addEventListener('change',()=>{ chk.checked?DL.sel.add(k):DL.sel.delete(k); pintarTrailers(); });
     const arq=el('input',{type:'file',accept:'video/mp4,video/quicktime,.mp4,.mov',hidden:true,'aria-label':`Vídeo de ${it.titulo}`}); arq.addEventListener('change',()=>{ const f=arq.files&&arq.files[0]; arq.value=''; if(f) enviarTrailerR2(it,f); });
-    const subir=b(envio?(T.enviando.get(k)?`Enviando ${T.enviando.get(k)}%`:'Enviando...'):tem?'Trocar vídeo':'Subir vídeo',tem?'':'prim',()=>arq.click(),{disabled:envio}); subir.dataset.envia=k;
+    const subir=b(envio?(T.enviando.get(k)?`Enviando ${T.enviando.get(k)}%`:'Enviando...'):tem?'Trocar vídeo':'Subir vídeo',tem?'':'prim',()=>arq.click(),{disabled:envio||dlAtivo}); subir.dataset.envia=k;
     const mini=el('button',{type:'button',className:'tr-mini','aria-label':`Ver o banner de ${it.titulo}`,onclick:()=>verBanner(it)}); if(MINIS.get(k)) porMini(mini,MINIS.get(k)); else if(olho&&!MINIS.has(k)){ mini._it=it; mini._k=k; olho.observe(mini); }
-    const conta=[it.entrou&&`Entrou em ${dia(it.entrou*1000)}`,it.tipo==='serie'&&'Série',it.pedidos&&plural(it.pedidos,'cliente pediu','clientes pediram'),tem?`vídeo de ${fmtMB(tem.tamanho)}`:feito&&'sem vídeo'].filter(Boolean).join(' · ');
+    const conta=[`ID ${it.id}`,it.entrou&&`Entrou em ${dia(it.entrou*1000)}`,it.tipo==='serie'&&'Série',it.pedidos&&plural(it.pedidos,'cliente pediu','clientes pediram'),tem?`vídeo de ${fmtMB(tem.tamanho)}`:feito&&'sem vídeo'].filter(Boolean).join(' · ');
     const canto=fora?null:feito?tem&&b('Apagar vídeo','tr-leve',e=>removerTrailerR2(it,e.currentTarget)):marca('Tirar da fila','tr-leve','fora');
-    return el('li',{className:'tr-item'+(feito?' ok':fora?' fora':''),'data-chave':k},mini,
+    let dlTag=null, dlRetry=null, dlErr=null;
+    if(dlJob){
+      const st=dlJob.status, cls=st==='concluido'?'sim':st==='erro'?'nao':'meio';
+      const txt=st==='baixando'&&dlJob.progress?`Baixando ${dlJob.progress}%`:(DL_LABEL[st]||st);
+      if(!(feito&&st==='concluido')) dlTag=el('span',{className:'c-tag '+cls,'data-dl-status':st},el('i'),txt);
+      if(st==='erro'){
+        dlRetry=b('Tentar novamente','tr-leve',e=>repetirTrailerDownloader(dlJob.id,e.currentTarget));
+        if(dlJob.error) dlErr=el('div',{className:'tr-dl-err',textContent:dlJob.error});
+      }
+    }
+    return el('li',{className:'tr-item'+(feito?' ok':fora?' fora':'')+(marcado?' sel':''),'data-chave':k},chk,mini,
       el('div',{className:'tr-info'},el('button',{type:'button',className:'tr-nome',title:'Ver o trailer no YouTube',textContent:it.titulo,onclick:()=>verTrailer(it)}),el('small',{textContent:conta||'Filme'}),
-        el('div',{className:'tr-sit'},el('span',{className:'c-tag '+(feito?'sim':fora?'nao':'meio')},el('i'),feito?'Concluído':fora?'Fora da fila':'Pendente'),canto)),
+        el('div',{className:'tr-sit'},el('span',{className:'c-tag '+(feito?'sim':fora?'nao':'meio')},el('i'),feito?'Concluído':fora?'Fora da fila':'Pendente'),dlTag,dlRetry,canto),dlErr),
       el('div',{className:'tr-acoes'},arq,b('Ver trailer','',()=>verTrailer(it)),...(fora?[marca('Desfazer','','')]:[subir,feito?marca('Desmarcar','',tem?'aberto':''):marca('Concluir','feitoB',tem?'':'feito')])));
   }
   function pintarTrailers(){
@@ -446,10 +579,24 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     for(const x of [...T.acervo.values(),...T.marcas.values()]) if(!tem.has(x.chave)){ tem.add(x.chave); todos.push(avulso(x)); }
     const de=m=>m==='todos'?todos.filter(x=>situTr(x)!=='fora'):m==='cine'?todos.filter(x=>x.cine&&situTr(x)!=='fora'):todos.filter(x=>({pend:['pend','aberto'],feito:['feito'],fora:['fora']})[m].includes(situTr(x))), nFora=de('fora').length, nCine=de('cine').length;
     const chip=(m,t)=>el('button',{type:'button',className:'f-chip','aria-pressed':String(T.modo===m),textContent:t,onclick:()=>{ T.modo=m; T.ate=30; T.mexidos.clear(); pintarTrailers(); }});
+    const certo=T.modo==='busca'?null:new Set(de(T.modo).map(chaveTr)), itens=T.modo==='busca'?T.resultados:todos.filter(x=>certo.has(chaveTr(x))||T.mexidos.has(chaveTr(x))), mostra=itens.slice(0,T.ate), falta=itens.length-mostra.length;
+    const selecionaveis=mostra.filter(x=>{ const j=DL.jobs.get(chaveTr(x)); return !(j&&['aguardando','baixando','enviando'].includes(j.status))&&!T.enviando.has(chaveTr(x)); });
+    const nSel=DL.sel.size;
+    const dlBar=el('div',{className:'tr-dl-bar'},
+      el('div',{className:'tr-dl-acoes'},
+        el('span',{className:'c-tag '+(DL.online?'sim':'meio'),id:'dlStatusBadge'},el('i'),DL.checando?'Verificando Downloader...':DL.online?(DL.edgeAuth?'Downloader Windows conectado · Edge':'Downloader Windows conectado'):'Downloader Windows offline'),
+        el('button',{type:'button',className:'p-btn',textContent:'Verificar',disabled:DL.checando,onclick:()=>checarDownloader(false)}),
+        el('button',{type:'button',className:'p-btn',textContent:'Selecionar visíveis',disabled:!selecionaveis.length,onclick:()=>{ for(const x of selecionaveis) DL.sel.add(chaveTr(x)); pintarTrailers(); }}),
+        nSel>0&&el('button',{type:'button',className:'p-btn',textContent:`Limpar (${nSel})`,onclick:()=>{ DL.sel.clear(); pintarTrailers(); }})),
+      el('button',{type:'button',className:'p-btn prim tr-dl-btn',id:'btnBaixarTrailers',disabled:DL.enviandoLote||!nSel,textContent:DL.enviandoLote?'ENVIANDO FILA...':nSel?`BAIXAR TRAILERS (${nSel})`:'BAIXAR TRAILERS',onclick:()=>baixarTrailersLote(todos)}));
+    const dlFila=DL.fila.total>0?el('div',{className:'tr-dl-fila',id:'dlFilaResumo'},
+      el('span',{textContent:`Fila do Downloader: ${DL.fila.aguardando} aguardando · ${DL.fila.baixando} baixando · ${DL.fila.enviando} enviando · ${DL.fila.concluido} concluído${DL.fila.concluido===1?'':'s'}`+(DL.fila.erro?` · ${DL.fila.erro} erro${DL.fila.erro===1?'':'s'}`:'')}),
+      (DL.fila.concluido>0||DL.fila.erro>0)&&el('button',{type:'button',className:'p-btn tr-leve',textContent:'Limpar finalizados',onclick:limparFilaDownloader})):null;
     const topo=el('section',{className:'p-card'},el('div',{className:'tr-bar'},
-      el('div',{},el('h3',{textContent:'Últimos lançamentos'}),el('small',{textContent:'Os filmes da sua lista, do mais novo para o mais antigo. Subiu o vídeo, ele fica concluído sozinho.'})),
-      el('button',{type:'button',className:'p-btn',textContent:T.carregando?'Atualizando...':'Atualizar',disabled:T.carregando,onclick:()=>carregarAcervoTrailers()})),
+      el('div',{},el('h3',{textContent:'Últimos lançamentos'}),el('small',{textContent:'Selecione um ou vários filmes e clique em BAIXAR TRAILERS para o Downloader Windows baixar e vincular automaticamente.'})),
+      el('button',{type:'button',className:'p-btn',textContent:T.carregando?'Atualizando...':'Atualizar',disabled:T.carregando,onclick:()=>{ carregarAcervoTrailers(); checarDownloader(true); }})),
       el('div',{className:'tr-chips',style:'margin-top:12px'},chip('pend',`Pendentes (${de('pend').length})`),chip('feito',`Concluídos (${de('feito').length})`),chip('todos',`Todos (${de('todos').length})`),(nCine>0||T.modo==='cine')&&chip('cine',`Cinema (${nCine})`),nFora>0&&chip('fora',`Fora da fila (${nFora})`),T.resultados.length>0&&chip('busca',`Busca (${T.resultados.length})`)),
+      dlBar,dlFila,
       T.erro&&el('p',{className:'tr-aviso erro',textContent:T.erro}));
     const inBusca=el('input',{type:'search',value:T.busca,placeholder:'Procurar outro filme ou série','aria-label':'Procurar outro filme ou série'});
     inBusca.addEventListener('input',e=>{ T.busca=e.target.value; });
@@ -457,7 +604,6 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
     const selCat=el('select',{'aria-label':'Categoria do catálogo'},el('option',{value:'',textContent:'Escolher categoria'}),...T.cats.map(c=>el('option',{value:`${c.tipo}/${c.id}`,textContent:`${c.tipo==='serie'?'Série':'Filme'}: ${c.nome}`,selected:T.catSel===`${c.tipo}/${c.id}`})));
     selCat.addEventListener('change',e=>{ T.catSel=e.target.value; T.busca=''; carregarCategoriaTrailers(T.catSel); });
     const procura=el('section',{className:'p-card'},el('div',{className:'tr-busca'},inBusca,el('button',{type:'button',className:'p-btn',textContent:T.buscando?'Procurando...':'Procurar',disabled:T.buscando,onclick:()=>buscarCatalogoTrailers(T.busca)}),selCat),T.progresso&&el('p',{className:'tr-aviso',textContent:T.progresso}));
-    const certo=T.modo==='busca'?null:new Set(de(T.modo).map(chaveTr)), itens=T.modo==='busca'?T.resultados:todos.filter(x=>certo.has(chaveTr(x))||T.mexidos.has(chaveTr(x))), mostra=itens.slice(0,T.ate), falta=itens.length-mostra.length;
     box.replaceChildren(topo,el('ul',{className:'tr-lista'},...(mostra.length?mostra.map(linhaTrailer):[el('li',{className:'tr-item'},el('span',{className:'tr-aviso',textContent:T.carregando||T.buscando||T.vindo?'Carregando...':T.modo==='feito'?'Nenhum concluído ainda.':'Nada para fazer aqui.'}))])),
       ...(falta>0?[el('button',{type:'button',className:'p-btn tr-mais',textContent:`Mostrar mais (${falta})`,onclick:()=>{ T.ate+=30; pintarTrailers(); }})]:[]),...(T.vindo?[el('p',{className:'tr-aviso',textContent:'Procurando mais filmes novos nas outras categorias...'})]:[]),procura);
   }
@@ -465,7 +611,7 @@ window.QuasarPainel=({A,dizer,eu,abriu})=>{ const $=i=>document.getElementById(i
   function pintar(){ if(!D) return; const t=D.clientes, rs=sub()?t.filter(c=>c.revendedor):[], cs=sub()?t.filter(c=>!c.revendedor):t, pend=pendentes().length, abas=dono()?[['resumo','Resumo',null],['clientes','Clientes',cs.length],['revendedores','Revendedores',rs.length],['whatsapp','WhatsApp',Z.conversas.reduce((s,c)=>s+(c.unread||0),0)||null],['trailers','Lançamentos',pend||null]]:[['clientes','Clientes',cs.length],['extrato','Extrato',null]]; if(!abas.some(a=>a[0]===aba)) aba='clientes';
     $('tClientes').textContent=dono()?'Painel Administrativo':'Painel de Revenda';
     $('saldo').hidden=dono(); $('saldo').replaceChildren(el('b',{textContent:D.eu.creditos_por_plano?resumoSaldos(D.eu):D.eu.creditos}),D.eu.creditos_por_plano?'':(D.eu.creditos===1?' crédito':' créditos'));
-    $('abas').replaceChildren(...abas.map(([k,n,q])=>{ const b=el('button',{type:'button',role:'tab'},n,q!=null&&el('em',{textContent:q})); b.setAttribute('aria-selected',k===aba); b.addEventListener('click',()=>{ aba=k; filtro=''; aberto=''; recado(''); if(k==='whatsapp'){ iniciarTimerZap(); carregarZap(); } else { pararTimerZap(); } if(k==='trailers'){ carregarAcervoTrailers(false); } pintar(); }); return b; }));
+    $('abas').replaceChildren(...abas.map(([k,n,q])=>{ const b=el('button',{type:'button',role:'tab'},n,q!=null&&el('em',{textContent:q})); b.setAttribute('aria-selected',k===aba); b.addEventListener('click',()=>{ aba=k; filtro=''; aberto=''; recado(''); if(k==='whatsapp'){ iniciarTimerZap(); carregarZap(); } else { pararTimerZap(); } if(k==='trailers'){ carregarAcervoTrailers(false); checarDownloader(true); } else { pararTimerDownloader(); } pintar(); }); return b; }));
     { const a=$('abas'), b=a.querySelector('[aria-selected=true]'); if(b&&(b.offsetLeft<a.scrollLeft||b.offsetLeft+b.offsetWidth>a.scrollLeft+a.clientWidth)) a.scrollLeft=b.offsetLeft-a.clientWidth/2+b.offsetWidth/2; }
     const ul=$('listaClientes'), ext=aba==='extrato', res=aba==='resumo', zap=aba==='whatsapp', tr=aba==='trailers';
     $('resumo').hidden=!res; $('zapPainel').hidden=!zap; if($('trailersPainel')) $('trailersPainel').hidden=!tr; $('pTools').hidden=res||ext||zap||tr; $('meuExtrato').hidden=!ext; ul.hidden=res||ext||zap||tr;
