@@ -22,4 +22,5 @@ Gerador de banners de jogos. Abre com os jogos do dia e o banner de cada um já 
 
 A pasta `worker` é da versão antiga, que gerava o banner por IA. A página nova não usa.
 
-| `lyric-studio.js` e `lyric-studio.css` | Lyric Studio: importação de áudio, transcrição local com Whisper, sincronização por frase/palavra, preview e exportação de projeto/legenda. |
+| `lyric-studio.js` e `lyric-studio.css` | Lyric Studio: importação de áudio, transcrição local com Whisper, sincronização por frase/palavra, preview e exportação de projeto/legenda/MP4. |
+| `lyric-renderer.js` | Renderizador cinematográfico H.264 + AAC com WebCodecs e montagem MP4 pelo `Mp4.montar`, usando fundos de imagem/vídeo e formatos 16:9, 9:16 e 1:1. |
