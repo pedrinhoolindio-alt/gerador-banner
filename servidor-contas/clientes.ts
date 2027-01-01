@@ -47,6 +47,14 @@ const DO_BANCO: Record<string, [number, string]> = {
   limite_mensal: [429, "Limite mensal de créditos atingido."],
   um_nivel: [409, "Somente a Quasar IA pode cadastrar revendedores."],
   tem_credito: [409, "Recolha os créditos dele antes de tirar a revenda."],
+  // compra pelo robô do WhatsApp
+  bloqueado: [409, "Este acesso está pausado."],
+  cliente_revendedor: [403, "Este cadastro é cuidado por um parceiro."],
+  sem_preco: [409, "Esta opção ainda não está à venda."],
+  sem_vencimento: [409, "Este cadastro já tem acesso sem prazo."],
+  minimo_creditos: [400, "A compra fica abaixo do mínimo de créditos."],
+  ja_cadastrado: [409, "Este telefone já tem cadastro."],
+  email_em_uso: [409, "Este e-mail já está em uso."],
   tem_clientes: [409, "Ele ainda tem clientes. Bloqueie o cadastro em vez de tirar a revenda."],
 };
 // deno-lint-ignore no-explicit-any
@@ -54,10 +62,10 @@ const vale = (r: { data: any; error: any }) => { if (r.error) { const m = DO_BAN
 // deno-lint-ignore no-explicit-any
 type Eu = { id: string; papel: string; revendedor: boolean; de?: string | null; creditos?: number; [k: string]: any };
 
-async function novoLink(cliente: string) {
+async function novoLink(cliente: string, minutos?: number) {
   vale(await adm.from("convites").delete().eq("cliente", cliente).is("usado_em", null)); // o link anterior deixa de valer
   const codigo = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
-  vale(await adm.from("convites").insert({ resumo: await resumo(codigo), cliente }));
+  vale(await adm.from("convites").insert({ resumo: await resumo(codigo), cliente, ...(minutos ? { vence_em: new Date(Date.now() + minutos * 60_000).toISOString() } : {}) }));
   return codigo;
 }
 
@@ -249,6 +257,36 @@ async function entregaDoTeste(id: string, vence_em: string) {
   const narrados = vale(await adm.from("regras").select("valor").eq("chave", "teste_narrados").maybeSingle())?.valor ?? 1;
   return { id, codigo_convite, link_acesso: `${SITE_CONVITE}#convite=${codigo_convite}`, vence_em, teste_dias: Number(dias), teste_narrados: Number(narrados) };
 }
+// ---------- compra pelo robô do WhatsApp (Pedro, 01/01) ----------
+// Quem fala com o Mercado Pago é o CRM, que já tem a chave e confere cada pagamento lá. Aqui ficam o preço, a cobrança e a liberação, uma vez só.
+const ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const foneDe = (v: unknown) => { const f = normFone(v); if (!/^[1-9]\d{9,10}$/.test(f)) throw new Recusa(400, "Telefone inválido.", "telefone"); return f; };
+const emailDe = (v: unknown) => { const e = String(v ?? "").trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) || e.length > 254) throw new Recusa(400, "E-mail inválido.", "email"); return e; };
+const cobranca = (v: unknown) => { if (!ID.test(String(v ?? ""))) throw new Recusa(400, "Pedido inválido.", "pedido"); return String(v); };
+const pagamentoId = (v: unknown) => { if (!/^\d{1,30}$/.test(String(v ?? ""))) throw new Recusa(400, "Pedido inválido.", "pedido"); return String(v); };
+const inteiro = (v: unknown) => Number.isInteger(v) ? v as number : -1;
+// o telefone pode ser velho e estar com outra pessoa: o e-mail volta só com o começo
+const esconder = (e: string) => e.replace(/^(.{1,2})[^@]*/, "$1***");
+// deno-lint-ignore no-explicit-any
+const doFone = async (f: string): Promise<any> => vale(await adm.rpc("buscar_cliente_crm", { e: null, f })).cliente ?? null;
+const emUso = async (e: string) => vale(await adm.rpc("buscar_cliente_crm", { e, f: null })).encontrado || !!vale(await adm.from("clientes").select("id").eq("email", e).maybeSingle());
+
+// Pagou sem ter conta: a conta nasce agora, vencida, e o pagamento logo abaixo abre o plano. Pode ser chamada de novo se cair no meio
+async function contaDaCompra(cob: string) {
+  const d = vale(await adm.rpc("reservar_conta_nova", { cob }));
+  if (!d) { if (vale(await adm.from("cobrancas").select("cliente").eq("id", cob).maybeSingle())?.cliente) return; throw new Recusa(409, "A conta já está sendo aberta.", "em_andamento"); }
+  const c = await doFone(d.fone); // abriu um teste, ou foi cadastrado, depois de gerar o Pix
+  if (c) { if (c.eh_direto) vale(await adm.rpc("ligar_conta_nova", { cob, conta: c.id })); return; }
+  if (await emUso(d.email)) return; // o e-mail virou de outro cadastro: fica para Pedro conferir, sem mexer na conta de ninguém
+  vale(await adm.rpc("liberar_email", { e: d.email }));
+  const novo = await adm.auth.admin.createUser({ email: d.email, email_confirm: true });
+  let id = novo.data?.user?.id;
+  if (!id && novo.error?.code === "email_exists") id = vale(await adm.auth.admin.generateLink({ type: "recovery", email: d.email })).user?.id; // caiu no meio da outra vez
+  if (!id) { console.error(novo.error); throw new Recusa(500, RUIM); }
+  vale(await adm.from("clientes").insert({ id, nome: d.nome, email: d.email, fone: d.fone, revendedor: false, de: null, plano: "imagem", vence_em: new Date().toISOString() }));
+  vale(await adm.rpc("ligar_conta_nova", { cob, conta: id }));
+}
+const LINK_SENHA_MINUTOS = 30; // link de trocar senha pedido pelo WhatsApp: vale pouco e um de cada vez
 const TESTES_POR_DIA = 50; // testes abertos pelo WhatsApp em 24 horas; passou disso, uma pessoa libera
 
 const acoes: Record<string, (p: Record<string, unknown>, req: Request, bruto: string) => Promise<unknown>> = {
@@ -527,6 +565,107 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request, bruto: st
       const { id, vence_em } = await abrirTeste(n, e, f);
       return { situacao: "liberado", nome: n, email: e, ...await entregaDoTeste(id, vence_em) };
     } catch (x) { throw x instanceof Recusa && x.motivo === "ja_cadastrado" ? emUso : x; }
+  },
+
+  // Tudo que o robô precisa saber deste telefone, e os preços de hoje
+  async crm_conta(p, req, bruto) {
+    await conferirAssinatura(req, bruto);
+    const f = foneDe(p.fone), c = await doFone(f), linhas = vale(await adm.from("regras").select("chave,valor"));
+    const regras = Object.fromEntries(linhas.map((x: { chave: string; valor: unknown }) => [x.chave, x.valor]));
+    return {
+      precos: regras.precos ?? {}, videos_mes: regras.videos_mes ?? {}, narrados_mes: regras.narrados_mes ?? 30,
+      credito: { precos: regras.precos_creditos_centavos ?? {}, minimo: Number(regras.creditos_minimo_compra ?? 10), maximo: 100, validade_dias: Number(regras.creditos_validade_dias ?? 90) },
+      politica_versao: String(regras.politica_revenda_versao ?? "1.0"),
+      conta: !c ? null : {
+        tipo: !c.eh_direto ? "de_parceiro" : c.revendedor ? "parceiro" : "cliente", nome: c.nome, email: esconder(c.email), parceiro: c.eh_direto ? null : c.revendedor_pai,
+        plano: c.plano, vence_em: c.vence_em, situacao: c.situacao, senha_criada: c.senha_criada,
+        ...(c.revendedor ? { planos_revenda: c.planos_revenda, mensalidade_em_dia: c.mensalidade_em_dia, politica_aceita: c.politica_aceita, creditos: c.creditos, creditos_por_plano: c.creditos_por_plano, creditos_valem_ate: c.creditos_valem_ate } : {}),
+      },
+    };
+  },
+  // Plano para o dono do telefone, com ou sem conta, ou créditos para o parceiro. so_ver: mostra valor e vencimento e não cria nada
+  async crm_comprar(p, req, bruto) {
+    await conferirAssinatura(req, bruto);
+    const f = foneDe(p.fone), c = await doFone(f), plano = String(p.plano ?? ""), m = inteiro(p.meses), creditos = p.tipo === "creditos";
+    if (!PLANOS.includes(plano)) throw new Recusa(400, "Escolha o plano.", "pedido");
+    if (!creditos && ![1, 3, 6, 12].includes(m)) throw new Recusa(400, "Escolha o período.", "pedido");
+    if (c && !c.eh_direto) throw new Recusa(403, DO_BANCO.cliente_revendedor[1], "cliente_revendedor");
+    if (!c && creditos) throw new Recusa(403, DO_BANCO.nao_revendedor[1], "nao_revendedor");
+    const nome = String(p.nome ?? "").trim().slice(0, 80), e = c ? null : emailDe(p.email);
+    if (!c && !nome) throw new Recusa(400, "Digite o nome.", "nome");
+    if (e && await emUso(e)) throw new Recusa(409, DO_BANCO.email_em_uso[1], "email_em_uso");
+    const vence_previsto = creditos ? null : vale(await adm.rpc("previsao_plano", { alvo: c?.id ?? null, p: plano, m }));
+    const resta = !creditos && c && c.situacao === "ativo" && c.vence_em, volta = { vence_previsto, renova: !!resta && c.plano === plano, muda: !!resta && c.plano !== plano };
+    if (p.so_ver === true) {
+      if (c?.situacao === "bloqueado") throw new Recusa(409, DO_BANCO.bloqueado[1], "bloqueado");
+      if (c && !creditos && !c.vence_em) throw new Recusa(409, DO_BANCO.sem_vencimento[1], "sem_vencimento");
+      const precos = vale(await adm.from("regras").select("valor").eq("chave", "precos").maybeSingle())?.valor;
+      return { ...volta, valor_centavos: creditos ? null : Math.round(Number(precos?.[plano]?.[m]) * 100) || null };
+    }
+    const b = vale(c ? await adm.rpc("abrir_cobranca", { alvo: c.id, t: creditos ? "creditos" : "plano", p: plano, m: creditos ? null : m, q: creditos ? inteiro(p.creditos) : null }) : await adm.rpc("abrir_cobranca_nova", { n: nome, e, f, p: plano, m }));
+    return { ...volta, cobranca: b.id, valor_centavos: b.centavos, plano: b.plano, meses: b.meses, creditos: b.creditos, expira_em: b.expira_em, pix: b.pix, pagador: { nome: b.nome, email: b.email } };
+  },
+  async crm_guardar_pix(p, req, bruto) {
+    await conferirAssinatura(req, bruto);
+    const cob = cobranca(p.cobranca), mp = pagamentoId(p.pagamento_id), codigo = String(p.pix_copia_cola ?? "");
+    if (codigo.length < 20 || codigo.length > 2000) throw new Recusa(400, "Pedido inválido.", "pedido");
+    if (!vale(await adm.rpc("guardar_pix", { cob, mp, dados: { pix_copia_cola: codigo, pagamento_id: mp } }))) throw new Recusa(409, "Esta cobrança já tem outro Pix.", "pedido");
+    vale(await adm.from("cobrancas").update({ conversa: String(p.conversa ?? "").slice(0, 200) || null }).eq("id", cob));
+    return { ok: true };
+  },
+  // O que o Mercado Pago respondeu ao CRM sobre um pagamento. Valor e cobrança são conferidos no banco, e o mesmo pagamento não libera duas vezes
+  async crm_pagamento(p, req, bruto) {
+    await conferirAssinatura(req, bruto);
+    const cob = cobranca(p.cobranca), mp = pagamentoId(p.pagamento_id), valor = inteiro(p.valor_centavos), como = String(p.situacao ?? "");
+    if (["refunded", "charged_back", "in_mediation"].includes(como)) { vale(await adm.rpc("devolver_pagamento", { cob, mp, como: como === "refunded" ? "devolucao" : "contestacao", valor })); return { situacao: como }; }
+    if (["cancelled", "rejected", "expired"].includes(como)) { vale(await adm.rpc("encerrar_cobranca", { cob, como: como === "expired" ? "vencida" : "cancelada" })); return { situacao: como }; }
+    if (como !== "approved") return { situacao: como };
+    const b = vale(await adm.from("cobrancas").select("cliente,novo,centavos,mp_id,estado").eq("id", cob).maybeSingle());
+    if (b && !b.cliente && b.novo && b.centavos === valor && p.moeda === "BRL" && (!b.mp_id || b.mp_id === mp) && b.estado !== "paga") await contaDaCompra(cob);
+    const r = vale(await adm.rpc("receber_pagamento", { cob, mp, valor, moeda: p.moeda ?? null, em: p.aprovado_em ?? new Date().toISOString() }));
+    if (inteiro(p.devolvido_centavos) > 0) vale(await adm.rpc("devolver_pagamento", { cob, mp, como: "devolucao_parcial", valor: p.devolvido_centavos }));
+    return r;
+  },
+  // cobranças abertas para o CRM perguntar ao Mercado Pago. Com fone: a pessoa disse que já pagou
+  async crm_a_conferir(p, req, bruto) {
+    await conferirAssinatura(req, bruto);
+    return { cobrancas: vale(await adm.rpc("cobrancas_do_robo", { f: p.fone ? foneDe(p.fone) : null })) };
+  },
+  // o que falta contar ao cliente e a Pedro. Cada aviso só sai da fila quando o CRM diz que entregou
+  async crm_fila(_p, req, bruto) {
+    await conferirAssinatura(req, bruto);
+    const avisos = [];
+    for (const a of vale(await adm.rpc("pegar_avisos", { n: 10 }))) {
+      const ev = a.evento, b = ev.pagamento_id ? vale(await adm.from("cobrancas").select("conversa,novo").eq("mp_id", String(ev.pagamento_id)).maybeSingle()) : null;
+      const c = ev.evento === "pagamento_aprovado" && ev.tipo === "plano" && ev.cliente_id ? vale(await adm.rpc("buscar_cliente_crm", { e: ev.email, f: null })).cliente : null;
+      const link = c?.id === ev.cliente_id && c.ativo && !c.senha_criada ? `${SITE_CONVITE}#convite=${await novoLink(c.id)}` : null; // quem ainda não criou a senha já recebe por onde entrar
+      avisos.push({ id: a.id, ...ev, nome: ev.nome ?? b?.novo?.nome ?? null, fone: ev.fone ?? b?.novo?.fone ?? null, conversa: b?.conversa ?? null, ...(link ? { link_acesso: link } : {}) });
+    }
+    return { avisos };
+  },
+  async crm_fila_ok(p, req, bruto) {
+    await conferirAssinatura(req, bruto);
+    if (!Number.isInteger(p.id)) throw new Recusa(400, "Pedido inválido.", "pedido");
+    vale(await adm.rpc("aviso_entregue", { aviso: p.id })); return { ok: true };
+  },
+  async crm_politica(p, req, bruto) {
+    await conferirAssinatura(req, bruto);
+    const f = foneDe(p.fone), c = await doFone(f);
+    if (!c?.revendedor) throw new Recusa(403, DO_BANCO.nao_revendedor[1], "nao_revendedor");
+    const atual = String(vale(await adm.from("regras").select("valor").eq("chave", "politica_revenda_versao").maybeSingle())?.valor ?? "1.0");
+    if (p.versao !== atual) throw new Recusa(409, "A política mudou. Leia a versão nova.", "politica_mudou"); // só vale o aceite do texto que a pessoa leu
+    return vale(await adm.rpc("registrar_aceite_politica", { alvo: c.id, versao: atual, fone: f }));
+  },
+  // Perdeu o acesso: link novo, só para a conversa do telefone do cadastro. Parceiro com senha criada mexe em créditos: esse fica com uma pessoa
+  async crm_recuperar(p, req, bruto) {
+    await conferirAssinatura(req, bruto);
+    const c = await doFone(foneDe(p.fone));
+    if (!c) throw new Recusa(404, DO_BANCO.nao_achei[1], "nao_achei");
+    if (!c.eh_direto) throw new Recusa(403, DO_BANCO.cliente_revendedor[1], "cliente_revendedor");
+    if (!c.ativo) throw new Recusa(409, DO_BANCO.bloqueado[1], "bloqueado");
+    if (c.revendedor && c.senha_criada) throw new Recusa(403, "Conta de parceiro: uma pessoa confere antes.", "parceiro");
+    if (vale(await adm.from("convites").select("resumo").eq("cliente", c.id).gt("criado_em", new Date(Date.now() - 10 * 60_000).toISOString()).limit(1).maybeSingle())) throw new Recusa(429, "Acabei de mandar um link.", "aguarde");
+    return { link_acesso: `${SITE_CONVITE}#convite=${await novoLink(c.id, c.senha_criada ? LINK_SENHA_MINUTOS : undefined)}`, trocar: c.senha_criada, minutos: c.senha_criada ? LINK_SENHA_MINUTOS : null, email: esconder(c.email) };
   },
 
   async crm_link(p, req) {
