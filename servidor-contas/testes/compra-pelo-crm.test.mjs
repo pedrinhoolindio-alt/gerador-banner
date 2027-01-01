@@ -180,3 +180,9 @@ test('devolução avisa o dono e não tira o plano sozinha; sem assinatura nada 
   await chamar({ acao: 'crm_pagamento', cobranca: b.cobranca, pagamento_id: id, situacao: 'refunded', valor_centavos: 4990 }); const a = await fila(); assert.equal(a[0].motivo, 'devolucao'); assert.equal((await conta()).situacao, 'ativo');
   for (const acao of ['crm_conta', 'crm_comprar', 'crm_guardar_pix', 'crm_pagamento', 'crm_a_conferir', 'crm_fila', 'crm_fila_ok', 'crm_politica', 'crm_recuperar']) assert.equal((await chamar({ acao, fone: FONE }, { com: null, cab: { 'x-quasar-crm-key': 'chave-antiga-do-crm' } })).http, 401, acao);
 });
+test('ordem de abrir a venda: vai junto na conferência geral, nunca na do cliente, e só com pedido assinado', async () => {
+  assert.equal((await chamar({ acao: 'crm_a_conferir' })).ordem, null);
+  sql(`insert into public.regras(chave, valor) values ('venda_whatsapp', '{"versao":1,"aberto":true}')`);
+  assert.deepEqual((await chamar({ acao: 'crm_a_conferir' })).ordem, { versao: 1, aberto: true }); assert.equal('ordem' in await chamar({ acao: 'crm_a_conferir', fone: FONE }), false);
+  const sem = await chamar({ acao: 'crm_a_conferir' }, { com: null }); assert.notEqual(sem.http, 200); assert.equal(sem.ordem, undefined); sql(`delete from public.regras where chave = 'venda_whatsapp'`);
+});

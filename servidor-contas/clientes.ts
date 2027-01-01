@@ -632,7 +632,9 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request, bruto: st
   // cobranças abertas para o CRM perguntar ao Mercado Pago. Com fone: a pessoa disse que já pagou
   async crm_a_conferir(p, req, bruto) {
     await conferirAssinatura(req, bruto);
-    return { cobrancas: vale(await adm.rpc("cobrancas_do_robo", { f: p.fone ? foneDe(p.fone) : null })) };
+    const cobrancas = vale(await adm.rpc("cobrancas_do_robo", { f: p.fone ? foneDe(p.fone) : null }));
+    // ligar ou abrir a venda no CRM sem publicar de novo: {versao, assinar, parceiro, suporte, aberto}. O CRM aplica cada versão uma vez
+    return p.fone ? { cobrancas } : { cobrancas, ordem: vale(await adm.from("regras").select("valor").eq("chave", "venda_whatsapp").maybeSingle())?.valor ?? null };
   },
   // o que falta contar ao cliente e a Pedro. Cada aviso só sai da fila quando o CRM diz que entregou
   async crm_fila(_p, req, bruto) {
