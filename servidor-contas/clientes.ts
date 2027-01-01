@@ -612,22 +612,25 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request, bruto: st
     await conferirAssinatura(req, bruto);
     const cob = cobranca(p.cobranca), mp = pagamentoId(p.pagamento_id), codigo = String(p.pix_copia_cola ?? "");
     if (codigo.length < 20 || codigo.length > 2000) throw new Recusa(400, "Pedido inválido.", "pedido");
-    if (!vale(await adm.rpc("guardar_pix", { cob, mp, dados: { pix_copia_cola: codigo, pagamento_id: mp } }))) throw new Recusa(409, "Esta cobrança já tem outro Pix.", "pedido");
+    // o link do cartão é da mesma cobrança. Só vale endereço do próprio Mercado Pago
+    const link = String(p.link_cartao ?? ""), preferencia = String(p.preferencia ?? ""), cartao = /^https:\/\/(www|sandbox)\.mercadopago\.com(\.br)?\/\S{1,400}$/.test(link) && /^[\w-]{5,100}$/.test(preferencia);
+    if (!vale(await adm.rpc("guardar_pix", { cob, mp, dados: { pix_copia_cola: codigo, pagamento_id: mp, ...(cartao ? { link_cartao: link, preferencia, parcelas: Math.min(12, Math.max(1, inteiro(p.parcelas) || 1)) } : {}) } }))) throw new Recusa(409, "Esta cobrança já tem outro Pix.", "pedido");
     vale(await adm.from("cobrancas").update({ conversa: String(p.conversa ?? "").slice(0, 200) || null }).eq("id", cob));
-    return { ok: true };
+    return { ok: true, cartao };
   },
   // O que o Mercado Pago respondeu ao CRM sobre um pagamento. Valor e cobrança são conferidos no banco, e o mesmo pagamento não libera duas vezes
   async crm_pagamento(p, req, bruto) {
     await conferirAssinatura(req, bruto);
     const cob = cobranca(p.cobranca), mp = pagamentoId(p.pagamento_id), valor = inteiro(p.valor_centavos), como = String(p.situacao ?? "");
     if (["refunded", "charged_back", "in_mediation"].includes(como)) { vale(await adm.rpc("devolver_pagamento", { cob, mp, como: como === "refunded" ? "devolucao" : "contestacao", valor })); return { situacao: como }; }
-    if (["cancelled", "rejected", "expired"].includes(como)) { vale(await adm.rpc("encerrar_cobranca", { cob, como: como === "expired" ? "vencida" : "cancelada" })); return { situacao: como }; }
+    if (["cancelled", "rejected", "expired"].includes(como)) { vale(await adm.rpc("encerrar_cobranca", { cob, como: como === "expired" ? "vencida" : "cancelada", mp })); return { situacao: como }; }
     if (como !== "approved") return { situacao: como };
-    const b = vale(await adm.from("cobrancas").select("cliente,novo,centavos,mp_id,estado").eq("id", cob).maybeSingle());
-    if (b && !b.cliente && b.novo && b.centavos === valor && p.moeda === "BRL" && (!b.mp_id || b.mp_id === mp) && b.estado !== "paga") await contaDaCompra(cob);
+    const b = vale(await adm.from("cobrancas").select("cliente,novo,centavos,mp_id,estado,pix").eq("id", cob).maybeSingle());
+    if (b && !b.cliente && b.novo && b.centavos === valor && p.moeda === "BRL" && (!b.mp_id || b.mp_id === mp || b.pix?.link_cartao) && b.estado !== "paga") await contaDaCompra(cob);
     const r = vale(await adm.rpc("receber_pagamento", { cob, mp, valor, moeda: p.moeda ?? null, em: p.aprovado_em ?? new Date().toISOString() }));
     if (inteiro(p.devolvido_centavos) > 0) vale(await adm.rpc("devolver_pagamento", { cob, mp, como: "devolucao_parcial", valor: p.devolvido_centavos }));
-    return r;
+    // pagou por um lado: o CRM fecha o outro no Mercado Pago, para ninguém pagar duas vezes
+    return ["liberado", "repetido"].includes(r.situacao) && b?.pix ? { ...r, fechar: { pagamento_id: b.pix.pagamento_id !== mp ? b.pix.pagamento_id ?? null : null, preferencia: b.pix.preferencia ?? null } } : r;
   },
   // cobranças abertas para o CRM perguntar ao Mercado Pago. Com fone: a pessoa disse que já pagou
   async crm_a_conferir(p, req, bruto) {

@@ -71,7 +71,7 @@ const cadastro = (d = {}) => { const c = { nome: 'Ana', email: 'ana@exemplo.test
 const contas = () => Number(sql('select count(*) from public.clientes'));
 
 before(async () => {
-  sql(['base.sql', '../planos.sql', '../painel.sql', '../limites.sql', '../crm-integracao.sql', '../sub-revenda.sql', '../pagamentos.sql', '../revenda-segura.sql', '../venda-whatsapp.sql', '../venda-whatsapp.sql'].map((f) => `\\i '${new URL(f, AQUI).pathname}'`).join('\n'));
+  sql(['base.sql', '../planos.sql', '../painel.sql', '../limites.sql', '../crm-integracao.sql', '../sub-revenda.sql', '../pagamentos.sql', '../revenda-segura.sql', '../venda-whatsapp.sql', '../venda-whatsapp.sql', '../link-cartao.sql', '../link-cartao.sql'].map((f) => `\\i '${new URL(f, AQUI).pathname}'`).join('\n'));
   sql(`create unique index on auth.users(email); create table private.liberados(email text primary key); grant usage on schema private to service_role;
     create function public.liberar_email(e text) returns void language sql security definer set search_path to '' as $$ insert into private.liberados(email) values (lower(trim(e))) on conflict do nothing $$;
     alter table public.convites add column if not exists criado_em timestamptz default now(); grant select, insert, update, delete on public.clientes, public.convites, public.extrato, public.regras, public.cobrancas to service_role;`);
@@ -179,6 +179,26 @@ test('devolução avisa o dono e não tira o plano sozinha; sem assinatura nada 
   const b = await comprar(), id = await pix(b); await pagou(b, id); await fila();
   await chamar({ acao: 'crm_pagamento', cobranca: b.cobranca, pagamento_id: id, situacao: 'refunded', valor_centavos: 4990 }); const a = await fila(); assert.equal(a[0].motivo, 'devolucao'); assert.equal((await conta()).situacao, 'ativo');
   for (const acao of ['crm_conta', 'crm_comprar', 'crm_guardar_pix', 'crm_pagamento', 'crm_a_conferir', 'crm_fila', 'crm_fila_ok', 'crm_politica', 'crm_recuperar']) assert.equal((await chamar({ acao, fone: FONE }, { com: null, cab: { 'x-quasar-crm-key': 'chave-antiga-do-crm' } })).http, 401, acao);
+});
+const LINK_CARTAO = 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=111-aaaa-bbbb';
+const pixECartao = async (b, d = {}) => { const id = String(++mp), r = await chamar({ acao: 'crm_guardar_pix', cobranca: b.cobranca, pagamento_id: id, pix_copia_cola: '00020126PIX-DE-MENTIRA-' + id, conversa: 'conversa-1', link_cartao: LINK_CARTAO, preferencia: '111-aaaa-bbbb', ...d }); return { id, cartao: r.cartao }; };
+test('cartão: outra ordem de pagamento da mesma cobrança libera uma vez, e manda fechar o Pix', async () => {
+  const b = await comprar(), { id, cartao } = await pixECartao(b); assert.equal(cartao, true); assert.equal((await comprar()).pix.link_cartao, LINK_CARTAO, 'pedir de novo devolve o mesmo link');
+  assert.deepEqual((await chamar({ acao: 'crm_a_conferir' })).cobrancas, [{ id: b.cobranca, mp_id: id, cartao: true }]); assert.equal((await chamar({ acao: 'crm_a_conferir', fone: FONE })).cobrancas[0].cartao, true);
+  for (const situacao of ['rejected', 'cancelled']) await chamar({ acao: 'crm_pagamento', cobranca: b.cobranca, pagamento_id: '500', situacao }); assert.equal(sql('select estado from public.cobrancas'), 'aberta', 'cartão recusado não fecha nada');
+  assert.equal((await pagou(b, '501', { situacao: 'in_process' })).situacao, 'in_process'); assert.equal(contas(), 0, 'em análise não libera');
+  const r = await pagou(b, '502'); assert.equal(r.situacao, 'liberado'); assert.deepEqual(r.fechar, { pagamento_id: id, preferencia: '111-aaaa-bbbb' }); assert.equal(contas(), 1);
+  assert.equal((await pagou(b, '502')).situacao, 'repetido'); await chamar({ acao: 'crm_pagamento', cobranca: b.cobranca, pagamento_id: id, situacao: 'cancelled' }); assert.equal(sql('select estado from public.cobrancas'), 'paga');
+  const vence = (await conta()).vence_em; assert.equal((await pagou(b, id)).motivo, 'pagamento_em_dobro'); assert.equal((await conta()).vence_em, vence, 'pagou os dois: libera uma vez');
+  const a = await fila(); assert.deepEqual(a.map((x) => x.motivo ?? x.evento), ['pagamento_aprovado', 'pagamento_em_dobro']); assert.equal(a[0].conversa, 'conversa-1');
+  await chamar({ acao: 'crm_pagamento', cobranca: b.cobranca, pagamento_id: '502', situacao: 'charged_back', valor_centavos: 4990 }); assert.equal((await fila()).at(-1).motivo, 'contestacao');
+});
+test('cartão: valor errado não libera; endereço de fora não é guardado; pago pelo Pix fecha o link; análise que passa do prazo ainda é conferida', async () => {
+  const b = await comprar(), { id } = await pixECartao(b); assert.equal((await pagou(b, '601', { valor_centavos: 100 })).motivo, 'valor_diferente'); assert.equal(contas(), 0); sql("update public.cobrancas set estado = 'aberta'");
+  const r = await pagou(b, id); assert.equal(r.situacao, 'liberado'); assert.deepEqual(r.fechar, { pagamento_id: null, preferencia: '111-aaaa-bbbb' });
+  for (const link_cartao of ['https://exemplo.test/pagar', 'http://www.mercadopago.com.br/x', 'https://www.mercadopago.com.br.exemplo.test/x']) { const c = await comprar({ plano: 'imagem' }); const g = await pixECartao(c, { link_cartao }); assert.equal(g.cartao, false); assert.equal((await pagou(c, '999')).situacao, 'conferir'); sql('delete from public.cobrancas where estado = \'conferir\''); }
+  const d = await comprar({ plano: 'narracao' }), g = await pixECartao(d); await chamar({ acao: 'crm_pagamento', cobranca: d.cobranca, pagamento_id: g.id, situacao: 'expired' });
+  assert.equal((await chamar({ acao: 'crm_a_conferir' })).cobrancas.some((x) => x.id === d.cobranca), true); assert.equal((await pagou(d, '700')).situacao, 'liberado');
 });
 test('ordem de abrir a venda: vai junto na conferência geral, nunca na do cliente, e só com pedido assinado', async () => {
   assert.equal((await chamar({ acao: 'crm_a_conferir' })).ordem, null);
