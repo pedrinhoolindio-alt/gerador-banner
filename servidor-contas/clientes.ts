@@ -279,9 +279,12 @@ async function contaDaCompra(cob: string) {
   if (c) { if (c.eh_direto) vale(await adm.rpc("ligar_conta_nova", { cob, conta: c.id })); return; }
   if (await emUso(d.email)) return; // o e-mail virou de outro cadastro: fica para Pedro conferir, sem mexer na conta de ninguém
   vale(await adm.rpc("liberar_email", { e: d.email }));
-  const novo = await adm.auth.admin.createUser({ email: d.email, email_confirm: true });
+  const novo = await adm.auth.admin.createUser({ email: d.email, email_confirm: true, app_metadata: { cobranca: cob } }); // a marca só o servidor escreve
   let id = novo.data?.user?.id;
-  if (!id && novo.error?.code === "email_exists") id = vale(await adm.auth.admin.generateLink({ type: "recovery", email: d.email })).user?.id; // caiu no meio da outra vez
+  if (!id && novo.error?.code === "email_exists") {
+    id = vale(await adm.rpc("usuario_da_cobranca", { cob })); // caiu no meio da outra vez: só serve o login que esta mesma cobrança criou
+    if (!id) return; // o login é de outra pessoa: sem conta e sem link, e o pagamento vai para Pedro conferir
+  }
   if (!id) { console.error(novo.error); throw new Recusa(500, RUIM); }
   vale(await adm.from("clientes").insert({ id, nome: d.nome, email: d.email, fone: d.fone, revendedor: false, de: null, plano: "imagem", vence_em: new Date().toISOString() }));
   vale(await adm.rpc("ligar_conta_nova", { cob, conta: id }));
@@ -593,7 +596,7 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request, bruto: st
     if (!c && creditos) throw new Recusa(403, DO_BANCO.nao_revendedor[1], "nao_revendedor");
     const nome = String(p.nome ?? "").trim().slice(0, 80), e = c ? null : emailDe(p.email);
     if (!c && !nome) throw new Recusa(400, "Digite o nome.", "nome");
-    if (e && await emUso(e)) throw new Recusa(409, DO_BANCO.email_em_uso[1], "email_em_uso");
+    if (e && (await emUso(e) || vale(await adm.rpc("login_existe", { e })))) throw new Recusa(409, DO_BANCO.email_em_uso[1], "email_em_uso");
     const vence_previsto = creditos ? null : vale(await adm.rpc("previsao_plano", { alvo: c?.id ?? null, p: plano, m }));
     const resta = !creditos && c && c.situacao === "ativo" && c.vence_em, volta = { vence_previsto, renova: !!resta && c.plano === plano, muda: !!resta && c.plano !== plano };
     if (p.so_ver === true) {

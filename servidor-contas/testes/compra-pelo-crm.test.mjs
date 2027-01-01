@@ -40,7 +40,7 @@ globalThis.__adm = {
   rpc: (n, d = {}) => quebra === n ? Promise.resolve({ data: null, error: { message: 'caiu' } }) : rodar(`select to_json(public.${n}(${Object.entries(d).map(([k, v]) => `${k} => ${lit(v)}`).join(', ')}));`),
   from: tabela,
   auth: { admin: {
-    async createUser({ email }) { const id = randomUUID(); try { sql(`insert into auth.users(id, email) values ('${id}', ${lit(email)})`); return { data: { user: { id } }, error: null }; } catch { return { data: {}, error: { code: 'email_exists' } }; } },
+    async createUser({ email, app_metadata }) { const id = randomUUID(); try { sql(`insert into auth.users(id, email, raw_app_meta_data) values ('${id}', ${lit(email)}, ${lit(app_metadata ?? {})})`); return { data: { user: { id } }, error: null }; } catch { return { data: {}, error: { code: 'email_exists' } }; } },
     async generateLink({ email }) { const id = sql(`select id from auth.users where email = ${lit(email)}`); return { data: { user: id ? { id } : null, properties: { hashed_token: 'passe' } }, error: null }; },
     async deleteUser(id) { sql(`delete from auth.users where id = '${id}'`); return { error: null }; },
   } },
@@ -130,8 +130,24 @@ test('caiu entre abrir a conta e liberar: a nova tentativa termina sem conta dob
   assert.equal((await pagou(b, id)).http, 409, 'em andamento por 1 minuto');
   sql(`update public.cobrancas set novo = novo || jsonb_build_object('abrindo', now() - interval '2 minutes')`);
   assert.equal((await pagou(b, id)).situacao, 'liberado'); assert.equal(contas(), 1);
-  const c = await comprar({ fone: '5585999990002', email: 'bia@exemplo.test' }), ic = await pix(c); sql(`insert into auth.users(email) values ('bia@exemplo.test')`); // só o login ficou aberto
-  assert.equal((await pagou(c, ic)).situacao, 'liberado'); assert.equal(contas(), 2);
+});
+test('caiu com só o login aberto: a mesma cobrança continua de onde parou', async () => {
+  const b = await comprar(), id = await pix(b); sql(`insert into auth.users(email, raw_app_meta_data) values ('ana@exemplo.test', jsonb_build_object('cobranca', '${b.cobranca}'))`);
+  assert.equal((await pagou(b, id)).situacao, 'liberado'); assert.equal(contas(), 1); assert.equal(sql('select count(*) from auth.users'), '1');
+});
+test('login de outra pessoa com o mesmo e-mail: quem paga não fica com ele, não recebe link, e o dono confere', async () => {
+  const login = (marca) => sql(`insert into auth.users(email, encrypted_password, raw_app_meta_data) values ('ana@exemplo.test', 'senha dela', ${lit(marca)}) returning id`);
+  login({}); assert.equal((await comprar()).motivo, 'email_em_uso', 'já havia o login: recusa antes de cobrar'); assert.equal((await comprar({ so_ver: true })).motivo, 'email_em_uso');
+  sql('delete from auth.users');
+  for (const marca of [{}, null, { cobranca: randomUUID() }]) { // apareceu entre o Pix e o pagamento, sem marca ou com a de outra cobrança
+    const b = await comprar(), pg = await pix(b), dono = login(marca), r = await pagou(b, pg);
+    assert.equal(r.situacao, 'conferir'); assert.equal(r.motivo, 'sem_cadastro'); assert.equal(contas(), 0);
+    const avisos = await fila(); assert.equal(avisos.length, 1); assert.equal(avisos[0].evento, 'aviso_dono'); assert.equal(avisos[0].motivo, 'sem_cadastro'); assert.doesNotMatch(JSON.stringify(avisos), /convite/);
+    assert.notEqual((await chamar({ acao: 'crm_recuperar', fone: FONE })).ok, true); assert.equal(await conta(), null);
+    assert.equal(sql(`select encrypted_password from auth.users where id = '${dono}'`), 'senha dela');
+    assert.equal((await pagou(b, pg)).link_acesso, undefined); assert.equal(contas(), 0, 'o aviso repetido também não abre');
+    sql('truncate public.avisos, public.cobrancas, public.pagamentos cascade; delete from auth.users;');
+  }
 });
 test('e-mail em uso, cliente de parceiro, bloqueado e sem prazo não compram', async () => {
   const p = cadastro({ rev: true, email: 'par@exemplo.test', fone: '85999990007' }); cadastro({ email: 'ana@exemplo.test', fone: '85999990008', de: p });
