@@ -70,8 +70,8 @@ function conferirCrm(req: Request) {
 }
 
 // O CRM que está no ar assina cada pedido com uma chave que só existe no disco dele. Aqui fica a parte pública, que só confere:
-// não é segredo e com ela ninguém assina nada. Vazia = o teste pelo WhatsApp fica desligado.
-const CRM_PUBLICA = Deno.env.get("QUASAR_CRM_CHAVE_PUBLICA")?.trim() || "";
+// não é segredo e com ela ninguém assina nada. É a que o CRM mostra no registro quando liga ("Chave pública deste CRM").
+const CRM_PUBLICA = Deno.env.get("QUASAR_CRM_CHAVE_PUBLICA")?.trim() || "F5VNxQlXm25ohsE9qc3UqQLFF785Ythv5nkkZ6Iw3nw";
 const de64 = (t: string) => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 async function conferirAssinatura(req: Request, bruto: string) {
   if (!CRM_PUBLICA) throw new Recusa(503, "Integração do CRM não configurada.", "desligado");
