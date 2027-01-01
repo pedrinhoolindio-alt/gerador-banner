@@ -88,7 +88,7 @@ const emPng=(it,f,p)=>trabalho('png'+Math.random(),async()=>{ const r=await pint
 let baixando=false; async function baixar(formatos,todasAsImagens){ const it=est.item; if(baixando) return; if(it.tipo==='salvo') return salvarArquivo(it.png,it.arquivo).catch(()=>0); baixando=true; $('baixar').classList.add('ocupado');
   try{ if(it.completar&&!it._cheio) await Promise.race([it.completar(),dorme(4000)]); /* filme: a sinopse inteira vem na consulta do título */ const l=formatos.flatMap(f=>{ const n=paginasDe(it,f).length; return todasAsImagens||formatos.length>1?Array.from({length:n},(_,p)=>[f,p,n]):[[f,Math.min(it.pagina||0,n-1),n]]; }); let q=0;
     for(const [f,p,n] of l){ avisar(l.length>1?`Preparando ${++q} de ${l.length}`:'Preparando a imagem',true); const b=await emPng(it,f,p); if(!b) throw 0; const nome=nomeDoArquivo(it,f,p,n); await salvarArquivo(b,nome); await guardarBanner(it,f,b,nome); if(l.length>1) await dorme(650); }
-    avisar(l.length>1?`${l.length} imagens baixadas. Elas também estão em Meus banners.`:'Banner baixado. Ele também está em Meus banners.');
+    avisar(l.length>1?`${l.length} imagens baixadas. Elas também estão em Meus banners.`:MarcaConta.falta()?'Banner baixado, sem logo e sem telefone.':'Banner baixado. Ele também está em Meus banners.',false,MarcaConta.falta()&&l.length===1?['Colocar',MarcaConta.abrirMarca]:null);
   }catch(e){ e&&e.code==='declined'?avisar('Tudo bem, não baixei.'):avisar('O banner não foi salvo. Tente de novo.'); } baixando=false; $('baixar').classList.remove('ocupado'); }
 $('baixar').onclick=()=>emMov(est.item)?Movimento.baixar():baixar([est.formato]);
 const fecharMenu=()=>{ $('menu').hidden=true; $('mais').setAttribute('aria-expanded','false'); };

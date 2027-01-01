@@ -1,0 +1,22 @@
+// A marca da pessoa (logo, telefone, empresa, redes e lugar da logo) guardada na conta dela. O aparelho continua com a cópia dele, para abrir na hora e funcionar sem internet.
+// Mudou aqui: sobe sozinho. Mudou em outro aparelho: chega ao abrir o gerador ou ao voltar para ele.
+const MarcaConta=(()=>{ const CAMPOS={telefone:'',empresa:'',redes:{},lugares:{},livre:false}, LIMITE=2e6, gravarAqui=guarda.gravar.bind(guarda); let relogio=0, indo=null, mudou=0, olhou=0;
+  const eu=()=>window.quasarCliente||{}, minha=()=>!!window.QuasarAcesso&&!!eu().id&&DE_QUEM===(eu().papel==='dono'?'':eu().id+'_'); // só a marca guardada aqui no nome de quem está dentro
+  const daqui=()=>Object.fromEntries(Object.keys(CAMPOS).map(k=>[k,guarda.ler(k,null)]).filter(([,v])=>v!=null)), vazia=()=>!guarda.ler('logo',null)&&!Object.entries(daqui()).some(([k,v])=>k!=='livre'&&(typeof v==='object'?Object.values(v).some(x=>x&&(typeof x!=='object'||Object.keys(x).length)):v));
+  const marcaDe=async b=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()))].slice(0,8).map(x=>x.toString(16).padStart(2,'0')).join('');
+  const emBlob=u=>{ const [c,d]=u.split(','), s=atob(d), a=new Uint8Array(s.length); for(let i=0;i<a.length;i++) a[i]=s.charCodeAt(i); return new Blob([a],{type:/:([^;]+)/.exec(c)[1]}); }, emTexto=b=>new Promise((ok,no)=>{ const l=new FileReader; l.onload=()=>ok(l.result); l.onerror=no; l.readAsDataURL(b); });
+  // imagem pesada demais para o balde: a mesma, em WEBP e, se ainda não couber, menor
+  async function caber(u){ let b=emBlob(u); if(b.size<=LIMITE&&/png|webp|jpeg/.test(b.type)) return b; const i=await abrir(u); for(const k of [1,.75,.5]){ const c=novaTela(i.naturalWidth*k,i.naturalHeight*k); c.getContext('2d').drawImage(i,0,0,c.width,c.height); b=await new Promise(r=>c.toBlob(r,'image/webp',.92)); if(b.size<=LIMITE) return b; } throw new Error('logo grande'); }
+  async function subir(primeira){ const n=mudou, u=guarda.ler('logo',null); let m=null; if(u){ const b=await caber(u); m=await marcaDe(b); if(m!==guarda.ler('marcaLogo',null)){ if(primeira){ const r=await QuasarAcesso.perguntar('minha_marca'); if(r) return aplicar(r); } await QuasarAcesso.enviarLogo(b); gravarAqui('marcaLogo',m); } }
+    const r=await QuasarAcesso.perguntar('guardar_marca',{p_dados:daqui(),p_logo:m,so_se_vazia:!!primeira}); if(!r) return; if(n!==mudou) return; gravarAqui('marcaEm',r.mudou_em); gravarAqui('marcaSuja',null); }
+  async function aplicar(r){ const n=mudou, d=r.dados||{}; let u=guarda.ler('logo',null); if(!r.logo) u=null; else if(r.logo!==guarda.ler('marcaLogo',null)||!u){ const b=await QuasarAcesso.verLogo(); if(await marcaDe(b)!==r.logo) return; u=await emTexto(b); }
+    if(n!==mudou) return; /* mexeu aqui enquanto chegava: vale o que acabou de fazer */ for(const k in CAMPOS) gravarAqui(k,d[k]??null); gravarAqui('logo',u); gravarAqui('marcaLogo',r.logo); gravarAqui('marcaEm',r.mudou_em);
+    for(const k in CAMPOS) if(k!=='empresa') cliente[k]=d[k]??structuredClone(CAMPOS[k]); $('mTel').value=cliente.telefone; $('mEmpresa').value=d.empresa||''; $('mInsta').value=cliente.redes.instagram||''; await porLogo(u); mudouMarca(); if(est.item&&est.tela!=='fila'&&est.item.tipo!=='salvo') redesenhar(); }
+  async function acertar(){ if(indo||!minha()) return indo; olhou=Date.now(); indo=(async()=>{ try{ if(guarda.ler('marcaSuja',false)) return await subir(); const r=await QuasarAcesso.perguntar('minha_marca'); if(!r){ if(!vazia()) await subir(true); } else if(r.mudou_em!==guarda.ler('marcaEm',null)) await aplicar(r); }catch(e){ console.warn('marca',e&&e.message); } finally{ indo=null; } })(); return indo; }
+  const agendar=(ms=1200)=>{ clearTimeout(relogio); relogio=setTimeout(async()=>{ await indo; if(guarda.ler('marcaSuja',false)) await acertar(); },ms); };
+  guarda.gravar=(k,v)=>{ const ok=gravarAqui(k,v); if((k in CAMPOS||k==='logo')&&minha()){ mudou++; gravarAqui('marcaSuja',true); agendar(); } return ok; };
+  (async()=>{ for(let i=0;i<300&&!(window.pronta&&eu().id);i++) await dorme(100); acertar(); })();
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&Date.now()-olhou>30000) acertar(); else if(document.hidden&&guarda.ler('marcaSuja',false)) agendar(0); });
+  // aviso de quem vai fazer o banner sem ter posto logo nem telefone
+  const falta=()=>!cliente.logo&&!cliente.telefone, abrirMarca=()=>{ if(est.tela!=='fila') voltarPara('fila'); setTimeout(()=>$('s_marca').click(),460); };
+  return {acertar,falta,abrirMarca,vazia}; })();

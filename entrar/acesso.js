@@ -44,6 +44,9 @@ window.QuasarAcesso=(()=>{
     async sair(){ const s=ler(); apagar(); if(FECHADO) await Promise.all([esvaziar(),Promise.race([fetch('/sessao',{method:'DELETE',keepalive:true}).catch(()=>0),new Promise(r=>setTimeout(r,2500))])]); if(s) try{ await pedir('/auth/v1/logout?scope=local',{passe:s.passe}); }catch{ /* já saiu deste aparelho */ } },
     // perguntas ao banco no nome da própria pessoa: se pode usar um som, avisar que o vídeo narrado ficou pronto
     async perguntar(nome,dados){ return pedir('/rest/v1/rpc/'+nome,{corpo:dados||{},passe:await passe()}); },
+    // a logo da pessoa: um lugar só, o dela, num balde fechado. O banco recusa qualquer outro
+    async verLogo(){ const p=await passe(), r=await fetch(`${BASE}/storage/v1/object/authenticated/marcas/${idDe(p)}/logo`,{headers:{apikey:CHAVE,Authorization:'Bearer '+p},cache:'no-store',signal:AbortSignal.timeout?.(20000)}).catch(()=>{ throw falha('rede'); }); if(!r.ok) throw falha('servidor'); return r.blob(); },
+    async enviarLogo(b){ const p=await passe(), r=await fetch(`${BASE}/storage/v1/object/marcas/${idDe(p)}/logo`,{method:'POST',headers:{apikey:CHAVE,Authorization:'Bearer '+p,'Content-Type':b.type,'x-upsert':'true','cache-control':'no-store'},body:b,signal:AbortSignal.timeout?.(60000)}).catch(()=>{ throw falha('rede'); }); if(!r.ok) throw falha('servidor'); },
     async clientes(acao,dados){ return pedir('/functions/v1/clientes',{corpo:{acao,...dados},passe:await passe()}); },
   };
 })();
