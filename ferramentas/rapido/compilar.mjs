@@ -1,0 +1,4 @@
+// node ferramentas/rapido/compilar.mjs: gera rapido-wasm.js na raiz (precisa do clang com wasm32)
+import {execFileSync} from 'child_process'; import fs from 'fs'; import path from 'path'; import {fileURLToPath} from 'url'; const D=path.dirname(fileURLToPath(import.meta.url)), T='/tmp/rapido.wasm';
+execFileSync('clang',['--target=wasm32','-msimd128','-O3','-ffreestanding','-mbulk-memory','-nostdlib','-fvisibility=hidden','-Wl,--no-entry','-Wl,--export-dynamic','-Wl,--export-memory','-Wl,--strip-all','-Wl,--initial-memory=16777216','-o',T,path.join(D,'rapido.c')],{stdio:'inherit'});
+fs.writeFileSync(path.join(D,'../../rapido-wasm.js'),`// Gerado por ferramentas/rapido/compilar.mjs a partir de ferramentas/rapido/rapido.c\nself.RAPIDO_WASM='${fs.readFileSync(T).toString('base64')}';\n`); console.log(fs.statSync(T).size,'bytes');

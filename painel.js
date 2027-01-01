@@ -59,6 +59,8 @@ function abaTrailer(it,{por,regua,linhaDe,chave,rs}){
   const maxIni=temUrl&&durAtual>0?Math.max(0,Math.floor(tr.duracao-durAtual)):0;
   if(maxIni>=1) regua('Começo do trailer',0,maxIni/100,Math.min(maxIni,tr.ini||0)/100,v=>atualizar({ini:Math.round(v*100)}),rs,x=>Math.round(x*100)+'s');
   linhaDe(chave('Suave',()=>(tr.anim||'suave')==='suave',()=>atualizar({anim:'suave'})),chave('Impacto',()=>tr.anim==='impacto',()=>atualizar({anim:'impacto'})),chave('Direto',()=>tr.anim==='continuo',()=>atualizar({anim:'continuo'})));
+  // só o dono vê: quanto demorou o último vídeo feito neste aparelho
+  const u=(window.quasarCliente||{}).papel==='dono'&&guarda.ler('ultimoVideo',null), n=x=>String(Math.round(x*10)/10).replace('.',','); if(u&&u.total) por(el('div',{className:'tr-status-card'},el('b',{textContent:`Último vídeo: pronto em ${n(u.total/1000)} s`}),el('small',{textContent:[`trailer de ${Math.round(u.quadros/u.fps)} s`,`tamanho ${u.larg}`,u.via==='rapido'?`jeito rápido (${u.ajudantes})`:'jeito antigo'+(u.motivo?`: ${u.motivo}`:''),u.hw==='prefer-hardware'?'com placa':'sem placa',`baixar ${n(u.baixar/1000)} s`,`ler ${n(u.ler)}`,`montar ${n(u.montar)}`,`comprimir ${n(u.comprimir)}`].join(', ')})));
 }
 
 // ---------- foto: trocar, buscar outra, enviar e encaixar ----------

@@ -25,17 +25,20 @@ const AbrirMp4 = (() => {
     return null; }
 
   // quadro(t): a imagem que está na tela no segundo t. Os tempos pedidos só andam para a frente
-  async function abrir(f, inicio = 0) { try {
-    if (!self.VideoDecoder || !self.EncodedVideoChunk) return null; const v = await acharMoov(f), T = v && trilha(v); if (!T || !T.S.length || !(await VideoDecoder.isConfigSupported(T.cfg)).supported) return null;
+  async function abrir(f, inicio = 0, { memoria = false } = {}) { try {
+    if (!self.VideoDecoder || !self.EncodedVideoChunk) return null; const v = await acharMoov(f), T = v && trilha(v); if (!T || !T.S.length) return null; let soft = false; if (memoria) { const c = { ...T.cfg, hardwareAcceleration: 'prefer-software' }; if ((await VideoDecoder.isConfigSupported(c).catch(() => ({}))).supported) { T.cfg = c; soft = true; } } if (!(await VideoDecoder.isConfigSupported(T.cfg)).supported) return null;
     const { S } = T; let i = 0, atual = null, falha = null, fim = false, acorda = null, bloco = null, blocoA = 0; const fila = []; { const us = inicio * 1e6; S.forEach((s, k) => { if (s.chave && s.us <= us) i = k; }); }
     const avisa = () => { const f = acorda; acorda = null; f && f(); }, dec = new VideoDecoder({ output: q => { fila.push(q); avisa(); }, error: e => { falha = e; avisa(); } }); dec.configure(T.cfg);
     const ler = async s => { if (!bloco || s.a < blocoA || s.a + s.n > blocoA + bloco.byteLength) { blocoA = s.a; bloco = await f.slice(s.a, s.a + Math.max(JANELA, s.n)).arrayBuffer(); } return new Uint8Array(bloco, s.a - blocoA, s.n); };
     const fechar = () => { atual && atual.close(); fila.splice(0).forEach(q => q.close()); atual = null; if (dec.state !== 'closed') dec.close(); };
+    // enquanto um quadro é usado, os próximos já vão abrindo
+    const pede = (s, d) => { dec.decode(new EncodedVideoChunk({ type: s.chave ? 'key' : 'delta', timestamp: s.us, data: d })); i++; if (i === S.length) dec.flush().then(() => { fim = true; avisa(); }, e => { falha = falha || e; avisa(); }); };
+    const adianta = () => { while (i < S.length && fila.length < (soft ? 3 : 1) && dec.decodeQueueSize < 4) { const s = S[i]; if (!bloco || s.a < blocoA || s.a + s.n > blocoA + bloco.byteLength) return; pede(s, new Uint8Array(bloco, s.a - blocoA, s.n)); } };
     async function quadro(t) { const us = t * 1e6 + 500; let parado = performance.now(), antes = i; for (;;) { if (falha) throw falha; while (fila.length && (fila[0].timestamp <= us || !atual)) { atual && atual.close(); atual = fila.shift(); if (atual.timestamp > us) return atual; }
-        if (fila.length || fim) return atual; if (i < S.length && dec.decodeQueueSize < 4) { const s = S[i], d = await ler(s); dec.decode(new EncodedVideoChunk({ type: s.chave ? 'key' : 'delta', timestamp: s.us, data: d })); i++; if (i === S.length) dec.flush().then(() => { fim = true; avisa(); }, e => { falha = falha || e; avisa(); }); continue; }
+        if (fila.length || fim) { adianta(); return atual; } if (i < S.length && dec.decodeQueueSize < 4) { const s = S[i]; pede(s, await ler(s)); continue; }
         await Promise.race([new Promise(r => { acorda = r; }), dorme(12)]); if (i !== antes) { antes = i; parado = performance.now(); } else if (performance.now() - parado > 6000) throw new Error('decodificador parado'); } }
     const tempos = S.map(s => s.us).sort((a, b) => a - b), taxa = S.length > 1 ? (S.length - 1) * 1e6 / (tempos.at(-1) - tempos[0]) : 30;
-    await quadro(inicio); return { quadro, fechar, w: T.w, h: T.h, taxa }; } catch (e) { console.warn('abrir mp4', e && e.message); return null; } }
+    await quadro(inicio); return { quadro, fechar, w: T.w, h: T.h, taxa, soft }; } catch (e) { console.warn('abrir mp4', e && e.message); return null; } }
   // o que há dentro de um MP4 ou MOV, pelo próprio arquivo: tipo da imagem, do som e medidas. Serve para recusar no envio o que não abre em todo celular
   async function tipos(f) { try { const v = await acharMoov(f); if (!v) return null; const moov = caixas(v, 0, v.byteLength)[0], o = { imagem: '', som: '', w: 0, h: 0, perfil: 0 };
     for (const tk of caixas(v, moov[1], moov[2]).filter(c => c[0] === 'trak')) { const md = uma(v, tk, 'mdia'), h = md && uma(v, md, 'hdlr'), sd = md && fundo(v, md, 'minf', 'stbl', 'stsd'), e = sd && caixas(v, sd[1] + 8, sd[2])[0]; if (!h || !e) continue; const t = nome(v, h[1] + 4);

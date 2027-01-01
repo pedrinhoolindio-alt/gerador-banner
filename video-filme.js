@@ -22,7 +22,9 @@ const VideoFilme = (() => {
   const canal = typeof MessageChannel !== 'undefined' ? new MessageChannel() : null, fila = []; if (canal) canal.port1.onmessage = () => { const f = fila.shift(); f && f(); };
   const respiro = () => canal ? new Promise(r => { fila.push(r); canal.port2.postMessage(0); }) : espera(0);
   // tempo máximo, estimado nos primeiros quadros, para insistir em 1080. Passou disso, o aparelho é simples: o vídeo sai em 720, que é bem mais rápido
-  const PACIENCIA = 90; let simples = false;
+  const PACIENCIA = 60; let simples = false;
+  // quanto demorou cada parte do último vídeo, só neste aparelho. Aparece só para o dono, na aba Trailer
+  const anotar = o => { window._vel = o; try { guarda.gravar('ultimoVideo', o); } catch (e) {} };
   // Há dois jeitos de desenhar: na placa de vídeo ou na memória. O compressor lê da memória, e em muito aparelho trazer cada quadro da placa custa mais que desenhar.
   // Não dá para saber antes: os dois são cronometrados no começo do vídeo, e fica o mais rápido naquele aparelho
   let via = '';
@@ -261,7 +263,7 @@ const VideoFilme = (() => {
     const U = Banner.util, { W, H, a, k, y0, yT, P } = L;
     c.save();
     c.fillStyle = '#05070c';
-    const parou = anim === 'continuo' || t > 1.5, pontos = L.particulas.map(pt => { const yy = ((pt.y - t * pt.v) % 1 + 1) % 1, op = (0.16 + 0.14 * Math.sin(t * 2 + pt.fase)) * (1 - Math.abs(yy - .5) * 1.4); return op <= 0.02 ? null : { x: (pt.x + Math.sin(t * .9 + pt.fase) * .012) * W, y: yy * H, r: pt.r, op }; }).filter(Boolean);
+    const parou = anim === 'continuo' || t > 1.5, pontos = L.fixo ? [] : L.particulas.map(pt => { const yy = ((pt.y - t * pt.v) % 1 + 1) % 1, op = (0.16 + 0.14 * Math.sin(t * 2 + pt.fase)) * (1 - Math.abs(yy - .5) * 1.4); return op <= 0.02 ? null : { x: (pt.x + Math.sin(t * .9 + pt.fase) * .012) * W, y: yy * H, r: pt.r, op }; }).filter(Boolean);
 
     // Gradientes cinematográficos (protegem leitura de título, selos, sinopse e marca)
     const claro = Math.min(P.alt, yT / H + .04), y1 = H * Math.max(0, claro - .26), sombrear = z => {
@@ -281,7 +283,7 @@ const VideoFilme = (() => {
       const padX = W * .045, topo = H * .045, maxW = W - padX * 2, maxH = Math.max(H * .2, yT - topo - H * .025);
       const esc = Math.min(maxW / vw, maxH / vh), dw = vw * esc, dh = vh * esc;
       const dx = (W - dw) / 2, dy = topo + (maxH - dh) * .52;
-      const r = Math.round(W * .018);
+      const r = Math.round(W * .018); L.lugar = { dx, dy, dw, dh };
       // fundo, brilho da moldura e gradientes não mudam: desenhados uma vez só
       const base = guardada(L, 'base', z => {
         z.drawImage(L.camFundo, 0, 0, W, H);
@@ -302,7 +304,7 @@ const VideoFilme = (() => {
       // Tela cheia literal: vídeo ocupa 100% do espaço do banner de ponta a ponta, sem moldura e sem faixa morta,
       // com título e sinopse sobrepostos de forma legível na base sem esconder a cena principal
       const esc = Math.max(W / vw, H / vh), dw = vw * esc, dh = vh * esc;
-      c.fillRect(0, 0, W, H); c.imageSmoothingQuality = 'medium';
+      c.fillRect(0, 0, W, H); c.imageSmoothingQuality = 'medium'; L.lugar = { dx: (W - dw) / 2, dy: (H - dh) * .28, dw, dh };
       c.drawImage(vEl, vx, vy, vw, vh, (W - dw) / 2, (H - dh) * .28, dw, dh);
       pedaco(c, L, sombra(), 0, 0, W, H * .16);
       pedaco(c, L, sombra(), 0, Math.max(y1, H * .16), W, H);
@@ -314,7 +316,7 @@ const VideoFilme = (() => {
     // Efeito energia (borda + riscos) quando habilitado: só a beirada tem desenho
     if (L.camEfeito) {
       const z = guardada(L, 'efeito', x => x.drawImage(L.camEfeito, 0, 0, W, H)), b = Math.round(W * .14);
-      c.save(); c.globalAlpha = 0.72 + 0.22 * Math.sin(t * 2.4);
+      c.save(); c.globalAlpha = L.fixo ? L.fixo.brilho : 0.72 + 0.22 * Math.sin(t * 2.4);
       pedaco(c, L, z, 0, 0, W, b); pedaco(c, L, z, 0, H - b, W, b); pedaco(c, L, z, 0, b, b, H - 2 * b); pedaco(c, L, z, W - b, b, b, H - 2 * b);
       c.restore();
     }
@@ -467,6 +469,37 @@ const VideoFilme = (() => {
     return prom;
   }
 
+  // O jeito mais rápido: o começo (a entrada das letras, 2 s) é desenhado aqui, e o resto é montado e comprimido por ajudantes, sem passar pela placa de vídeo (rapido.js).
+  // Devolve null quando o aparelho não serve ou algo falha: o vídeo segue pelo caminho de sempre
+  let semRapido = '';
+  async function porAjudantes({ L, cfg, tr, leitor, ini, dur, fps, total, modo, anim, corte, parou, aviso, limite }) {
+    const chave = Math.round(fps * 2); if (semRapido || self.SEM_RAPIDO || typeof Rapido === 'undefined' || !self.WebAssembly || !leitor || total < chave * 2 || cfg.width % 2 || cfg.height % 2) return null;
+    const w = cfg.width, h = cfg.height, esc = w / L.W, t0 = performance.now(), ajudantes = []; let comeco = null, parar = false, feitos = 0;
+    try {
+      const q0 = await leitor.quadro(ini), cs = q0.colorSpace || {}, velha = cs.matrix === 'smpte170m' || cs.matrix === 'bt470bg'; if (cs.fullRange || (cs.matrix && !velha && cs.matrix !== 'bt709')) throw new Error('cor do trailer');
+      const e = await Rapido.ligar(), z = novaTela(w, h), c = z.getContext('2d', { alpha: false, willReadFrequently: true });
+      Object.assign(L, { memoria: true, escala: esc, guardadas: null, antigo: false, _antes: null });
+      const pinta = (img, t) => { c.save(); c.setTransform(esc, 0, 0, esc, 0, 0); desenharQuadro(c, L, t, dur, img, modo, anim, corte); c.restore(); return c.getImageData(0, 0, w, h).data; };
+      const cw = q0.displayWidth, ch = q0.displayHeight, tela = (b, img) => { L.fixo = { brilho: b }; L._antes = null; return pinta(img, 9); }; pinta(q0, 9); const k = L.lugar, lugarT = { cw, ch, dx: k.dx * esc, dy: k.dy * esc, dw: k.dw * esc, dh: k.dh * esc, vx: corte ? cw * corte.x : 0, vy: corte ? ch * corte.y : 0, vw: corte ? cw * corte.w : cw, vh: corte ? ch * corte.h : ch };
+      const partes = Rapido.preparar(e, { w, h, pinta: tela, lugarT, velha, temBrilho: !!L.camEfeito }); L.fixo = null; L._antes = null;
+      const tx = guardada(L, 'textos', x => letras(x, L, 9, true)), textos = tx.getContext('2d').getImageData(0, 0, w, h).data, hx = L.k.replace('#', ''), cor = [0, 2, 4].map(i => parseInt(hx.slice(i, i + 2), 16));
+      const P = { ...partes, textos, cor: cor.some(isNaN) ? [255, 255, 255] : cor, particulas: L.particulas, W: L.W, H: L.H, escala: esc, cfg, file: tr.file, ini, dur, fps, total, chave, finge: self.FINGE || '' };
+      // com o compressor do aparelho, um ajudante basta; com o do navegador, que usa o processador, vários trechos ao mesmo tempo
+      const nucleos = navigator.hardwareConcurrency || 4, placa = cfg.hardwareAcceleration === 'prefer-hardware', quantos = placa ? 1 : Math.max(1, Math.min(4, nucleos - 1)), resto = total - chave, bloco = placa ? resto : Math.max(chave, Math.ceil(resto / quantos / 3 / chave) * chave), trechos = []; for (let a = chave; a < total; a += bloco) trechos.push([a, Math.min(total, a + bloco)]);
+      if (trechos.length > 1 && trechos.at(-1)[1] - trechos.at(-1)[0] < 8) { const u = trechos.pop(); trechos.at(-1)[1] = u[1]; }
+      const prontos = [], fila = trechos.slice(), andou = n => { feitos += n; aviso(0.08 + 0.9 * Math.min(1, feitos / total)); }, medidas = []; let tResto = performance.now(), tarde = null;
+      const turma = Promise.all(Array.from({ length: Math.min(quantos, trechos.length) }, () => new Promise((ok, no) => { const a = new Worker('rapido-ajudante.js' + SELO); ajudantes.push(a); let vigia = 0; const vivo = () => { clearTimeout(vigia); vigia = setTimeout(() => no(new Error('ajudante parado')), 20000); }, proximo = () => { const p = fila.shift(); if (!p) { clearTimeout(vigia); a.postMessage({ fim: 1 }); return ok(); } a.postMessage({ de: p[0], ate: p[1] }); };
+        vivo(); a.onerror = x => no(new Error('ajudante ' + (x.message || ''))); a.onmessage = ({ data: d }) => { vivo(); if (d.erro) return no(new Error(d.erro)); if (d.pronto) return proximo(); if (d.andou) { andou(d.andou); if (parou() || parar) no(new Error('parou')); const ja = performance.now() - tResto; if (limite && !tarde && feitos >= 96 && ja > 3000 && ja / feitos * total > limite * 1000) { tarde = true; no(Object.assign(new Error('devagar'), { devagar: true })); } return; } prontos.push(d); medidas.push(d.m); proximo(); }; a.postMessage({ partes: P }); })));
+      turma.catch(() => { parar = true; });
+      // a entrada, com o mesmo desenho de sempre
+      e.soltar(); const yuv = Rapido.paraYuv(e, w, h), entrada = async () => { const E = comeco = Rapido.compressor(cfg); L._antes = null; for (let i = 0; i < chave; i++) { if (parar || parou()) throw new Error('parou'); const t = i / fps, q = await leitor.quadro(ini + t), f = Rapido.comoQuadro(yuv(pinta(q, t)), w, h, i, fps, velha); E.enc.encode(f, { keyFrame: i === 0 }); f.close(); await E.vaga(); andou(1); if (i % 3 === 2) await respiro(); } await E.fim(); E.fechar(); return E; };
+      let cabeca = null; try { cabeca = await entrada(); } catch (x) { if (parar || parou()) { await turma; throw x; } comeco && comeco.fechar(); await turma; leitor = await AbrirMp4.abrir(tr.file, ini); cabeca = await entrada(); }
+      await turma; if (parou()) return null; prontos.sort((a, b) => a.de - b.de); const quadros = cabeca.quadros.concat(...prontos.map(p => p.quadros)), igual = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => v === b[i]); if (quadros.length !== total || prontos.some(p => !igual(p.avcC, cabeca.avcC))) throw new Error('trechos não combinam');
+      const soma = n => +(medidas.reduce((a, m) => a + m[n], 0) / resto).toFixed(1); return { quadros, avcC: cabeca.avcC, cor: cabeca.cor || Rapido.CORES(velha), vel: { via: 'rapido', ajudantes: Math.min(quantos, trechos.length), ler: soma('ler'), montar: soma('montar'), comprimir: soma('comprimir'), ms: Math.round(performance.now() - t0) } };
+    } catch (x) { if (parou()) return null; if (x.devagar) return { devagar: true }; console.warn('vídeo rápido', x && x.message); semRapido = String(x && x.message || x).slice(0, 60); return null; }
+    finally { parar = true; L.fixo = null; ajudantes.forEach(a => a.terminate()); if (comeco) comeco.fechar(); }
+  }
+
   // Gera o vídeo MP4 completo do filme/série
   async function fazer(it, formato, { aviso = () => 0, status = () => 0, parou = () => false, largura = 1080, comprimirSom = null, passe = '' } = {}) {
     const t0 = performance.now();
@@ -479,6 +512,7 @@ const VideoFilme = (() => {
       await buscarTrailerAutorizado(it, passe, status);
       if (parou()) return null;
     }
+    const baixar = Math.round(performance.now() - t0);
 
     // sem trailer não há vídeo: a tela oferece Pedir trailer
     if (!(it.trailer && it.trailer.url)) return it._trailerErro ? { erro: true } : (sem(it), { semTrailer: true });
@@ -532,6 +566,9 @@ const VideoFilme = (() => {
         if (!cfg) continue;
         if (parou()) return null;
 
+        // primeiro o jeito mais rápido; sem ele, quadro a quadro como sempre
+        if (!antigo && tr.file) { if (usado && !leitor) leitor = await AbrirMp4.abrir(tr.file, ini); const r = await porAjudantes({ L, cfg, tr, leitor, ini, dur, fps, total, modo, anim, corte, parou, aviso, limite: l === 1080 && largura > 800 ? PACIENCIA : 0 }); usado = usado || !!leitor; if (parou()) return null; if (r && r.devagar) { simples = true; continue; }
+          if (r) { const som = somProm ? await somProm : null, base = { w: cfg.width, h: cfg.height, fps, quadros: r.quadros, avcC: r.avcC, cor: r.cor }; anotar({ ...r.vel, quadros: total, fps, larg: cfg.width, hw: cfg.hardwareAcceleration, baixar, total: Math.round(performance.now() - t0) }); return { blob: Mp4.montar({ ...base, som }), mudo: som ? Mp4.montar(base) : null, som: !!som, w: cfg.width, h: cfg.height, ms: Math.round(performance.now() - t0), falta: d.falta }; } }
         const telas = [false, true].map(m => { const z = novaTela(cfg.width, cfg.height); return { z, c: z.getContext('2d', { alpha: false, willReadFrequently: m }) }; }); let [{ z: cv, c: ctx }] = telas;
         const usar = m => { L.memoria = m; L._antes = null; ({ z: cv, c: ctx } = telas[+m]); }; usar(via === 'memoria' && !antigo);
         const esc = cfg.width / L.W;
@@ -558,7 +595,7 @@ const VideoFilme = (() => {
         try {
           enc.configure(cfg);
           const passoChave = Math.round(fps * 2), cheia = () => new Promise(r => { enc.addEventListener('dequeue', r, { once: true }); setTimeout(r, 40); });
-          let inicio = 0, ritmo = 0, vez = performance.now(); const M = window._medir ? { ler: 0, desenhar: 0, quadro: 0, esperar: 0 } : null, agora = () => performance.now();
+          let inicio = 0, ritmo = 0, vez = performance.now(); const M = { ler: 0, desenhar: 0, quadro: 0, esperar: 0 }, agora = () => performance.now();
           for (let i = 0; i < total; i++) {
             if (erro) throw erro;
             if (parou()) return null;
@@ -568,21 +605,21 @@ const VideoFilme = (() => {
             if (!img && vEl) { await irPara(vEl, Math.min(Math.max(0, (vEl.duration || dur) - 0.04), ini + t)); img = parado(vEl); }
             if (!img || !(img.videoWidth || img.displayWidth)) throw new Error('o trailer não abriu');
             if (parou()) return null;
-            if (M) { M.ler += agora() - m0; m0 = agora(); }
+            { M.ler += agora() - m0; m0 = agora(); }
             ctx.save();
             ctx.setTransform(esc, 0, 0, esc, 0, 0);
             desenharQuadro(ctx, L, t, dur, img, modo, anim, corte);
             ctx.restore();
-            if (M) { M.desenhar += agora() - m0; m0 = agora(); }
+            { M.desenhar += agora() - m0; m0 = agora(); }
             const f = new VideoFrame(cv, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
             enc.encode(f, { keyFrame: i % passoChave === 0 });
             f.close();
-            if (M) { M.quadro += agora() - m0; m0 = agora(); }
+            { M.quadro += agora() - m0; m0 = agora(); }
             for (let desde = agora(), antes = enc.encodeQueueSize; enc.encodeQueueSize > 5 && !erro;) { await cheia(); if (enc.encodeQueueSize !== antes) { antes = enc.encodeQueueSize; desde = agora(); } else if (agora() - desde > 15000) throw new Error('compressor parado'); }
-            if (M) M.esperar += agora() - m0;
+            M.esperar += agora() - m0;
             if (agora() - vez > 60) { aviso(0.08 + 0.9 * (i / total)); await respiro(); vez = agora(); }
             // depois da entrada: 20 quadros cronometrados de um jeito, 20 do outro, e fica o melhor. Com o ritmo na mão, decide também a medida do vídeo
-            if (antigo) { /* sem medir nada */ } else if (!via && total > 160) { if (i === 44) inicio = agora(); else if (i === 64) { ritmo = (agora() - inicio) / 20; usar(true); } else if (i === 72) inicio = agora(); else if (i === 92) { const m = (agora() - inicio) / 20; via = m < ritmo ? 'memoria' : 'placa'; if (M) M.vias = [ritmo, m]; usar(m < ritmo); ritmo = Math.min(m, ritmo); } }
+            if (antigo) { /* sem medir nada */ } else if (!via && total > 160) { if (i === 44) inicio = agora(); else if (i === 64) { ritmo = (agora() - inicio) / 20; usar(true); } else if (i === 72) inicio = agora(); else if (i === 92) { const m = (agora() - inicio) / 20; via = m < ritmo ? 'memoria' : 'placa'; usar(m < ritmo); ritmo = Math.min(m, ritmo); } }
             else if (via && i === 44) inicio = agora(); else if (via && i === 92 && !ritmo) ritmo = (agora() - inicio) / 48;
             if (i === 92 && l === 1080 && largura > 800 && tr && tr.url && ritmo * total > PACIENCIA * 1000) { simples = true; break; }
           }
@@ -591,7 +628,7 @@ const VideoFilme = (() => {
           if (erro) throw erro;
           if (!avcC || !quadros.length) throw new Error('sem dados');
           const som = somProm ? await somProm : null;
-          if (M) window._vel = Object.fromEntries(Object.entries(M).map(([k, v]) => [k, Array.isArray(v) ? v.map(Math.round) : +(v / total).toFixed(1)]).concat([['via', via]],[['quadros', total], ['fps', fps], ['larg', cfg.width], ['hw', cfg.hardwareAcceleration]]));
+          anotar({ via: via || 'sempre', motivo: semRapido, ler: +(M.ler / total).toFixed(1), montar: +(M.desenhar / total).toFixed(1), comprimir: +((M.quadro + M.esperar) / total).toFixed(1), quadros: total, fps, larg: cfg.width, hw: cfg.hardwareAcceleration, baixar, total: Math.round(performance.now() - t0) });
           const base = { w: cfg.width, h: cfg.height, fps, quadros, avcC, cor };
           return { blob: Mp4.montar({ ...base, som }), mudo: som ? Mp4.montar(base) : null, som: !!som, w: cfg.width, h: cfg.height, ms: Math.round(performance.now() - t0), falta: d.falta };
         } catch (e) {
