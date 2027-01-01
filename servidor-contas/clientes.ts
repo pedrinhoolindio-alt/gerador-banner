@@ -69,6 +69,19 @@ function conferirCrm(req: Request) {
   if (!igualConstante(segredo, recebido)) throw new Recusa(401, "Chave do CRM inválida.");
 }
 
+// O CRM que está no ar assina cada pedido com uma chave que só existe no disco dele. Aqui fica a parte pública, que só confere:
+// não é segredo e com ela ninguém assina nada. Vazia = o teste pelo WhatsApp fica desligado.
+const CRM_PUBLICA = Deno.env.get("QUASAR_CRM_CHAVE_PUBLICA")?.trim() || "";
+const de64 = (t: string) => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+async function conferirAssinatura(req: Request, bruto: string) {
+  if (!CRM_PUBLICA) throw new Recusa(503, "Integração do CRM não configurada.", "desligado");
+  const [quando = "", assinatura = ""] = (req.headers.get("x-quasar-crm-assinatura") ?? "").split(".");
+  const ruim = new Recusa(401, "Assinatura do CRM inválida.", "assinatura");
+  if (!/^\d{13}$/.test(quando) || Math.abs(Date.now() - Number(quando)) > 5 * 60_000 || !/^[\w-]{86}$/.test(assinatura)) throw ruim;
+  const chave = await crypto.subtle.importKey("raw", de64(CRM_PUBLICA), { name: "Ed25519" }, false, ["verify"]);
+  if (!await crypto.subtle.verify({ name: "Ed25519" }, chave, de64(assinatura), new TextEncoder().encode(`quasar-studio.${quando}.${bruto}`))) throw ruim;
+}
+
 // quem está pedindo no painel: o dono ou um revendedor cadastrado pelo dono (de IS NULL)
 async function quem(req: Request, soDono = false): Promise<Eu> {
   const t = (req.headers.get("authorization") ?? "").replace(/^Bearer /i, "");
@@ -213,7 +226,32 @@ async function enviarEmailOtp(email: string, nome: string, codigo: string) {
   }
 }
 
-const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promise<unknown>> = {
+// teste grátis pedido pelo WhatsApp: abre a conta, começa o teste e devolve o link de criar a senha
+async function abrirTeste(n: string, e: string, f: string) {
+  vale(await adm.rpc("liberar_email", { e }));
+  const { data, error } = await adm.auth.admin.createUser({ email: e, email_confirm: true });
+  if (error?.code === "email_exists") throw new Recusa(409, "Este e-mail já está cadastrado.", "ja_cadastrado");
+  if (error || !data.user) { console.error(error); throw new Recusa(500, "Não consegui cadastrar agora. Tente de novo."); }
+  const id = data.user.id;
+  const r = await adm.from("clientes").insert({ id, nome: n, email: e, fone: f, revendedor: false, de: null, plano: "imagem", vence_em: new Date().toISOString() });
+  if (r.error) { console.error(r.error); await adm.auth.admin.deleteUser(id); throw new Recusa(500, "Não consegui cadastrar agora. Tente de novo."); }
+  try {
+    return { id, vence_em: vale(await adm.rpc("dar_teste", { quem: null, alvo: id, mesmo: false })) as string };
+  } catch (x) {
+    await adm.from("clientes").delete().eq("id", id);
+    await adm.auth.admin.deleteUser(id);
+    throw x;
+  }
+}
+async function entregaDoTeste(id: string, vence_em: string) {
+  const codigo_convite = await novoLink(id);
+  const dias = vale(await adm.from("regras").select("valor").eq("chave", "teste_dias").maybeSingle())?.valor ?? 3;
+  const narrados = vale(await adm.from("regras").select("valor").eq("chave", "teste_narrados").maybeSingle())?.valor ?? 1;
+  return { id, codigo_convite, link_acesso: `${SITE_CONVITE}#convite=${codigo_convite}`, vence_em, teste_dias: Number(dias), teste_narrados: Number(narrados) };
+}
+const TESTES_POR_DIA = 50; // testes abertos pelo WhatsApp em 24 horas; passou disso, uma pessoa libera
+
+const acoes: Record<string, (p: Record<string, unknown>, req: Request, bruto: string) => Promise<unknown>> = {
   // público: troca o código do link por uma sessão, uma vez só
   async convite(p) {
     const ruim = new Recusa(410, "Este link já foi usado ou venceu. Peça outro a quem cadastrou você."), codigo = String(p.codigo ?? "");
@@ -451,25 +489,44 @@ const acoes: Record<string, (p: Record<string, unknown>, req: Request) => Promis
     if (vale(await adm.from("clientes").select("id").eq("email", e).maybeSingle())) throw new Recusa(409, "Este e-mail já está cadastrado.", "ja_cadastrado");
     if (vale(await adm.rpc("ja_testou", { e, f }))) throw new Recusa(409, DO_BANCO.ja_testou[1], "ja_testou");
 
-    vale(await adm.rpc("liberar_email", { e }));
-    const { data, error } = await adm.auth.admin.createUser({ email: e, email_confirm: true });
-    if (error || !data.user) { console.error(error); throw new Recusa(500, "Não consegui cadastrar agora. Tente de novo."); }
-    const id = data.user.id;
-    const r = await adm.from("clientes").insert({ id, nome: n, email: e, fone: f, revendedor: false, de: null, plano: "imagem", vence_em: new Date().toISOString() });
-    if (r.error) { console.error(r.error); await adm.auth.admin.deleteUser(id); throw new Recusa(500, "Não consegui cadastrar agora. Tente de novo."); }
-    let vence_em: string;
-    try {
-      vence_em = vale(await adm.rpc("dar_teste", { quem: null, alvo: id, mesmo: false }));
-    } catch (x) {
-      await adm.from("clientes").delete().eq("id", id);
-      await adm.auth.admin.deleteUser(id);
-      throw x;
-    }
+    const { id, vence_em } = await abrirTeste(n, e, f);
     vale(await adm.from("verificacoes_email").update({ usado_em: new Date().toISOString() }).eq("id", reg.id));
-    const codigo_convite = await novoLink(id);
-    const dias = vale(await adm.from("regras").select("valor").eq("chave", "teste_dias").maybeSingle())?.valor ?? 3;
-    const narrados = vale(await adm.from("regras").select("valor").eq("chave", "teste_narrados").maybeSingle())?.valor ?? 1;
-    return { id, codigo_convite, link_acesso: `${SITE_CONVITE}#convite=${codigo_convite}`, vence_em, teste_dias: Number(dias), teste_narrados: Number(narrados) };
+    return await entregaDoTeste(id, vence_em);
+  },
+
+  // Teste liberado sozinho pelo robô do WhatsApp (pedido de Pedro, 01/01). Sem código por e-mail: o telefone vem da conversa do WhatsApp,
+  // que já prova de quem é. Só entra com a assinatura do CRM; a chave x-quasar-crm-key não abre esta porta.
+  // conferir: true só diz se este telefone pode testar, antes de pedir o e-mail à pessoa.
+  async crm_abrir_teste(p, req, bruto) {
+    await conferirAssinatura(req, bruto);
+    const f = normFone(p.fone);
+    if (!/^[1-9]\d{9,10}$/.test(f)) throw new Recusa(400, "Telefone inválido.", "telefone");
+    const achado = vale(await adm.rpc("buscar_cliente_crm", { e: null, f })), c = achado.cliente;
+    if (achado.encontrado) {
+      // pediu de novo antes de criar a senha (o link se perdeu, ou a resposta não chegou ao CRM): mesma conta, link novo
+      const doRobo = c.eh_direto && c.situacao === "teste" && !c.senha_criada
+        && vale(await adm.from("extrato").select("id").eq("cliente", c.id).eq("tipo", "teste").is("por", null).limit(1).maybeSingle());
+      if (doRobo) return { situacao: "liberado", repetido: true, nome: c.nome, email: c.email, ...await entregaDoTeste(c.id, c.vence_em) };
+      throw new Recusa(409, "Este telefone já tem cadastro.", "ja_cadastrado");
+    }
+    if (achado.ja_testou) throw new Recusa(409, DO_BANCO.ja_testou[1], "ja_testou");
+    const hoje = await adm.from("extrato").select("id", { count: "exact", head: true }).eq("tipo", "teste").is("por", null).gt("em", new Date(Date.now() - 24 * 3600_000).toISOString());
+    vale(hoje);
+    if ((hoje.count ?? 0) >= TESTES_POR_DIA) throw new Recusa(429, "Limite de testes do dia.", "limite_dia");
+    if (p.conferir === true) return { situacao: "pode" };
+
+    const n = String(p.nome ?? "").trim().slice(0, 80), e = String(p.email ?? "").trim().toLowerCase();
+    if (!n) throw new Recusa(400, "Digite o nome.", "nome");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) || e.length > 254) throw new Recusa(400, "E-mail inválido.", "email");
+    // nada do dono do e-mail volta para quem digitou: só que ele está em uso
+    const emUso = new Recusa(409, "Este e-mail já está em uso.", "email_em_uso");
+    if (vale(await adm.from("clientes").select("id").eq("email", e).maybeSingle())) throw emUso;
+    const doEmail = vale(await adm.rpc("buscar_cliente_crm", { e, f: null }));
+    if (doEmail.encontrado || doEmail.ja_testou) throw emUso;
+    try {
+      const { id, vence_em } = await abrirTeste(n, e, f);
+      return { situacao: "liberado", nome: n, email: e, ...await entregaDoTeste(id, vence_em) };
+    } catch (x) { throw x instanceof Recusa && x.motivo === "ja_cadastrado" ? emUso : x; }
   },
 
   async crm_link(p, req) {
@@ -503,9 +560,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
   try {
     if (req.method !== "POST") throw new Recusa(405, "Pedido inválido.");
-    const p = await req.json().catch(() => ({})), f = p && Object.hasOwn(acoes, p.acao) ? acoes[p.acao] : null;
+    const bruto = await req.text(), p = (() => { try { return JSON.parse(bruto); } catch { return {}; } })(), f = p && Object.hasOwn(acoes, p.acao) ? acoes[p.acao] : null;
     if (!f) throw new Recusa(400, "Pedido inválido.");
-    return new Response(JSON.stringify(await f(p, req)), { headers: h });
+    return new Response(JSON.stringify(await f(p, req, bruto)), { headers: h });
   } catch (e) {
     if (!(e instanceof Recusa)) console.error(e);
     return new Response(JSON.stringify({ erro: e instanceof Recusa ? e.message : RUIM, motivo: e instanceof Recusa ? e.motivo : undefined }), { status: e instanceof Recusa ? e.codigo : 500, headers: h });
