@@ -266,7 +266,7 @@ const cobranca = (v: unknown) => { if (!ID.test(String(v ?? ""))) throw new Recu
 const pagamentoId = (v: unknown) => { if (!/^\d{1,30}$/.test(String(v ?? ""))) throw new Recusa(400, "Pedido inválido.", "pedido"); return String(v); };
 const inteiro = (v: unknown) => Number.isInteger(v) ? v as number : -1;
 // o telefone pode ser velho e estar com outra pessoa: o e-mail volta só com o começo
-const esconder = (e: string) => e.replace(/^(.{1,2})[^@]*/, "$1***");
+const esconder = (e: string) => e.replace(/^(.{1,2})[^@]*/, "$1•••");
 // deno-lint-ignore no-explicit-any
 const doFone = async (f: string): Promise<any> => vale(await adm.rpc("buscar_cliente_crm", { e: null, f })).cliente ?? null;
 const emUso = async (e: string) => vale(await adm.rpc("buscar_cliente_crm", { e, f: null })).encontrado || !!vale(await adm.from("clientes").select("id").eq("email", e).maybeSingle());

@@ -88,7 +88,7 @@ test('sem conta: paga, a conta nasce já com o plano e o link da senha vai no av
   const rs = await Promise.all([pagou(b, id), pagou(b, id), pagou(b, id)]);
   assert.equal(rs.filter((r) => r.situacao === 'liberado').length, 1, JSON.stringify(rs));
   assert.equal((await pagou(b, id)).situacao, 'repetido');
-  assert.equal(contas(), 1); const c = await conta(); assert.equal(c.plano, 'video'); assert.equal(c.situacao, 'ativo'); assert.equal(c.email, 'an***@exemplo.test'); assert.ok(dias(c.vence_em) >= 28 && dias(c.vence_em) <= 31);
+  assert.equal(contas(), 1); const c = await conta(); assert.equal(c.plano, 'video'); assert.equal(c.situacao, 'ativo'); assert.equal(c.email, 'an•••@exemplo.test'); assert.ok(dias(c.vence_em) >= 28 && dias(c.vence_em) <= 31);
   const a = await fila(); assert.equal(a.length, 1); assert.equal(a[0].evento, 'pagamento_aprovado'); assert.equal(a[0].conversa, 'conversa-1'); assert.match(a[0].link_acesso, /entrar\/#convite=[\w-]{43}$/);
   assert.equal((await fila()).length, 0, 'já entregue a esta rodada');
   sql("update public.avisos set proxima_em = now()"); assert.equal((await fila()).length, 1, 'sem confirmação, volta');
@@ -153,7 +153,7 @@ test('parceiro: mensalidade em dia, política aceita, só os planos liberados, m
   sql(`update public.clientes set revendedor = false`); assert.equal((await cr()).motivo, 'nao_revendedor');
 });
 test('link perdido: só a conta do telefone, um a cada 10 minutos, 30 minutos para trocar senha; parceiro com senha não', async () => {
-  cadastro(); const r = await chamar({ acao: 'crm_recuperar', fone: FONE }); assert.equal(r.trocar, true); assert.match(r.link_acesso, /convite=/); assert.equal(r.email, 'an***@exemplo.test');
+  cadastro(); const r = await chamar({ acao: 'crm_recuperar', fone: FONE }); assert.equal(r.trocar, true); assert.match(r.link_acesso, /convite=/); assert.equal(r.email, 'an•••@exemplo.test');
   assert.ok(Number(sql('select extract(epoch from vence_em - now()) / 60 from public.convites')) <= 30.1);
   assert.equal((await chamar({ acao: 'crm_recuperar', fone: FONE })).motivo, 'aguarde');
   assert.equal((await chamar({ acao: 'crm_recuperar', fone: '85999990099' })).motivo, 'nao_achei');
